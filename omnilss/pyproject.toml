@@ -95,8 +95,11 @@ docs = [
 benchmarks = [
   "matplotlib>=3.5.0",
 ]
+plot = [
+  "matplotlib>=3.5.0",
+]
 all = [
-  "omnilss[deep,serialization,sklearn,scoring,grpc,dev,docs,benchmarks]",
+  "omnilss[deep,serialization,sklearn,scoring,grpc,plot,dev,docs,benchmarks]",
 ]
 
 [tool.setuptools]
@@ -112,6 +115,10 @@ omnilss = [
   "py.typed",
 ]
 
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
 [tool.ruff.lint.per-file-ignores]
 # Re-export layers: these modules exist to expose names (or dispatch them
 # dynamically), so an "unused" import is public surface, not dead code.
@@ -121,6 +128,11 @@ omnilss = [
 # methods.py and algorithms/__init__.py interleave aliases with late imports.
 "src/omnilss/methods.py" = ["F401", "E402"]
 "src/omnilss/algorithms/__init__.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

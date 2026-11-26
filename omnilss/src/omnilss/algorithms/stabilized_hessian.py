@@ -49,25 +49,35 @@ def stabilize_hessian(
     n = H.shape[0]
     identity = np.eye(n, dtype=np.float64)
     lambda_value = 0.0
-    cond = float(np.linalg.cond(H)) if H.size else 1.0
     regularized = False
 
-    if (not np.isfinite(cond)) or cond > condition_threshold:
-        regularized = True
-        lambda_value = base_lambda
-        while lambda_value <= max_lambda:
-            candidate = H + lambda_value * identity
-            try:
-                _ = np.linalg.cholesky(candidate)
-                H = candidate
-                cond = float(np.linalg.cond(H)) if H.size else 1.0
-                break
-            except np.linalg.LinAlgError:
-                lambda_value *= 10.0
-        else:
-            lambda_value = max_lambda
-            H = H + lambda_value * identity
-            cond = float(np.linalg.cond(H)) if H.size else 1.0
+    if H.size == 0:
+        cond = 1.0
+    else:
+        try:
+            _ = np.linalg.cholesky(H)
+            cond = float(np.linalg.cond(H))
+            need_reg = (not np.isfinite(cond)) or cond > condition_threshold
+        except np.linalg.LinAlgError:
+            cond = float("inf")
+            need_reg = True
+
+        if need_reg:
+            regularized = True
+            lambda_value = base_lambda
+            while lambda_value <= max_lambda:
+                candidate = H + lambda_value * identity
+                try:
+                    _ = np.linalg.cholesky(candidate)
+                    H = candidate
+                    cond = float(np.linalg.cond(H))
+                    break
+                except np.linalg.LinAlgError:
+                    lambda_value *= 10.0
+            else:
+                lambda_value = max_lambda
+                H = H + lambda_value * identity
+                cond = float(np.linalg.cond(H))
 
     return HessianStabilizationResult(
         matrix=H,

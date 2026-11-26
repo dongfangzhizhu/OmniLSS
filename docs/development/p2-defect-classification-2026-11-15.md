@@ -1,6 +1,6 @@
 # P2 defect classification
 
-- scan: docs/development/rs-parity-scan-2026-11-15.json (sha256 e973b0e806d3..., 146 families)
+- scan: docs/development/rs-parity-scan-2026-11-15.json (sha256 91f7b97e53e6..., 146 families)
 - non-pass total: 90
 - all classified: True
 

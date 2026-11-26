@@ -103,18 +103,11 @@ def gcv_score(
         residuals = y - fitted
         rss = np.sum(w * residuals**2)
 
-        # 有效自由度 (effective degrees of freedom)
-        # df = trace(H) where H = X(X'WX + λS)^{-1}X'W
-        # 这是影响矩阵 (hat matrix) 的迹
+        # 有效自由度 (effective degrees of freedom) without n x n hat allocation
         try:
-            # 计算 (X'WX + λS)^{-1} X'W
-            inv_term = np.linalg.solve(XtWX + penalty, Xw.T)
-            # H = X @ inv_term
-            # trace(H) = trace(inv_term @ X)
-            edf = np.trace(inv_term @ Xw)
+            edf = float(np.trace(np.linalg.solve(XtWX + penalty, XtWX)))
         except np.linalg.LinAlgError:
-            # 如果求逆失败，使用近似
-            edf = np.trace(XtWX @ np.linalg.pinv(XtWX + penalty))
+            edf = float(np.trace(XtWX @ np.linalg.pinv(XtWX + penalty)))
 
         # 确保 edf 在合理范围内
         edf = np.clip(edf, eps, n - eps)
@@ -196,39 +189,40 @@ def reml_score(
         return np.inf
 
     try:
-        # 加权设计矩阵
-        sqrt_w = np.sqrt(w)
+        # 加权设计矩阵 (Wood 2011 Laplace REML using PRSS and null-space df)
+        w_eff = np.maximum(np.asarray(w, dtype=np.float64), 0.0)
+        sqrt_w = np.sqrt(w_eff)
         Xw = X * sqrt_w[:, None]
         yw = y * sqrt_w
 
         # 惩罚最小二乘
         XtWX = Xw.T @ Xw
-        penalty = lambda_param * S
+        S_sym = 0.5 * (S + S.T)
+        penalty = lambda_param * S_sym
+        A = 0.5 * ((XtWX + penalty) + (XtWX + penalty).T)
 
-        # 求解系数
-        coef = np.linalg.solve(XtWX + penalty, Xw.T @ yw)
+        # 求解系数 (with adaptive jitter fallback for near-singular systems)
+        try:
+            L_a = np.linalg.cholesky(A)
+            coef = np.linalg.solve(L_a.T, np.linalg.solve(L_a, Xw.T @ yw))
+            logdet_a = float(2.0 * np.sum(np.log(np.maximum(np.diag(L_a), 1e-300))))
+        except np.linalg.LinAlgError:
+            from omnilss.smoothing_selection import _cholesky_with_jitter
 
-        # 拟合值和残差
+            L_a = _cholesky_with_jitter(A)
+            coef = np.linalg.solve(L_a.T, np.linalg.solve(L_a, Xw.T @ yw))
+            logdet_a = float(2.0 * np.sum(np.log(np.maximum(np.diag(L_a), 1e-300))))
+
+        # 拟合值和带惩罚残差平方和 (PRSS = ||W^{1/2}(y - X beta)||^2 + lam beta' S beta)
         fitted = X @ coef
         residuals = y - fitted
-        rss = np.sum(w * residuals**2)
+        prss = float(
+            np.sum(w_eff * (residuals**2)) + lambda_param * float(coef @ (S_sym @ coef))
+        )
+        if prss < eps:
+            prss = eps
 
-        # 确保 RSS > 0
-        if rss < eps:
-            rss = eps
-
-        # D2.146: the old score was
-        #     log|XtWX + lambda*S| - log|XtWX| + n*log(RSS)
-        # which is minimised at lambda -> 0: the two log-determinants cancel
-        # there and RSS is smallest, so REML "selected" the unpenalised fit
-        # (edf = full basis, lambda = 0.0 on a smooth sine sample where GCV
-        # picks edf 7.5).  The restricted likelihood needs the *penalty*
-        # determinant and the n - rank(S) residual degrees of freedom:
-        #     log|XtWX + lambda*S| - log|lambda*S|_+ + (n - r)*log(RSS/(n - r))
-        # with log|lambda*S|_+ = r*log(lambda) + log|S|_+ over the positive
-        # eigenvalues of S (the null space carries no penalty, so it must not
-        # appear).  This is mgcv's reml score up to constants in (y, w).
-        eigenvalues = np.linalg.eigvalsh(0.5 * (S + S.T))
+        eigenvalues = np.linalg.eigvalsh(S_sym)
         largest = float(np.max(np.abs(eigenvalues))) if eigenvalues.size else 0.0
         if largest <= 0.0:
             return np.inf
@@ -238,14 +232,10 @@ def reml_score(
             return np.inf
         logdet_S_pos = float(np.sum(np.log(positive))) + rank_S * np.log(lambda_param)
 
-        sign_a, logdet_a = np.linalg.slogdet(XtWX + penalty)
-        if sign_a <= 0:
-            return np.inf
-
-        residual_df = n - rank_S
-        if residual_df <= 0:
-            return np.inf
-        reml = logdet_a - logdet_S_pos + residual_df * np.log(rss / residual_df)
+        n_eff = max(int(np.count_nonzero(w_eff > 0)), 1)
+        null_dim = X.shape[1] - rank_S
+        residual_df = max(n_eff - null_dim, 1)
+        reml = 0.5 * (logdet_a - logdet_S_pos + residual_df * np.log(prss / residual_df))
 
         if not np.isfinite(reml):
             return np.inf

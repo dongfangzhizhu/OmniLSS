@@ -6,25 +6,24 @@ from typing import Any
 
 import math
 import warnings
-from statistics import NormalDist
 
 import jax.numpy as jnp
 import numpy as np
+from scipy.special import ndtri
+from scipy.stats import binom as _scipy_binom
 
 from .families import FamilyDefinition
-
-_STANDARD_NORMAL = NormalDist()
 
 
 def _normal_quantile(probabilities: np.ndarray) -> np.ndarray:
     eps = np.finfo(np.float64).eps
-    probs = np.clip(np.asarray(probabilities, dtype=np.float64), eps, 1.0 - eps)
-    flattened = probs.ravel()
-    quantiles = np.array(
-        [_STANDARD_NORMAL.inv_cdf(float(value)) for value in flattened],
-        dtype=np.float64,
-    )
-    return quantiles.reshape(probs.shape)
+    probs = np.asarray(probabilities, dtype=np.float64)
+    finite_mask = np.isfinite(probs)
+    quantiles = np.full(probs.shape, np.nan, dtype=np.float64)
+    if np.any(finite_mask):
+        clipped = np.clip(probs[finite_mask], eps, 1.0 - eps)
+        quantiles[finite_mask] = ndtri(clipped)
+    return quantiles
 
 
 def _poisson_cdf_scalar(k: int, mu: float) -> float:
@@ -76,11 +75,17 @@ def _discrete_midpoint_rqres(
     y: np.ndarray,
     mu: np.ndarray,
     sigma: np.ndarray | None = None,
+    *,
+    bd: np.ndarray | float | None = None,
+    randomized: bool = False,
+    seed: int | None = None,
 ) -> np.ndarray:
     y_arr = np.asarray(y, dtype=np.float64)
     mu_arr = np.asarray(mu, dtype=np.float64)
     sigma_arr = None if sigma is None else np.asarray(sigma, dtype=np.float64)
-    midpoint = np.zeros_like(y_arr, dtype=np.float64)
+    bd_arr = None if bd is None else np.asarray(bd, dtype=np.float64)
+    lowers = np.zeros_like(y_arr, dtype=np.float64)
+    uppers = np.zeros_like(y_arr, dtype=np.float64)
 
     for index, value in enumerate(y_arr):
         observed = int(np.floor(value))
@@ -94,8 +99,22 @@ def _discrete_midpoint_rqres(
             prob = min(
                 max(mu_value, np.finfo(np.float64).eps), 1.0 - np.finfo(np.float64).eps
             )
-            lower = 0.0 if observed <= 0 else 1.0 - prob
-            upper = 1.0 - prob if observed <= 0 else 1.0
+            bd_val = (
+                1.0
+                if bd_arr is None
+                else max(float(bd_arr[index] if bd_arr.ndim > 0 else bd_arr), 1.0)
+            )
+            bd_int = max(int(round(bd_val)), 1)
+            if bd_int <= 1:
+                lower = 0.0 if observed <= 0 else 1.0 - prob
+                upper = 1.0 - prob if observed <= 0 else 1.0
+            else:
+                lower = (
+                    0.0
+                    if observed <= 0
+                    else float(_scipy_binom.cdf(observed - 1, bd_int, prob))
+                )
+                upper = float(_scipy_binom.cdf(observed, bd_int, prob))
         elif family.name == "GEOM":
             lower = _geometric_cdf_scalar(observed - 1, mu_value)
             upper = _geometric_cdf_scalar(observed, mu_value)
@@ -114,9 +133,28 @@ def _discrete_midpoint_rqres(
                 f"rqres is not implemented for family {family.name!r}"
             )
 
-        midpoint[index] = 0.5 * (lower + upper)
+        lowers[index] = min(max(lower, 0.0), 1.0)
+        uppers[index] = max(lowers[index], min(max(upper, 0.0), 1.0))
 
-    return _normal_quantile(midpoint)
+    if randomized:
+        probs = np.random.default_rng(seed).uniform(lowers, uppers)
+    else:
+        probs = 0.5 * (lowers + uppers)
+
+    return _normal_quantile(probs)
+
+
+#: Atom points for Mixed continuous-discrete distributions (R gamlss convention).
+_MIXED_ATOMS: dict[str, tuple[float, ...]] = {
+    "BEINF": (0.0, 1.0),
+    "BEINF0": (0.0,),
+    "BEZI": (0.0,),
+    "BEINF1": (1.0,),
+    "BEOI": (1.0,),
+    "ZAGA": (0.0,),
+    "ZAIG": (0.0,),
+    "ZALN": (0.0,),
+}
 
 
 #: Families with a hand-written residual kernel.  They predate the generic
@@ -175,54 +213,68 @@ def _cdf_values(
     return np.asarray(family.p(q, *args), dtype=np.float64)
 
 
-def _generic_rqres(family: FamilyDefinition, values: dict) -> np.ndarray:
-    """Randomized-quantile residuals from the family's own CDF.
-
-    R's rqres (gamlss/R/gamlss-5.R) has three branches:
-
-    * Continuous -- u <- cdf(y);
-    * Discrete   -- u ~ U(F(y-1), F(y)); R draws, and a deterministic
-      implementation cannot, so this uses the midpoint (F(y-1)+F(y))/2, the
-      convention the five hand-written kernels already use;
-    * Mixed      -- R needs mass.p / prob.mp and draws uniformly inside the
-      atom mass.  The midpoint of F(y-1) and F(y) is the same quantity in
-      expectation and needs no extra bookkeeping: below the support the CDF is
-      0, so an atom at ymin lands in the lower half of its mass, exactly as
-      R's draw does on average.
-
-    Returns NaN where the CDF answers NaN (outside the support, or a family
-    whose CDF is only valid on part of the line) -- a visibly unusable
-    residual rather than a silently invented one.
-    """
+def _generic_rqres(
+    family: FamilyDefinition,
+    values: dict,
+    *,
+    randomized: bool = False,
+    seed: int | None = None,
+) -> np.ndarray:
+    """Quantile residuals from the family's CDF across Continuous, Mixed, and Discrete families."""
     y = np.asarray(values["y"], dtype=np.float64)
-    params = {k: v for k, v in values.items() if k != "y"}
+    use_random = bool(values.get("randomized", randomized))
+    rng_seed = values.get("seed", seed)
+    params = {
+        k: v
+        for k, v in values.items()
+        if k not in {"y", "randomized", "seed"} and v is not None
+    }
     args = _cdf_call_args(family, params)
     kind = getattr(family, "type", "Continuous")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         if kind == "Continuous":
             probabilities = _cdf_values(family, y, args, params)
-        else:
-            lower = _cdf_values(family, y - 1.0, args, params)
+        elif kind == "Mixed":
             upper = _cdf_values(family, y, args, params)
-            probabilities = 0.5 * (lower + upper)
+            lower = upper.copy()
+            atoms = _MIXED_ATOMS.get(family.name, (0.0,))
+            for atom in atoms:
+                mask = np.isclose(y, atom, atol=1e-12, rtol=0.0)
+                if not np.any(mask):
+                    continue
+                if atom == 0.0:
+                    lower[mask] = 0.0
+                else:
+                    q_left = np.full_like(y, atom - 1e-12)
+                    lower[mask] = _cdf_values(family, q_left, args, params)[mask]
+            lower = np.minimum(lower, upper)
+            if use_random:
+                probabilities = np.random.default_rng(rng_seed).uniform(lower, upper)
+            else:
+                probabilities = 0.5 * (lower + upper)
+        else:
+            upper = _cdf_values(family, y, args, params)
+            lower = _cdf_values(family, y - 1.0, args, params)
+            lower = np.where(np.isnan(lower) & (y <= 0.0), 0.0, lower)
+            lower = np.minimum(lower, upper)
+            if use_random:
+                probabilities = np.random.default_rng(rng_seed).uniform(lower, upper)
+            else:
+                probabilities = 0.5 * (lower + upper)
     return _normal_quantile(probabilities)
 
 
 def _build_rqres_callable(family: FamilyDefinition) -> Any | None:
-    """Return the residual kernel for family, or None when it has no CDF.
-
-    Before D2.74 only PO/BI/GEOM/NBI/ZIP had a kernel, so residuals came back
-    as raw y - mu / Pearson values for the other 141 families -- not comparable
-    across families, which is the whole point of a quantile residual (worm
-    plots, centile diagnostics).  Every family with a real CDF now gets the
-    generic path; the four with the build_ad_family placeholder CDF (DPO1,
-    GENERALISEDPOISSON, IGA, LOGSHASHO) still return None and fall back to the
-    raw residuals.
-    """
+    """Return the residual kernel for family, or None when it has no CDF."""
     if family.name in _HAND_CODED_RQRES:
 
-        def rqres(**kwargs: Any) -> jnp.ndarray:
+        def rqres(
+            *,
+            randomized: bool = False,
+            seed: int | None = None,
+            **kwargs: Any,
+        ) -> jnp.ndarray:
             y = np.asarray(kwargs["y"], dtype=np.float64)
             mu = np.asarray(kwargs["mu"], dtype=np.float64)
             sigma_value = kwargs.get("sigma")
@@ -231,7 +283,15 @@ def _build_rqres_callable(family: FamilyDefinition) -> Any | None:
                 if sigma_value is None
                 else np.asarray(sigma_value, dtype=np.float64)
             )
-            values = _discrete_midpoint_rqres(family, y=y, mu=mu, sigma=sigma)
+            values = _discrete_midpoint_rqres(
+                family,
+                y=y,
+                mu=mu,
+                sigma=sigma,
+                bd=kwargs.get("bd"),
+                randomized=randomized,
+                seed=seed,
+            )
             return jnp.asarray(values, dtype=jnp.float64)
 
         return rqres
@@ -239,9 +299,16 @@ def _build_rqres_callable(family: FamilyDefinition) -> Any | None:
     if _cdf_is_placeholder(family):
         return None
 
-    def generic_rqres(**kwargs: Any) -> jnp.ndarray:
+    def generic_rqres(
+        *,
+        randomized: bool = False,
+        seed: int | None = None,
+        **kwargs: Any,
+    ) -> jnp.ndarray:
         try:
-            values = _generic_rqres(family, kwargs)
+            values = _generic_rqres(
+                family, kwargs, randomized=randomized, seed=seed
+            )
         except Exception as exc:  # pragma: no cover - defensive
             warnings.warn(
                 f"rqres failed for family {family.name!r}: "

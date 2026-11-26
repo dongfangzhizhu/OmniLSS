@@ -282,13 +282,14 @@ def PO() -> PoissonFamily:
 
     def dldm(y: jnp.ndarray, mu: jnp.ndarray) -> jnp.ndarray:
         y = jnp.asarray(y, dtype=jnp.float64)
-        mu = jnp.asarray(mu, dtype=jnp.float64)
+        mu = jnp.maximum(jnp.asarray(mu, dtype=jnp.float64), 1e-12)
         return y / mu - 1.0
 
     def d2ldm2(y: jnp.ndarray, mu: jnp.ndarray) -> jnp.ndarray:
         y = jnp.asarray(y, dtype=jnp.float64)
-        mu = jnp.asarray(mu, dtype=jnp.float64)
-        return -y / jnp.square(mu)
+        mu = jnp.maximum(jnp.asarray(mu, dtype=jnp.float64), 1e-12)
+        # Fisher expected Hessian (-E[-y/mu^2] = -1/mu, matching R/gamlss/R/PO.R)
+        return -jnp.ones_like(y * 0.0 + mu, dtype=jnp.float64) / mu
 
     return PoissonFamily(
         name="PO",

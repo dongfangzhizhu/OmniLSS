@@ -109,71 +109,57 @@ def compute_effective_df(H: np.ndarray) -> float:
 
 
 def compute_gcv_score(
-    y: np.ndarray, X: np.ndarray, S: np.ndarray, lambda_: float
+    y: np.ndarray,
+    X: np.ndarray,
+    S: np.ndarray,
+    lambda_: float,
+    weights: Optional[np.ndarray] = None,
 ) -> float:
-    """Compute the GCV score for a given smoothing parameter.
+    """Compute the GCV score for a given smoothing parameter in O(np^2 + p^3).
 
-    GCV(λ) = n * RSS(λ) / (n - tr(H(λ)))²
-
-    where:
-    - RSS: residual sum of squares
-    - H: hat matrix
-    - tr(H): effective degrees of freedom
-
-    Parameters
-    ----------
-    y : np.ndarray
-        Response vector of shape (n,)
-    X : np.ndarray
-        Design matrix of shape (n, p)
-    S : np.ndarray
-        Penalty matrix of shape (p, p)
-    lambda_ : float
-        Smoothing parameter (must be positive)
-
-    Returns
-    -------
-    gcv : float
-        GCV score (lower is better)
-
-    Notes
-    -----
-    The GCV score is an estimate of the prediction error.
-    We want to minimize this score to find the optimal λ.
-
-    For numerical stability:
-    - We add a small constant to avoid division by zero
-    - We handle the case where edf ≈ n (overfitting)
+    GCV(λ) = n * RSS_w(λ) / (n - tr(A(λ)^{-1} X'WX))²
     """
-    n = len(y)
+    from scipy.linalg import cho_factor, cho_solve
 
-    # Ensure lambda is positive
-    if lambda_ <= 0:
-        return np.inf
+    X_np = np.asarray(X, dtype=np.float64)
+    y_np = np.asarray(y, dtype=np.float64)
+    S_np = np.asarray(S, dtype=np.float64)
+    n, p = X_np.shape
 
-    # Compute hat matrix
-    H = compute_hat_matrix(X, S, lambda_)
+    if lambda_ <= 0 or not np.isfinite(lambda_):
+        return float(np.inf)
 
-    # Compute fitted values
-    y_hat = H @ y
+    if weights is None:
+        w_np = np.ones(n, dtype=np.float64)
+    else:
+        w_np = np.maximum(np.asarray(weights, dtype=np.float64), 0.0)
 
-    # Compute residual sum of squares
-    residuals = y - y_hat
-    rss = np.sum(residuals**2)
+    sqrt_w = np.sqrt(w_np)
+    Xw = X_np * sqrt_w[:, None]
+    XtWX = Xw.T @ Xw
+    Xty = X_np.T @ (w_np * y_np)
+    S_sym = 0.5 * (S_np + S_np.T)
+    A = 0.5 * ((XtWX + lambda_ * S_sym) + (XtWX + lambda_ * S_sym).T)
 
-    # Compute effective degrees of freedom
-    edf = compute_effective_df(H)
+    try:
+        c, lower = cho_factor(A, lower=True)
+        beta = cho_solve((c, lower), Xty)
+        edf = float(np.trace(cho_solve((c, lower), XtWX)))
+    except Exception:
+        from omnilss.smoothing_selection import _cholesky_with_jitter
 
-    # Compute GCV score
-    # Add small constant to denominator for numerical stability
-    denominator = n - edf
-    if denominator <= 0:
-        # Model is too complex (overfitting)
-        return np.inf
+        c = _cholesky_with_jitter(A)
+        beta = cho_solve((c, True), Xty)
+        edf = float(np.trace(cho_solve((c, True), XtWX)))
 
-    gcv = n * rss / (denominator**2)
+    residuals = y_np - X_np @ beta
+    rss = float(np.sum(w_np * (residuals**2)))
 
-    return gcv
+    denominator = float(n) - edf
+    if denominator <= 0 or not np.isfinite(denominator):
+        return float(np.inf)
+
+    return float(n * rss / (denominator**2))
 
 
 def optimize_lambda_gcv(
@@ -182,90 +168,35 @@ def optimize_lambda_gcv(
     S: np.ndarray,
     lambda_range: Tuple[float, float] = (1e-6, 1e6),
     log_space: bool = True,
+    weights: Optional[np.ndarray] = None,
 ) -> Tuple[float, float]:
-    """Find the optimal smoothing parameter by minimizing GCV.
-
-    Parameters
-    ----------
-    y : np.ndarray
-        Response vector of shape (n,)
-    X : np.ndarray
-        Design matrix of shape (n, p)
-    S : np.ndarray
-        Penalty matrix of shape (p, p)
-    lambda_range : tuple of float, default=(1e-6, 1e6)
-        Search range for λ
-    log_space : bool, default=True
-        If True, search in log10 space for better numerical stability
-
-    Returns
-    -------
-    lambda_opt : float
-        Optimal smoothing parameter
-    gcv_opt : float
-        GCV score at optimal λ
-
-    Notes
-    -----
-    We search in log10 space by default because:
-    1. λ can span many orders of magnitude
-    2. The GCV curve is often smoother in log space
-    3. It's more numerically stable
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from omnilss.smoothers.gcv import optimize_lambda_gcv
-    >>>
-    >>> # Generate data
-    >>> np.random.seed(42)
-    >>> n = 100
-    >>> x = np.linspace(0, 1, n)
-    >>> y = np.sin(2 * np.pi * x) + np.random.randn(n) * 0.1
-    >>>
-    >>> # Create design matrix (B-spline basis)
-    >>> from omnilss.smoothers.bspline import bspline_basis
-    >>> knots = np.linspace(0, 1, 10)
-    >>> X = np.array(bspline_basis(x, knots, degree=3))
-    >>>
-    >>> # Create penalty matrix
-    >>> from omnilss.smoothers.penalty import penalty_matrix
-    >>> p = X.shape[1]
-    >>> S = penalty_matrix(p, order=2)
-    >>>
-    >>> # Find optimal λ
-    >>> lambda_opt, gcv_opt = optimize_lambda_gcv(y, X, S)
-    >>> print(f"Optimal λ: {lambda_opt:.4f}")
-    >>> print(f"GCV score: {gcv_opt:.4f}")
-    """
+    """Find the optimal smoothing parameter by minimizing GCV."""
     if log_space:
-        # Search in log10 space
-        log_lambda_min = np.log10(lambda_range[0])
-        log_lambda_max = np.log10(lambda_range[1])
+        from omnilss.smoothing_selection import _fast_gcv
 
-        def objective(log_lambda):
-            lambda_ = 10**log_lambda
-            return compute_gcv_score(y, X, S, lambda_)
-
-        # Minimize GCV
-        result = minimize_scalar(
-            objective, bounds=(log_lambda_min, log_lambda_max), method="bounded"
+        result = _fast_gcv(
+            X=np.asarray(X, dtype=np.float64),
+            y=np.asarray(y, dtype=np.float64),
+            S=np.asarray(S, dtype=np.float64),
+            weights=(
+                np.asarray(weights, dtype=np.float64) if weights is not None else None
+            ),
+            lambda_min=float(lambda_range[0]),
+            lambda_max=float(lambda_range[1]),
         )
-
-        lambda_opt = 10**result.x
-        gcv_opt = result.fun
+        lambda_opt = float(result.lambda_opt)
+        gcv_opt = compute_gcv_score(y, X, S, lambda_opt, weights=weights)
+        if not np.isfinite(gcv_opt):
+            gcv_opt = float(result.criterion_value)
     else:
-        # Search in linear space
         def objective(lambda_):
-            return compute_gcv_score(y, X, S, lambda_)
+            return compute_gcv_score(y, X, S, lambda_, weights=weights)
 
-        # Minimize GCV
         result = minimize_scalar(objective, bounds=lambda_range, method="bounded")
+        lambda_opt = float(result.x)
+        gcv_opt = float(result.fun)
 
-        lambda_opt = result.x
-        gcv_opt = result.fun
-
-    return lambda_opt, gcv_opt
+    return float(lambda_opt), float(gcv_opt)
 
 
 def gcv_multiple_smooths(

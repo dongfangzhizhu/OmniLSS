@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -69,12 +70,17 @@ def _normalized_term_order(formula: str, fallback_terms: list[str]) -> list[str]
             f"{term.smoother}({', '.join(term.variables)})"
             for term in parsed.tensor_terms
         )
-        if ordered:
+        if ordered or getattr(parsed, "offset_terms", None):
             return ordered
     except Exception:
         pass
 
-    terms = [term for term in _split_formula_terms(rhs) if term not in {"1", "0", "-1"}]
+    terms = [
+        term
+        for term in _split_formula_terms(rhs)
+        if term not in {"1", "0", "-1"}
+        and not re.fullmatch(r"offset\s*\(.*\)", term)
+    ]
     return terms or list(fallback_terms)
 
 
@@ -225,11 +231,16 @@ def build_design_matrix_schema(model: Any) -> dict[str, Any]:
             coefficient_count = int(np.asarray(coef).size)
         term_order = _normalized_term_order(formula, raw_labels)
         column_names = _column_names(raw_labels, has_intercept, n_columns)
+        try:
+            offset_terms = list(parse_formula(formula).offset_terms) if "~" in formula else []
+        except Exception:
+            offset_terms = []
         schema["parameters"][parameter] = {
             "parameter": parameter,
             "formula": formula,
             "raw_formula": formula,
             "term_order": term_order,
+            "offset_terms": offset_terms,
             "term_labels": raw_labels,
             "column_names": column_names,
             "has_intercept": has_intercept,

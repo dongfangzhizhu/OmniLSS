@@ -132,9 +132,15 @@ def _predict_single_parameter(
     from .operations import coef, fitted, lp, lpred
 
     if newdata is not None:
+        from .prediction import evaluate_prediction_offset
+
         x_new = _build_new_design_matrix(object, what, newdata)
         beta = np.asarray(coef(object, what), dtype=np.float64).ravel()
         pred = x_new @ beta
+        if type != "terms":
+            pred = pred + evaluate_prediction_offset(
+                object, what, newdata, x_new.shape[0]
+            )
         se = None
         if se_fit:
             local_cov = _parameter_block_covariance(object, what)

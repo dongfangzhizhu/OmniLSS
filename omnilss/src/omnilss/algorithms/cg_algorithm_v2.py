@@ -330,12 +330,17 @@ def cg_fit_v2(
         predictor_labels[parameter] = labels
         smooth_infos[parameter] = smooth
 
+    from ..formula_parser import evaluate_formula_offset, parse_formula
+
     offsets: dict[str, np.ndarray] = {}
     initial_offsets = dict(getattr(initial_model, "offsets", {}) or {})
     for parameter in family.estimable_parameters:
-        offset = np.asarray(
-            initial_offsets.get(parameter, np.zeros(n)), dtype=np.float64
-        ).copy()
+        if parameter in initial_offsets and initial_offsets[parameter] is not None:
+            offset = np.asarray(initial_offsets[parameter], dtype=np.float64).copy()
+        else:
+            offset = evaluate_formula_offset(
+                parse_formula(resolved_formulas[parameter]), data, n
+            )
         if offset.shape != (n,):
             raise ValueError(
                 f"initial_model offset for {parameter!r} must have shape ({n},)"
@@ -531,7 +536,7 @@ def cg_fit_v2(
     mu_vals = params["mu"]
     sigma_vals = params.get("sigma")
     if rqres_callable is not None:
-        residual_values = rqres_callable(y=y, mu=mu_vals, sigma=sigma_vals)
+        residual_values = rqres_callable(**{"y": y, **params, **fixed_parameter_values})
     else:
         residual_values = _compute_residuals(family, y, mu_vals, sigma_vals)
     hessian_shape = (

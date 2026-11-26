@@ -226,37 +226,50 @@ def quantile_residuals(
 
     Quantile residuals (also called randomized quantile residuals) are
     defined as Φ^(-1)(F(y)), where F is the fitted CDF and Φ is the
-    standard normal CDF. For discrete distributions, randomization is
-    used to avoid discreteness.
-
-    Parameters
-    ----------
-    model : GAMLSSModel
-        Fitted GAMLSS model
-    randomized : bool, default=False
-        Whether to use randomization for discrete distributions
-    seed : int, optional
-        Random seed for reproducibility
-
-    Returns
-    -------
-    QuantileResidualsResult
-        Diagnostic result containing residuals and summary statistics
-
-    References
-    ----------
-    Dunn, P. K., & Smyth, G. K. (1996). Randomized quantile residuals.
-    Journal of Computational and Graphical Statistics, 5(3), 236-244.
-
-    Examples
-    --------
-    >>> result = quantile_residuals(model)
-    >>> print(f"Mean: {result.mean:.4f}, Variance: {result.variance:.4f}")
+    standard normal CDF. For discrete and mixed distributions, when
+    ``randomized=True``, probability mass at atoms or discrete jumps is
+    sampled uniformly inside ``[F(y-), F(y)]`` using ``seed``.
     """
     _require_gamlss(model)
 
-    # Get residuals (already computed as z-scores)
-    res = _get_residuals(model, what="z-scores")
+    if randomized:
+        from ._fitting_residuals import _build_rqres_callable
+
+        rqres_fn = _build_rqres_callable(model.family)
+        if rqres_fn is not None:
+            y_arr = np.asarray(model.y, dtype=np.float64).ravel()
+            params: dict[str, Any] = {"y": y_arr}
+            fitted_map = getattr(model, "fitted_values", None) or {}
+            for pname in model.family.parameters:
+                if pname in fitted_map:
+                    params[pname] = np.asarray(fitted_map[pname], dtype=np.float64).ravel()
+                else:
+                    params[pname] = np.asarray(fitted(model, what=pname), dtype=np.float64).ravel()
+            data_map = (getattr(model, "call", None) or {}).get("data")
+            for fparam in getattr(model.family, "fixed_parameters", ()) or ():
+                if fparam in params:
+                    continue
+                if fparam in fitted_map:
+                    params[fparam] = np.asarray(fitted_map[fparam], dtype=np.float64).ravel()
+                elif isinstance(data_map, dict) and fparam in data_map:
+                    params[fparam] = np.broadcast_to(
+                        np.asarray(data_map[fparam], dtype=np.float64), y_arr.shape
+                    )
+                elif hasattr(model.family, fparam):
+                    val = getattr(model.family, fparam)
+                    if val is not None:
+                        params[fparam] = np.broadcast_to(
+                            np.asarray(val, dtype=np.float64), y_arr.shape
+                        )
+            raw = np.asarray(
+                rqres_fn(**params, randomized=True, seed=seed), dtype=np.float64
+            ).ravel()
+            res = raw[np.isfinite(raw)]
+        else:
+            res = _get_residuals(model, what="z-scores")
+    else:
+        # Get deterministic midpoint quantile residuals (already computed as z-scores)
+        res = _get_residuals(model, what="z-scores")
 
     if res.size == 0:
         raise ValueError("No valid residuals available")

@@ -216,6 +216,9 @@ class LBFGSOptimizer:
             print("-" * 60)
 
         # Optimization loop
+        best_params = params
+        best_loss = float(value_fn(params, data))
+        grad_norm = jnp.array(0.0)
         for i in range(self.max_iter):
             params, opt_state, loss, grads = update_step(params, opt_state, data)
             loss_val = float(loss)
@@ -225,9 +228,30 @@ class LBFGSOptimizer:
             grad_norm = self._compute_grad_norm(grads)
             grad_norms.append(float(grad_norm))
 
+            if (not jnp.isfinite(loss)) or (not jnp.isfinite(grad_norm)):
+                warnings.warn(
+                    f"Non-finite state at L-BFGS iteration {i}; stopping early.",
+                    RuntimeWarning,
+                )
+                return OptimizationResult(
+                    params=best_params,
+                    loss=best_loss,
+                    n_iter=i + 1,
+                    converged=False,
+                    loss_history=loss_history,
+                    grad_norms=grad_norms,
+                )
+
+            current_loss = float(value_fn(params, data))
+            if jnp.isfinite(current_loss) and current_loss < best_loss:
+                best_loss = current_loss
+                best_params = params
+
             # Print progress
             if verbose and i % print_every == 0:
-                print(f"Iter {i:4d}: loss = {loss_val:.6f}, ||grad|| = {grad_norm:.6f}")
+                print(
+                    f"Iter {i:4d}: loss = {current_loss:.6f}, ||grad|| = {grad_norm:.6f}"
+                )
 
             # Check convergence
             if i > 0:
@@ -239,7 +263,7 @@ class LBFGSOptimizer:
                         print(f"Converged at iteration {i} (loss change < {self.tol})")
                     return OptimizationResult(
                         params=params,
-                        loss=loss_val,
+                        loss=current_loss,
                         n_iter=i,
                         converged=True,
                         loss_history=loss_history,
@@ -255,18 +279,19 @@ class LBFGSOptimizer:
                         )
                     return OptimizationResult(
                         params=params,
-                        loss=loss_val,
+                        loss=current_loss,
                         n_iter=i,
                         converged=True,
                         loss_history=loss_history,
                         grad_norms=grad_norms,
                     )
 
+        final_loss = float(value_fn(params, data))
         # Did not converge
         if verbose:
             print("-" * 60)
             print(f"Did not converge after {self.max_iter} iterations")
-            print(f"Final loss: {loss_val:.6f}")
+            print(f"Final loss: {final_loss:.6f}")
             print(f"Final grad norm: {grad_norm:.6f}")
 
         warnings.warn(
@@ -276,8 +301,8 @@ class LBFGSOptimizer:
         )
 
         return OptimizationResult(
-            params=params,
-            loss=loss_val,
+            params=best_params,
+            loss=best_loss if jnp.isfinite(best_loss) else final_loss,
             n_iter=self.max_iter,
             converged=False,
             loss_history=loss_history,

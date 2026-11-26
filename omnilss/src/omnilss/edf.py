@@ -59,27 +59,29 @@ def smooth_term_edf(obj: Any, parameter: str = "mu") -> dict[str, float]:
             for index, entry in enumerate(fits)
         }
 
-    from .smoothers.penalties import effective_df
+    from .smooth_fitting import compute_joint_smooth_edf
 
-    matrix = np.asarray(design)
-    weight_vector = np.asarray(weights)
-    result: dict[str, float] = {}
-    for index, entry in enumerate(fits):
-        basis_columns = getattr(entry, "basis_columns", None)
-        if basis_columns is None:
-            result[str(getattr(entry, "variable", index))] = float(
-                getattr(entry, "edf", 0.0)
-            )
-            continue
-        start, end = basis_columns
-        value = effective_df(
-            jnp.asarray(matrix[:, start:end]),
-            jnp.asarray(entry.penalty),
-            entry.lambda_,
-            jnp.asarray(weight_vector),
-        )
-        result[str(getattr(entry, "variable", index))] = float(value)
-    return result
+    matrix = np.asarray(design, dtype=np.float64)
+    weight_vector = np.maximum(np.asarray(weights, dtype=np.float64), 0.0)
+    iter_weights_map = getattr(obj, "iterative_weights", None) or {}
+    iter_w = iter_weights_map.get(parameter)
+    if iter_w is not None:
+        iter_arr = np.asarray(iter_w, dtype=np.float64)
+        if iter_arr.shape == weight_vector.shape and np.all(np.isfinite(iter_arr)):
+            weight_vector = weight_vector * np.maximum(iter_arr, 0.0)
+
+    has_columns = all(getattr(entry, "basis_columns", None) is not None for entry in fits)
+    if not has_columns:
+        return {
+            str(getattr(entry, "variable", index)): float(getattr(entry, "edf", 0.0))
+            for index, entry in enumerate(fits)
+        }
+
+    _, per_term = compute_joint_smooth_edf(matrix, weight_vector, fits)
+    return {
+        str(getattr(entry, "variable", index)): float(val)
+        for index, (entry, val) in enumerate(zip(fits, per_term))
+    }
 
 
 def edf(

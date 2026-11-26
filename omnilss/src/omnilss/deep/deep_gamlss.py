@@ -150,6 +150,22 @@ class DeepGAMLSS(nn.Module):
                 nn.Dense(dim, name=f"shared_dense_{i}")
                 for i, dim in enumerate(self.hidden_dims)
             ]
+            self.shared_bn_layers = (
+                [
+                    nn.BatchNorm(name=f"shared_bn_{i}")
+                    for i in range(len(self.hidden_dims))
+                ]
+                if self.use_batch_norm
+                else []
+            )
+            self.shared_dropout_layers = (
+                [
+                    nn.Dropout(rate=self.dropout_rate, name=f"shared_drop_{i}")
+                    for i in range(len(self.hidden_dims))
+                ]
+                if self.dropout_rate > 0
+                else []
+            )
             # 每个参数有独立的输出头（仅 Dense(1)，无激活）
             self.param_heads = {
                 param: nn.Dense(1, name=f"head_{param}") for param in self.param_names
@@ -166,43 +182,40 @@ class DeepGAMLSS(nn.Module):
                 for param in self.param_names
             }
 
+    def _safe_clip_eta(self, param: str, eta: jnp.ndarray) -> jnp.ndarray:
+        """Bound linear predictor before link inverse to prevent NaN/Inf overflow."""
+        links = getattr(self.family, "links", None) or {}
+        link_name = str(links.get(param, "identity")).lower()
+        if "identity" in link_name:
+            return jnp.clip(eta, -1e6, 1e6)
+        if "logit" in link_name or "probit" in link_name:
+            return jnp.clip(eta, -20.0, 20.0)
+        return jnp.clip(eta, -20.0, 20.0)
+
     def __call__(self, x, training: bool = False):
-        """前向传播
-
-        Parameters
-        ----------
-        x : jnp.ndarray
-            输入特征 (batch_size, n_features)
-        training : bool
-            是否在训练模式
-
-        Returns
-        -------
-        params : dict
-            预测的分布参数 {param_name: values}
-        """
+        """前向传播"""
         params = {}
 
         if self.shared_layers:
             # 通过共享隐藏层逐层前向传播
             h = x
-            for dense_layer in self.shared_dense_layers:
-                h = dense_layer(h)  # 线性变换
-                h = self.activation(h)  # 非线性激活
-                # 按需应用 Dropout（仅在训练阶段生效）
+            for idx, dense_layer in enumerate(self.shared_dense_layers):
+                h = dense_layer(h)
+                if self.use_batch_norm:
+                    h = self.shared_bn_layers[idx](h, use_running_average=not training)
+                h = self.activation(h)
                 if self.dropout_rate > 0:
-                    h = nn.Dropout(rate=self.dropout_rate, deterministic=not training)(
-                        h
-                    )
+                    h = self.shared_dropout_layers[idx](h, deterministic=not training)
             # 每个参数用独立输出头，再经逆链接函数映射到参数空间
             for param in self.param_names:
-                eta = self.param_heads[param](h).squeeze(-1)
+                eta = self._safe_clip_eta(param, self.param_heads[param](h).squeeze(-1))
                 params[param] = self.family.link_inverses[param](eta)
         else:
             # 独立网络
             for param in self.param_names:
-                eta = self.param_networks[param](x, training=training)
-                # 应用链接函数的逆
+                eta = self._safe_clip_eta(
+                    param, self.param_networks[param](x, training=training)
+                )
                 params[param] = self.family.link_inverses[param](eta)
 
         return params
@@ -323,38 +336,77 @@ def fit_deep_gamlss(
         shared_layers=shared_layers,
     )
 
+    # Fixed parameters (e.g. bd) needed by family.d during NLL evaluation
+    fixed_family_defaults: dict[str, Any] = {}
+    for fp in getattr(family, "fixed_parameters", ()) or ():
+        if hasattr(family, fp):
+            val = getattr(family, fp)
+            if val is not None:
+                fixed_family_defaults[fp] = val
+
     # 初始化参数
     key = jax.random.PRNGKey(random_seed)
-    params = model.init(key, X_train[:1], training=False)
+    init_key, loop_key = jax.random.split(key)
+    if dropout_rate > 0:
+        init_rngs: Any = {"params": init_key, "dropout": jax.random.fold_in(init_key, 1)}
+        variables = model.init(init_rngs, X_train[:1], training=True)
+    else:
+        variables = model.init(init_key, X_train[:1], training=False)
 
-    # 创建优化器
-    optimizer = optax.adam(learning_rate)
-    opt_state = optimizer.init(params)
+    # 创建优化器（含梯度范数裁剪以防止极值梯度爆炸）
+    optimizer = optax.chain(
+        optax.clip_by_global_norm(5.0),
+        optax.adam(learning_rate),
+    )
+    opt_state = optimizer.init(variables["params"])
 
     # 定义损失函数
-    def loss_fn(params, X, y, training=False):
-        """负对数似然损失"""
-        pred_params = model.apply(params, X, training=training)  # type: ignore[arg-type]
-        # 计算负对数似然
-        log_lik = family.d(x=y, log=True, **pred_params)  # type: ignore[arg-type]
-        return -jnp.mean(log_lik)
+    def loss_with_state(param_weights, batch_stats, X_b, y_b, dropout_key, is_training: bool):
+        vars_in: dict[str, Any] = {"params": param_weights}
+        if batch_stats is not None:
+            vars_in["batch_stats"] = batch_stats
+        apply_kwargs: dict[str, Any] = {"training": is_training}
+        if is_training and dropout_rate > 0 and dropout_key is not None:
+            apply_kwargs["rngs"] = {"dropout": dropout_key}
+        if use_batch_norm and is_training:
+            pred_params, updates = model.apply(
+                vars_in, X_b, mutable=["batch_stats"], **apply_kwargs
+            )
+            new_batch_stats = updates.get("batch_stats")
+        else:
+            pred_params = model.apply(vars_in, X_b, **apply_kwargs)
+            new_batch_stats = batch_stats
+        nll_kwargs = {**fixed_family_defaults, **pred_params}
+        log_lik = family.d(x=y_b, log=True, **nll_kwargs)  # type: ignore[arg-type]
+        return -jnp.mean(log_lik), new_batch_stats
 
     # JIT 编译训练步骤
     @jax.jit
-    def train_step(params, opt_state, X_batch, y_batch):
+    def train_step(vars_in, opt_state, X_batch, y_batch, dropout_key):
         """单步训练"""
-        loss, grads = jax.value_and_grad(loss_fn)(
-            params, X_batch, y_batch, training=True
+        batch_stats = vars_in.get("batch_stats")
+        (loss, new_bs), grads = jax.value_and_grad(loss_with_state, has_aux=True)(
+            vars_in["params"], batch_stats, X_batch, y_batch, dropout_key, True
         )
-        updates, opt_state = optimizer.update(grads, opt_state)
-        params = optax.apply_updates(params, updates)
-        return params, opt_state, loss
+        updates, new_opt_state = optimizer.update(grads, opt_state, vars_in["params"])
+        new_weights = optax.apply_updates(vars_in["params"], updates)
+        new_vars: dict[str, Any] = {"params": new_weights}
+        if new_bs is not None:
+            new_vars["batch_stats"] = new_bs
+        return new_vars, new_opt_state, loss
+
+    @jax.jit
+    def eval_loss(vars_in, X_b, y_b):
+        loss, _ = loss_with_state(
+            vars_in["params"], vars_in.get("batch_stats"), X_b, y_b, None, False
+        )
+        return loss
 
     # 训练循环
     history = {"loss": [], "val_loss": []}
     best_val_loss = float("inf")
     patience_counter = 0
-    val_loss = float("inf")  # 初始化防止 possibly unbound（无验证集时不会更新）
+    val_loss = float("inf")
 
     if verbose:
         print(f"\n{'=' * 70}")
@@ -370,37 +422,46 @@ def fit_deep_gamlss(
         print(f"批大小: {batch_size if batch_size else '全批次'}")
         print(f"{'=' * 70}\n")
 
+    params = variables
     for epoch in range(n_epochs):
+        loop_key, epoch_key = jax.random.split(loop_key)
         # 训练
         if batch_size is None:
-            # 全批次
+            loop_key, step_key = jax.random.split(loop_key)
             params, opt_state, train_loss = train_step(
-                params, opt_state, X_train, y_train
+                params, opt_state, X_train, y_train, step_key
             )
         else:
-            # 小批次
+            # 每轮随机打乱小批次
+            perm = jax.random.permutation(epoch_key, len(X_train))
+            X_shuf = X_train[perm]
+            y_shuf = y_train[perm]
             n_batches = int(np.ceil(len(X_train) / batch_size))
             epoch_losses = []
 
             for i in range(n_batches):
                 start_idx = i * batch_size
                 end_idx = min((i + 1) * batch_size, len(X_train))
-                X_batch = X_train[start_idx:end_idx]
-                y_batch = y_train[start_idx:end_idx]
+                X_batch = X_shuf[start_idx:end_idx]
+                y_batch = y_shuf[start_idx:end_idx]
+                loop_key, step_key = jax.random.split(loop_key)
 
                 params, opt_state, batch_loss = train_step(
-                    params, opt_state, X_batch, y_batch
+                    params, opt_state, X_batch, y_batch, step_key
                 )
                 epoch_losses.append(batch_loss)
 
             train_loss = jnp.mean(jnp.array(epoch_losses))
 
-        history["loss"].append(float(train_loss))
+        train_loss_val = float(train_loss)
+        history["loss"].append(train_loss_val)
+        if not np.isfinite(train_loss_val):
+            break
 
         # 验证
         if X_val is not None:
-            val_loss = loss_fn(params, X_val, y_val, training=False)
-            history["val_loss"].append(float(val_loss))
+            val_loss = float(eval_loss(params, X_val, y_val))
+            history["val_loss"].append(val_loss)
 
             # 早停
             if val_loss < best_val_loss:

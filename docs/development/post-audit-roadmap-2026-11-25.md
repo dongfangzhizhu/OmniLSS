@@ -1,0 +1,219 @@
+# OmniLSS 深度评审后分阶段演进与落地开发计划（30 / 60 / 90 天）
+
+> **基准状态**：分支 `main`（commit `c40c323`，版本 `0.4.0`），基于代码库实际实现与 live Python (`JAX 0.6.2 CPU x64`, `NumPy 2.2.6`, `SciPy 1.15.3`) / R (`R 4.6.0`, `gamlss 5.5.0`, `gamlss.dist 6.1.1`) 对比实测制定。
+> **核心定位**：OmniLSS 当前处于“**架构野心超出核心统计实现校准度的高级原型阶段**”，重点已不再是继续横向堆砌分布族名称或脚本工具，而是通过 **Phase 0 统计严谨性与数值/JAX 地基重构**、**Phase 1 MVP API 与诊断/性能基准闭环**、**Phase 2 JAX 原生差异化护城河**，完成从“原型”向“可对外发布 v0.1 MVP”及“高价值垂直行业首选引擎”的跃迁。
+
+---
+
+## 一、 致命风险清单（Top 5）
+
+| 优先级 | 风险名称 | 根因定位（实际文件与符号） | 实测后果与影响 | 对应工作包 |
+|---|---|---|---|---|
+| **R1** | **平滑参数选择数学失真与权重丢失** | `smoothing_selection.py` `_fast_gcv` L141 错误使用 penalized RSS；`smoothers/reml.py` `compute_reml_score` 省略 `-log\|λS\|_+` 且遗漏 `weights`；`smoothers/gcv.py` `compute_gcv_score` 构造 $O(n^2)$ 帽子矩阵且遗漏 `weights`；`smoothers/pb.py` `_fit_ml` 调用 `_fast_gcv`；`smooth_fitting.py` 忽略局部平滑 `order`/IRLS 权重与联合 EDF；`rs_algorithm.py` 硬编码 `method="GCV"` 且未持久化真实 `last_working_weights` | 嘈杂正弦函数 ($n=150$) 下 `smoothers/reml.py` 退化打到下界 $\lambda = 1.00 \times 10^{-6}$，`_fast_gcv` 出现 $\lambda = 0.0$ / 过拟合；模型 `df_fit` 与 R `gamlss` 严重偏离 | **WP-0.1** |
+| **R2** | **分位数残差（混合/离散分布）与协方差/稳健标准误失真** | `_fitting_residuals.py` `_generic_rqres` 将 `Mixed` 当成 `Discrete` 处理并调用 `y - 1.0`；`BI` 硬编码 `bd=1`；未接入 `randomized`/`seed`；`diagnostics.py` 忽略随机化参数；`cg_algorithm_v2.py` 与 `jax_rs_integration.py` 未传递 `nu`/`tau`；`vcov_gamlss.py` 遗漏 `offsets`/固定参数/平滑惩罚项且 `rvcov` 直接退化为普通 `vcov` | `BEINF` ($n=100$) 残差均值 `-0.761`、`frac <= 0` 高达 `0.950`；`np.allclose(vcov(m), rvcov(m)) == True`（与 R `get.K` 稳健夹心估计彻底背离） | **WP-0.2** |
+| **R3** | **JAX 每次调用 100% 重编译与数值边界/DeepGAMLSS 崩溃** | `jax_rs_core.py:jax_rs_fit_core` 与 `jax_rs_batch.py:_vmap_same_family_group` 在函数体内部定义 `@jax.jit` 并闭包捕获数组；`jax_family_specs.py` 存在嵌套 `jax.jit` 与 `make_ga_spec.hess_sigma` 相消；`ad.py` 存在 `dummy_size=10` 无效预热；`links.py` `log_inverse`/`logit_inverse` 缺溢出/梯度截断；`distributions.py` `PO.d2ldm2` 非 Fisher 期望 Hessian；`rs_algorithm.py` `dmu_deta + 1e-15`；`deep/deep_gamlss.py` `Dropout`/`BatchNorm` 未接线 PRNG 与 `batch_stats` | 4 次相同 `(n=500, p=2, NO)` 调用耗时 `[1.5268, 0.2495, 0.3246, 0.2389]` s 每次重编译；`log_inverse(800)` 返回 `inf`；`jax.grad(logit_inverse)(-800.0)` 返回 `nan`；`PO().hessian_functions['mu'](0.0, 1.0)` 返回 `-0.0`；`DeepGAMLSS(dropout_rate=0.2)` 触发 `InvalidRngError` 崩溃 | **WP-0.3** |
+| **R4** | **冷启动慢、API 碎片化与 R 对齐门禁覆盖深度不足** | `import omnilss` 冷启动 30.98s（热启动 2.12s）；模型/平滑器/诊断/Formula/Sklearn 包装分散且部分脚本测试弱；多参数（3-4 参）家族与加权/偏置 R 对齐缺乏 CI 硬阻断 | 开发者与数据科学家上手阻力大，发行版包体积/导入延迟过高 | **WP-0.4, WP-0.5, Phase 1** |
+| **R5** | **盲目追赶 R 100+ 分布长尾而忽视 JAX 原生护城河** | 大量冗余脚本维护成本高，而用户真正为 Python+JAX 买单的是批量并行 `vmap`、可微神经网络混合（DeepGAMLSS）与端到端贝叶斯/不确定性量化桥接 | 若仅做 R `gamlss` 的慢速 Python 复制品，无法与 R `gamlss`、`Liesel`、`XGBoostLSS` 形成代差竞争 | **Phase 2** |
+
+---
+
+## 二、 分阶段详细演进路线图
+
+### Phase 0（0–30 天，P0 立刻执行）：统计严谨性与 JAX/数值地基加固
+
+> **目标**：彻底清零阻塞发布的“静默算错、静默重编译、极端输入 NaN/崩溃”三大类硬缺陷，打通 R `gamlss` 核心对齐基准。
+
+#### WP-0.1：平滑参数选择（GCV / REML / ML）、权重传递与自由度对齐
+- **涉及文件与核心改造**：
+  1. `omnilss/src/omnilss/smoothing_selection.py`：
+     - 修复 `_fast_gcv` 第 141 行错误使用带惩罚 RSS 的缺陷，严格依据无偏估计残差平方和公式 $\mathrm{RSS}_w = \|W^{1/2}(y - X\hat{\beta})\|_2^2 = y^\top W y - \sum_j z_j^2 \frac{1 + 2\lambda d_j}{(1 + \lambda d_j)^2}$ 计算（并保护低秩 `XtWX` 奇异场景）；
+     - 新增/完善基于特征谱分解与 Wood (2011) 逻辑的精确 `compute_reml_score_exact(y, X, S, lambda_, weights=None)`。
+  2. `omnilss/src/omnilss/smoothers/reml.py`：
+     - 重写 `compute_reml_score(y, X, S, lambda_, weights=None)`：支持 `weights`，消除 $O(n^2)$ 帽子矩阵 $H$ 显式构造，严格实现 Wood (2011) REML 目标函数 $\frac{1}{2}\left(\log|X^\top W X + \lambda S| - \log|\lambda S|_+ + (n - r)\log\frac{\mathrm{PRSS}}{n - r}\right)$；
+     - 优化 `optimize_lambda_reml(..., weights=None)` 在 `log_space=True` 下使用特征分解以 $O(p)$ 单步评估搜索最优 $\lambda$。
+  3. `omnilss/src/omnilss/smoothers/gcv.py`：
+     - 为 `compute_gcv_score` 和 `optimize_lambda_gcv` 增加 `weights=None` 参数；
+     - 移除 `compute_gcv_score` 内显式调用 `compute_hat_matrix` 导致的 $O(n^2)$ 内存与算力开销，改用 $p \times p$ Cholesky / 特征谱计算 $\mathrm{tr}(H) = \mathrm{tr}((X^\top W X + \lambda S)^{-1} X^\top W X)$ 及 $O(np^2 + p^3)$ 残差计算。
+  4. `omnilss/src/omnilss/smooth_selection.py`：
+     - 修复 `reml_score` 缺失惩罚对数行列式符号/常数问题，确保 `gcv_score` 全程在 $O(np^2 + p^3)$ 空间内完成而不物化 $n \times n$ 矩阵。
+  5. `omnilss/src/omnilss/smoothers/pb.py`：
+     - 将 `_fit_ml` 中调用 `_fast_gcv` 的临时替代改造为真正的 REML / 经验贝叶斯方差分量迭代估计，并正确透传差分阶数 `order`。
+  6. `omnilss/src/omnilss/smooth_fitting.py`：
+     - 更新 `update_smooth_lambdas`：兼容 `(p-d, p)` 差分矩阵与 `(p, p)` 惩罚矩阵，尊重每个平滑项的 `smooth.order` 与 `smooth.selection_method`（支持从上层传入 `method=None` 时按项选择），并将完整工作权重 `w` 传入 GCV/REML；
+     - 实现联合加权有效自由度计算 `compute_joint_smooth_edf` 并更新 `compute_smooth_edf`，统一在全设计矩阵上求解联合惩罚系统的等效自由度。
+  7. `omnilss/src/omnilss/algorithms/rs_algorithm.py`、`omnilss/src/omnilss/algorithms/_model_metrics.py`、`omnilss/src/omnilss/edf.py`：
+     - `rs_algorithm.py` 移除第 1509 行硬编码 `method="GCV"`，透传平滑项各自选定的选择准则，传入综合权重 `w * last_working_weights[param]`，并在第 1698–1714 行将真实的 `last_working_weights` 与 `last_working_response` 写入 `model.iterative_weights` / `model.working_vectors`，并将综合有效权重传入 `df_fit_with_smooth_edf`；
+     - `_model_metrics.py` 与 `edf.py` 统一使用先验权重与迭代权重乘积 `prior_w * iter_w` 及联合 `compute_joint_smooth_edf`。
+- **验收标准**：
+  - [x] `test_reml.py`、`test_gcv.py`、`test_smooth_lambda_updates.py`、`test_smooth_selection.py`、`test_smooth_auto_lambda.py`、`test_smooth_fitting.py`、`test_edf_and_family_groups.py`、`test_r_consistency_smooth.py`、`test_wp01_smooth_math_fixes.py` 全部通过；
+  - [x] `noisy sine (n=150, NO)` 下 `reml.py` 与 `_fast_gcv` 不再退化至极值 $\lambda = 10^{-6}$ 或过拟合，`df_fit` 与 R `gamlss` 对齐；
+  - [x] 显式无 $n \times n$ 矩阵分配。
+
+#### WP-0.2：分位数残差、Worm Plot 对齐与真实 JAX Hessian 协方差 / 夹心稳健估计
+- **涉及文件与核心改造**：
+  1. `omnilss/src/omnilss/_fitting_residuals.py`：
+     - 用向量化 `scipy.special.ndtri` 替换 `_normal_quantile` 的 Python 逐元素循环；
+     - 修复 `_generic_rqres` 对 `Mixed` 类分布（如 `BEINF`, `BEINF0`, `BEZI`, `BEINF1`, `BEOI`, `ZAGA`, `ZAIG`）的原子点处理（准确区分零/一概率质量区间与连续内部支持点）；
+     - 修复 `_discrete_midpoint_rqres` 对 `BI` 分布硬编码 Bernoulli (`bd=1`) 的问题，支持任意 `bd > 1`；
+     - 为 `_build_rqres_callable` 接入 `randomized` 与 `seed` 控制参数（默认保持 `randomized=False` 中点残差以保证确定性向后兼容）。
+  2. `omnilss/src/omnilss/diagnostics.py` & `omnilss/src/omnilss/worm_plot.py`：
+     - `diagnostics.py:quantile_residuals` 接入 `randomized` 和 `seed`，并正确汇总所有已拟合参数与固定参数；
+     - `worm_plot.py` 在过滤非有限值时同步对 `res` 与 `xvar` 进行联合布尔掩码过滤，若输入长度不一致则显式抛出异常。
+  3. `omnilss/src/omnilss/algorithms/cg_algorithm_v2.py` & `omnilss/src/omnilss/algorithms/jax_rs_integration.py`：
+     - 调用残差函数前组装并传入完整参数字典（包含 `nu`, `tau` 及固定参数），消除 3/4 参分布参数丢失。
+  4. `omnilss/src/omnilss/vcov_gamlss.py`：
+     - `_flatten_coefficients` 按 `family.estimable_parameters` 准确扁平化待估计系数；
+     - `_family_negative_loglik` 补全 `offsets`、先验权重、固定参数以及平滑惩罚二次型 $\frac{1}{2}\sum \lambda \beta^\top S \beta$；
+     - 优先使用 `jax.hessian` 精确计算观测信息矩阵，必要时平滑降级到稳定有限差分；
+     - 保留 `get_K(object) -> int` 向后兼容签名，新增 `_robust_meat_matrix(object)` 实现与 R `get.K` 一致的稳健肉矩阵 $K = \frac{n}{n - p_{\mathrm{tot}}} G^\top G$，使 `rvcov` 与 `vcov(..., robust=True)` 返回真实的 Huber-White 夹心协方差矩阵 $V K V$。
+- **验收标准**：
+  - [x] `test_generic_rqres.py`、`test_vcov_gamlss_helpers.py`、`test_diagnostics.py`、`test_worm_plot.py`、`test_wp02_residuals_vcov.py` 全部通过；
+  - [x] `BEINF`, `ZAGA`, `BI(bd=10)` 残差均值/分布符合理论近似且 `randomized=True` 下分位呈现标准正态分布；
+  - [x] `vcov` 与 `rvcov` 在 `NO` 回归上与 R `gamlss::vcov` / `rvcov` 数值精度对齐，且 `rvcov` 不再与 `vcov` 恒等。
+
+#### WP-0.3：数值稳定性护栏、消除 JAX 重编译与修复 DeepGAMLSS
+- **涉及文件与核心改造**：
+  1. `omnilss/src/omnilss/links.py` & `omnilss/src/omnilss/core/links/__init__.py`：
+     - `log_inverse`、`log_derivative`、`logshiftto2_*` 加入安全域裁剪 `jnp.clip(eta, -700.0, 700.0)`；
+     - `logit_inverse`（两处）切换为数值稳定的 `jax.nn.sigmoid`，消除极限负输入下反向梯度 `NaN`。
+  2. `omnilss/src/omnilss/algorithms/rs_algorithm.py` & `omnilss/src/omnilss/distributions.py`：
+     - `rs_algorithm.py` 第 556、736 行改用带符号保护的 `link_deriv = 1.0 / dmu_deta` 分母保护（避免正零偏置对负导数产生符号翻转或零抵消）；
+     - `distributions.py` 中 `PO` 的 `mu` 增加下界裁剪并改用 Fisher 期望 Hessian `-1 / mu`（与 R `PO.R` 一致，防止 `y=0` 处二阶导退化为 `0`）。
+  3. `omnilss/src/omnilss/algorithms/stabilized_hessian.py` & `omnilss/src/omnilss/core/optimizer.py` & `omnilss/src/omnilss/core/lbfgs_optimizer.py`：
+     - `stabilized_hessian.py` 增加 Cholesky 快速路径后再按需条件数正则化；
+     - `optimizer.py` 与 `lbfgs_optimizer.py` 增加非有限 `loss` 早停与真实状态返回，修复 L-BFGS 末轮损失汇报。
+  4. `omnilss/src/omnilss/algorithms/jax_rs_core.py`、`jax_rs_batch.py`、`jax_family_specs.py`、`ad.py`：
+     - 将 `jax_rs_fit_core` 与 `_vmap_same_family_group` 内的 `@jax.jit` 提升至模块顶层静态缓存（仅依赖形状与静态分布超参），动态数组 `y, Xs, init_params, init_etas, obs_weights, tol, eta_clip_scale` 作为实参传入；
+     - 移除 `it == 0` 时对 `beta` 的 `[-3, 3]` 截断；
+     - 将 `betas` 回代及 `eta_clip_ratio` 统计纳入 JIT 内计算；
+     - 修复 `jax_family_specs.py` 中 `make_ga_spec.hess_sigma` 在小 $\sigma$ 下的灾难性相消，移除 `_make_ad_score_hessian` 内部多余嵌套 `jax.jit`；
+     - 移除 `ad.py` 中 `dummy_size = 10` 的无意义静态预热编译。
+  5. `omnilss/src/omnilss/deep/deep_gamlss.py`：
+     - 修复 `DeepGAMLSS` `shared_layers=True` 下 `Dropout` / `BatchNorm` 状态管理与线性预测器 `eta` 裁剪；
+     - 修复 `fit_deep_gamlss` 与 `predict_deep_gamlss`：正确传递 `rngs={"dropout": ...}`、`mutable=["batch_stats"]`、`train=True/False`、梯度全局范数裁剪、epoch 批内打乱，以及固定分布参数默认填充。
+- **验收标准**：
+  - [x] `jax_rs_fit_core` 相同形状连续调用第 2–4 次实现 `0` 次重编译（耗时较首次冷编译显著下降）；
+  - [x] `log_inverse(800)` 有限、`jax.grad(logit_inverse)(-800.0)` 有限、`PO.hessian` 在 `y=0` 处严格为负、`DeepGAMLSS` 开启 `dropout_rate=0.2` 与 `use_batch_norm=True` 正常训练预测。
+
+#### WP-0.4：导入冷启动瘦身与跨平台/依赖治理（Week 3–4）——已完成
+- **涉及文件与核心改造**：
+  1. `omnilss/src/omnilss/_precision.py`：移除导入期 `import jax`，改为设置 `JAX_ENABLE_X64="true"` 并在 `"jax" in sys.modules` 时同步调用 `jax.config.update("jax_enable_x64", True)`（支持 `OMNILSS_FORCE_X32=1` 显式退出），同时覆盖“先 `omnilss` 后 `jax`”与“先 `jax` 后 `omnilss`”两种导入顺序。
+  2. `omnilss/src/omnilss/family_capabilities.py`：将 `_DEFAULT_CAPABILITIES` 改为 `_LazyCapabilityRegistry`（只读 `Mapping` 代理），推迟 146 个分布的 AST 扫描构建至首次查询。
+  3. `omnilss/src/omnilss/__init__.py` & `omnilss/src/omnilss/DropAddStepGAIC_Parallel.py`：将 986 个热导入符号与 35 个软可选符号转为 PEP 562 `_LAZY_EXPORTS` / `_SOFT_OPTIONAL_EXPORTS` 按需加载（保留精确字面量 `__all__` 供覆盖率 AST 门禁扫描）；新增 `_OmniLSSPackage` 避免子模块导入（如 `omnilss.fitDist`、`omnilss.edf`）遮蔽同名顶层函数导出；顺势解除 `DropAddStepGAIC_Parallel` 与 `stepGAIC_03_10_13` 在延迟导入顺序下的循环依赖。
+  4. `omnilss/pyproject.toml`：新增 `[plot]` extra（`matplotlib>=3.5.0`，同步纳入 `all`），补充 `[tool.ruff]` 与 `[tool.mypy]` 基线配置。
+- **验收标准**：
+  - [x] `import omnilss` 独立子进程冷/温启动总耗时降至 **`0.0594s`**（`-X importtime` 模块累计 `15.8ms`），且未触发 `jax`、`scipy.stats` 与 `pandas` 预加载；
+  - [x] `test_wp04_import_perf_and_precision.py`（5/5）、`test_x64_precision.py`、`test_operations.py` 全量通过，`all` 全部 `__all__` 导出可无误解析。
+
+#### WP-0.5：R `gamlss` 精度/统计行为自动对齐矩阵扩展与 `offset()` 修复（Week 4）——已完成
+- **涉及文件与核心改造**：
+  1. **修复端到端 `offset(...)` 缺失漏洞**：在 `formula_parser.py` 新增 `offset(...)` 解析（通过 `InitVar` 保留 `ParsedFormula` 的 P3-1 冻结数据类字段）与 `evaluate_formula_offset`；在 `_fitting_utils.py` 放行 `offset` 表达式变量提取并将含偏置公式排除出常数仅截距特判；在 `algorithms/rs_algorithm.py`、`algorithms/cg_algorithm_v2.py` 接入每参数真实 `offsets` 初始化、`rs_step` 传递及 `model.offsets` 持久化；在 `algorithms/jax_rs_integration.py` 对 `RS_JAX` 显式快速失败拒绝；在 `design_schema.py`、`prediction.py` 与 `predict_gamlss_23_12_21.py` 支持 `newdata` 偏置预测与缺失变量报错。
+  2. **构建自动化 R 对齐矩阵（`omnilss/tests/test_wp05_r_alignment_matrix.py`）**：单批次 Live R 4.6.0（`gamlss` 5.5.0）对照覆盖：
+     - 16 个核心分布（`PO`, `EXP`, `NO`, `GA`, `BI`, `WEI`, `NBI`, `LOGNO`, `ZAGA`, `ZAIG`, `ZIP`, `TF`, `BCT`, `BCPE`, `JSU`, `BEINF`）偏差、`df_fit`、AIC、`mu` 系数与有限分位数残差矩；
+     - 非均匀先验 `weights`（`NO`, `GA`, `PO`, `BI`）与 `vcov`/`rvcov` 夹心标准误对齐；
+     - `offset(...)`（`NO`, `PO` 对数暴露量, `GA`）拟合、标准误与 `predict_params`/`predict` 对齐，以及 `y ~ 1 + offset(off)` 和 `RS_JAX`/缺失变量门禁；
+     - 平滑器 `pb(x)` / `ps(x, df=5)` / `cs(x, df=5)` 拟合曲线对齐。
+  3. **已知与 R 差异边界记录**：R `gamlss` 5.5-0 自带的 `rvcov()` 在 `BI()` 上因 `get.K` 漏传 `bd` 会直接报错（OmniLSS 可正常给出有限稳健标准误）；固定自由度模式下 `ps(x, df=5)` 仍采用初始 `w=1` 选定 $\lambda$（实测 `df_fit ~ 11.1` vs R `8.0`），`cs(x, df=5)` 因设计阵仅存单列样条基导致 `df_fit = 3.0` vs R `8.0`，以上两项平滑自由度计费差异明确留作 **Phase 1（WP-1.1）** 重点打磨项。
+- **验收标准**：
+  - [x] `test_wp05_r_alignment_matrix.py` 29 项 Live R 对齐与边界测试全部通过（`29 passed, 0 skipped`）；
+  - [x] 16 核心分布全部收敛、`|dDev| <= 1e-2`（其中 12 个严格族 `<= 1e-3`）、`df_fit` 零偏差、`weights`/`vcov`/`rvcov`/`offset`/`pb` 全项对齐 R 4.6.0。
+
+---
+
+### Phase 1（30–60 天，P1）：v0.1 MVP 打包、统一 API 体验与公开基准发布
+
+#### WP-1.1：用户级 API 统一（Formula DSL 与 Scikit-Learn 风格双向封装）
+- **核心任务**（已批准实施范围）：
+  1. 规范化 `gamlss(formula=..., sigma_formula=..., nu_formula=..., tau_formula=..., family=..., data=...)` 主入口（支持字典形态多参数公式与 `pandas.DataFrame` 零预加载兼容），统一平滑器写法（`pb(x)`, `ps(x)`, `cs(x)`, `re(group)`, `offset(...)`）与预测接口 `predict(model, newdata=..., what="mu", type="response")`（确保 `newdata` 与 `DataFrame` 仅基于已保存状态重建基函数、含 `offset()` link 预测且零数据泄漏）。
+  2. 对齐 `cs(x, df=...)` 与 `ps(x, df=...)` 加权 `df_target` 自由度计费；打通 `re(group)` 完整 7 项准入能力链（解析、基函数、惩罚、`lambda_edf`、拟合、JSON 序列化/`newdata` 未见分组 fail-closed 预测、Live R `random()` 对照）并纳入 `ADMITTED_SMOOTHERS`。
+  3. 落地/完善 `OmniLSSRegressor`（保留 `GAMLSSRegressor` 兼容别名，严格遵守 `scikit-learn` `BaseEstimator`/`clone`/`Pipeline`/`GridSearchCV` 契约，支持 `fit`/`predict`/`predict_mean`/`predict_params`/`predict_dist`/`predict_quantiles`/`score`/`summary`/`save`/`load`）。
+  4. 提供清晰的 `summary(model)`（含对齐表格 `SummaryResult.__str__` 与列名）、`coef(model)`、`fitted(model)`、`residuals(model)`、`AIC(model)` / `GAIC(model)` 输出体验。
+
+#### WP-1.2：诊断工具包与交互式可视化完善
+- **核心任务**：
+  1. 补全经典 `plot(model)` 4 合 1 诊断面板（残差 vs 拟合值、残差 vs 索引、密度核估计、正态 Q-Q 图）。
+  2. 完善多分组/多参数去趋势 `worm_plot`（含 95% 置信包络带与分组特征识别）及 `centiles`（分位生长曲线 / 参考区间图）。
+  3. 增加基于 `df`/`GAIC` 惩罚比较与似然比检验的 `LR.test` / 模型对比工具。
+
+#### WP-1.3：自定义分布与自定义平滑器开发者指南及扩展接口
+- **核心任务**：
+  1. 定义精简透明的 JAX-First 分布扩展基类/注册协议（仅需提供 `log_prob` 即可通过 JAX AD 自动生成一/二阶导数及 Fisher/观测 Hessian，并允许按需覆盖解析导数）。
+  2. 编写端到端示例与单元测试验证“用户 20 行代码定义全新 2–4 参自定义分布即可直接运行 `RS`/`CG`/批量 `vmap`/Newton”。
+
+#### WP-1.4：R `gamlss` 对比性能 & 精度 Benchmark 报告 + v0.1 PyPI 预发布准备
+- **核心任务**：
+  1. 建立标准化 Benchmark 脚本：单模型大图景（CPU & GPU，对比 R `gamlss`、纯 NumPy 后端与 JAX 编译态 JIT）、大规模面板批量拟合（`vmap` 1000+ 组时间序列/保险分组对比 R `for` 循环）。
+  2. 清理冗余开发期脚本与历史占位文档，确保 `coverage` / `contract_freeze` / 全部 pytest 测试全绿，完成 v0.1 Release Candidate 打包、README 重写与完整 API 文档构建。
+
+---
+
+### Phase 2（60–90 天，P2）：建立 JAX 原生技术护城河与高价值垂直行业样板间
+
+> **战略核心**：避免与 R `gamlss` 拼“几百个冷门长尾分布数量”，也避免与 `Liesel` 拼纯粹手写 MCMC 图语法。OmniLSS 的独特护城河是 **“极速可批量向量化 (`vmap`/`scan`) 的频率派分布回归 + 无缝平滑演化至可微深度分布网络（Deep GAMLSS）与端到端 JAX 贝叶斯校准”**。
+
+#### WP-2.1：大规模批量 GAMLSS 引擎（`vmap` / `scan` 面板与分层批量引擎）
+- 深化 `batch_jax_rs_fit`：统一异构平滑惩罚项、暖启动路径追踪与固定形状分组桶（Bucketed Compilation），面向 **万级时空/门店/保单队列** 提供毫秒级吞吐能力，这是 R 单线程解释器完全无法企及的护城河。
+
+#### WP-2.2：Deep GAMLSS 生产级强化（Flax / Optax 架构与结构化加性混合模型）
+- 推进结构化加性神经网络（Structured Additive Neural Network / Wide & Deep GAMLSS）：允许一部分协变量保持可解释参数项 / `pb()` 平滑项（满足监管可解释性），同时允许非线性/高维表征走 Flax MLP/ResNet 分支共同输出分布参数 $(\mu, \sigma, \nu, \tau)$，并实现稳健的两阶段预热初始化。
+
+#### WP-2.3：JAX 生态贝叶斯桥接（NumPyro / BlackJAX 一键转换）
+- 利用 Phase 0 校准好的精确对数似然、平滑高斯先验矩阵 $\lambda S$ 与 RS 极大似然/REML 解作为冷启动 MAP / Laplace 近似初始化器，提供 `to_numpyro_model()` / 采样导出原型，打通“先极速频率派探索调参、关键参数再用 NUTS 精细量化后验不确定性”的工程闭环。
+
+#### WP-2.4：高价值垂直行业实战案例与开源/学术推广资产
+- 结合 OmniLSS 现有强项分布（零膨胀/混合/偏态正分布 `ZAGA`/`ZAIG`/`BEINF`/`NBI`/`GA`，分位生长曲线族 `BCT`/`BCPE`/`LMS`），打磨 2 个端到端 Showcase：
+  1. **精算与风控（保险频率-严重度 Tweedie/ZAGA/NBI 联合建模与分保/尾部 VaR-ES 测算）**；
+  2. **医疗生长曲线与新能源/金融极值预测（BCT/BCPE 年龄分位数曲线 & 批处理风电/光伏概率负荷预测）**。
+- 整理方法论与 Benchmark 数据，启动 **JOSS（Journal of Open Source Software）论文** 写作准备，确立开源技术品牌、企业级咨询与 Open-Core 高级并行调度能力变现路径。
+
+---
+
+## 三、 开发推进追踪表（Progress Log）
+
+| 工作包 | 所属阶段 | 状态 | 核心指标 / 关键产出验证 |
+|---|---|---|---|
+| **WP-0.1** | Phase 0 | `[x]` 已完成 | 平滑 GCV/REML/PB-ML/IRLS 权重与联合 EDF 修复并对齐 R `gamlss`（`test_wp01_smooth_math_fixes.py` 等 13 套平滑测试全过） |
+| **WP-0.2** | Phase 0 | `[x]` 已完成 | 向量化分位数残差（含 `Mixed`/`BI(bd>1)`/`randomized`）、Worm Plot 与 JAX `vcov`/`rvcov` 夹心矩阵（`test_wp02_residuals_vcov.py` 等 5 套测试全过） |
+| **WP-0.3** | Phase 0 | `[x]` 已完成 | Link/PO 护栏、消除 JAX `jax_rs_fit_core`/batch 重编译、GA `hess_sigma` 修复、`DeepGAMLSS` 状态/PRNG 修复（`test_wp03_stability_and_jax_cache.py` 等 7 套测试全过） |
+| **WP-0.4** | Phase 0 | `[x]` 已完成 | PEP 562 懒加载、零代价 x64、懒能力注册表与 extras 拆包；`import omnilss` 耗时降至 **0.0594s**（`-X importtime` `15.8ms`），消除 `DropAddStepGAIC` 循环导入与子模块遮蔽 |
+| **WP-0.5** | Phase 0 | `[x]` 已完成 | 补齐端到端 `offset(...)` 拟合/预测与检验，构建 16 分布 + `weights`/`vcov`/`rvcov`/`offset`/`pb,ps,cs` Live R 4.6.0 对齐矩阵（`test_wp05_r_alignment_matrix.py` 29/29 全过） |
+| **WP-1.1** | Phase 1 | `[ ]` 规划中 | Formula DSL & Scikit-Learn Regressor 统一对外 API 冻结 |
+| **WP-1.2** | Phase 1 | `[ ]` 规划中 | 4 合 1 诊断图、分位 `worm_plot` 与生长曲线 `centiles` |
+| **WP-1.3** | Phase 1 | `[ ]` 规划中 | 基于 JAX AD 的自定义分布协议与极简扩展教程 |
+| **WP-1.4** | Phase 1 | `[ ]` 规划中 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包 |
+| **WP-2.1** | Phase 2 | `[ ]` 规划中 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎 |
+| **WP-2.2** | Phase 2 | `[ ]` 规划中 | 可解释平滑器 + 神经网络混合 Deep GAMLSS |
+| **WP-2.3** | Phase 2 | `[ ]` 规划中 | NumPyro / BlackJAX Laplace 热启动贝叶斯桥接 |
+| **WP-2.4** | Phase 2 | `[ ]` 规划中 | 精算定价与医疗生长曲线/能源预测行业方案 & JOSS 论文草稿 |
+
+---
+
+## 四、 Phase 0（WP-0.1 ~ WP-0.5）实测对比与验证记录
+
+### 1. 核心问题修复前后实测对比（CPU float64 / R 4.6.0 参考）
+
+| 检查项 | 审计前基线（Before） | 修复后实测（After） | 验证来源 |
+|---|---|---|---|
+| `import omnilss` 冷/温启动耗时 | 温启动 `2.597s` / 冷启动 `30.98s`（`-X importtime` `2209.8ms`，预加载 `jax`/`scipy.stats`/`pandas`/146 族 AST） | 子进程总耗时 **`0.0594s`**（`-X importtime` **`15.8ms`**，提速 >139x），`jax`/`scipy.stats`/`pandas` 零预加载 | `test_wp04_import_perf_and_precision.py` & `-X importtime` |
+| `jax_rs_fit_core` 连续 4 次同形调用 (`n=500, p=2, NO`) | `[1.5268, 0.2495, 0.3246, 0.2389]` s（每次重编译） | `[0.3985, 0.0013, 0.0013, 0.0011]` s（热调用提速 ~217x，缓存复用 `cache_size == 1`） | `test_wp03_stability_and_jax_cache.py` & benchmark probe |
+| `smoothers/reml.py` (`noisy sine, n=150`) | `lambda = 1.00e-06`（触及搜索下界） | `lambda = 8.1479`（Wood 2011 exact REML = `-170.2610`，非下界退化） | `test_wp01_smooth_math_fixes.py` |
+| `_fast_gcv` (`noisy sine, n=150`) | `lambda = 3.381e-2, edf = 19.49` / `0.0, edf = 23.00` | `lambda = 23.0273, edf = 6.4457`（与直接计算 `compute_gcv_score` `< 1e-5` 一致） | `test_wp01_smooth_math_fixes.py` |
+| `BEINF` 混合分布分位数残差 | `mean = -0.761, max = 0.063, frac<=0 = 0.950` | `mean = -0.0242, max = 1.2816, frac<=0 = 0.54`（`randomized=True` 通过 KS 正态检验） | `test_wp02_residuals_vcov.py` |
+| `vcov` vs `rvcov` (`NO, n=150`) | `np.allclose(vcov(m), rvcov(m)) == True` | `vcov_se = [0.07492, 0.12955, 0.05774]` vs `rvcov_se = [0.07823, 0.14556, 0.05714]`（`equal: False`，对齐 R `vcov`/`rvcov` SE `< 2e-2` / `< 3e-2`） | `test_wp02_residuals_vcov.py` |
+| `offset(...)` 公式支持 (`y ~ x + offset(off)`) | `ValueError: missing variable 'offset'`，`rs_fit` 硬编码 `offset=None` | `NO`/`PO(log(exposure))`/`GA` 偏差与系数 `< 1e-3`、SE `< 1e-3`、`predict` `< 1e-4` 对齐 R 4.6.0；`RS_JAX` 快速失败 | `test_wp05_r_alignment_matrix.py` |
+| 16 核心分布族 + 权重 + 平滑器 R 4.6.0 对齐 | 仅少数分散单测对照 | 16 族全部收敛（Deviance 12 族 `<= 1e-3`、4 族 `<= 4e-4`），`weights` `vcov`/`rvcov` 相对误差 `<= 1e-3`，`pb`/`ps`/`cs` 曲线相关 `>= 0.995` | `test_wp05_r_alignment_matrix.py` |
+| 极端数值护栏 | `log_inverse(800)=inf`, `grad(logit_inverse)(-800)=nan`, `PO.hess_mu(0, 1)=-0.0` | `log_inverse(800)=1.0142e304`, `grad(logit_inverse)(-800)=0.0`, `PO.hess_mu(0, 1)=-1.0` | `test_wp03_stability_and_jax_cache.py` |
+| `DeepGAMLSS(dropout_rate=0.2, use_batch_norm=True)` | `InvalidRngError` 崩溃，共享层忽略 `use_batch_norm` | `shared_layers=False/True` 均正常训练、早停并输出有限预测参数 | `test_wp03_stability_and_jax_cache.py` |
+
+### 2. 测试集与工具链门禁实测结果（Phase 0 结项基线）
+
+- **WP-0.1 ~ WP-0.5 核心验证与操作接口测试套**：
+  - `test_wp04_import_perf_and_precision.py`、`test_wp05_r_alignment_matrix.py`、`test_operations.py`、`test_p3_contracts.py`、`test_r_consistency_gamlss_step_calib.py`：**`234 passed, 0 skipped, 0 failed`**（exit code `0`）。
+- **分层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）**：4 层合计 **`collected=5976`**（`omnilss=5930`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`。
+- **仓库 Provenance 与契约门禁（全部 exit code `0`）**：
+  - `tools/generate_symbol_coverage.py --check` (`OK`, `R exports: 1080`, `surface matched: 1039`, `missing: 41`, `family-linked: 531`)
+  - `tools/coverage_diff_report.py` (`OK`, `new: 0`, `resolved: 0`)
+  - `tools/milestone_manifest.py --check` (`OK`, `environment_pinned=True`, 含 `--require-r` 与 `--verify-coverage` 更新后的 `docs/development/milestone-manifest-m0.json`)
+  - `tools/contract_freeze.py --check` (`OK`)
+  - `tools/ondil_contract_scan.py --check` (`families=22, order_mismatches=0, support_mismatches=0`)
+

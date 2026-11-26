@@ -149,12 +149,6 @@ def _irls_step_inline(
         z_w = z * sqrt_W  # [n]
 
         beta, _, _, _ = jnp.linalg.lstsq(X_w, z_w, rcond=None)
-        beta = jax.lax.cond(
-            i == 0,
-            lambda b: jnp.clip(b, -eta_clip_scale, eta_clip_scale),
-            lambda b: b,
-            beta,
-        )
 
         # Update eta and the parameter value in params
         eta_raw = X_k @ beta
@@ -208,6 +202,189 @@ def _default_init_etas(y: jnp.ndarray, spec: FamilyJAXSpec) -> jnp.ndarray:
             eta0 = jnp.asarray(configured, dtype=jnp.float64)
         etas.append(jnp.full(y.shape, eta0, dtype=jnp.float64))
     return jnp.stack(etas, axis=0)
+
+
+_COMPILED_RS_KERNELS: dict[tuple, object] = {}
+
+
+def _get_compiled_rs_kernel(
+    spec: FamilyJAXSpec,
+    n_params: int,
+    max_outer: int,
+    max_inner: int,
+):
+    """Return module-level cached @jax.jit RS fitting kernel with zero array closures."""
+    key = (
+        spec.name,
+        tuple(spec.param_names),
+        id(spec.loglik_fn),
+        int(n_params),
+        int(max_outer),
+        int(max_inner),
+    )
+    cached = _COMPILED_RS_KERNELS.get(key)
+    if cached is not None:
+        return cached
+
+    loglik_fn = spec.loglik_fn
+    score_fns = spec.score_fns
+    hessian_fns = spec.hessian_fns
+    link_fns = spec.link_fns
+    link_inv_fns = spec.link_inv_fns
+    link_deriv_fns = spec.link_deriv_fns
+    eta_bounds = spec.eta_bounds
+
+    @jax.jit
+    def _kernel(y, Xs, init_params, init_etas, obs_weights, tol_arr):
+        def compute_gdev(params):
+            param_list = [params[k] for k in range(n_params)]
+            ll = loglik_fn(y, *param_list)
+            ll = jnp.where(jnp.isfinite(ll), ll, jnp.nan)
+            return -2.0 * jnp.sum(obs_weights * ll)
+
+        init_gdev = compute_gdev(init_params)
+        init_failed = jnp.logical_not(jnp.isfinite(init_gdev))
+
+        init_state = (
+            init_params,
+            init_etas,
+            init_gdev,
+            init_gdev + 1.0,
+            jnp.array(0, dtype=jnp.int32),
+            init_failed,
+        )
+
+        def cond_fn(state):
+            _, _, g_dev, g_dev_old, it, _failed = state
+            not_converged = jnp.abs(g_dev_old - g_dev) > tol_arr
+            not_maxed = it < max_outer
+            nonfinite = jnp.logical_not(jnp.isfinite(g_dev) & jnp.isfinite(g_dev_old))
+            return jnp.logical_and(
+                jnp.logical_and(not_converged, not_maxed),
+                jnp.logical_not(nonfinite),
+            )
+
+        def body_fn(state):
+            params, etas, g_dev, _, it, _failed = state
+            new_params = params
+            new_etas = etas
+
+            for k in range(n_params):
+                if k < len(eta_bounds):
+                    eta_lo, eta_hi = eta_bounds[k]
+                else:
+                    eta_lo, eta_hi = -10.0, 10.0
+
+                old_params_k = new_params
+                old_etas_k = new_etas
+                old_gdev_k = compute_gdev(old_params_k)
+
+                eta_k_new, candidate_params = _irls_step_inline(
+                    y=y,
+                    X_k=Xs[k],
+                    eta_k=old_etas_k[k],
+                    params=old_params_k,
+                    obs_weights=obs_weights,
+                    score_fn=score_fns[k],
+                    hessian_fn=hessian_fns[k],
+                    link_fn=link_fns[k],
+                    link_inv=link_inv_fns[k],
+                    link_deriv=link_deriv_fns[k],
+                    param_idx=k,
+                    n_params=n_params,
+                    max_inner=max_inner,
+                    eta_lo=eta_lo,
+                    eta_hi=eta_hi,
+                )
+
+                candidate_gdev = compute_gdev(candidate_params)
+
+                def halve_cond(carry):
+                    _eta_try, _params_try, gdev_try, count = carry
+                    return jnp.logical_and(gdev_try > old_gdev_k + 1e-6, count < 8)
+
+                def halve_body(carry):
+                    eta_try, _params_try, _gdev_try, count = carry
+                    eta_halved = 0.5 * (old_etas_k[k] + eta_try)
+                    theta_halved = link_inv_fns[k](eta_halved)
+                    params_halved = old_params_k.at[k].set(theta_halved)
+                    gdev_halved = compute_gdev(params_halved)
+                    return eta_halved, params_halved, gdev_halved, count + 1
+
+                eta_accept, params_accept, gdev_accept, _ = jax.lax.while_loop(
+                    halve_cond,
+                    halve_body,
+                    (
+                        eta_k_new,
+                        candidate_params,
+                        candidate_gdev,
+                        jnp.array(0, dtype=jnp.int32),
+                    ),
+                )
+
+                new_params, new_etas = jax.lax.cond(
+                    gdev_accept > old_gdev_k + 1e-6,
+                    lambda _: (old_params_k, old_etas_k),
+                    lambda _: (params_accept, old_etas_k.at[k].set(eta_accept)),
+                    operand=None,
+                )
+
+            new_gdev = compute_gdev(new_params)
+
+            def halve_step(_):
+                halved_etas = (etas + new_etas) / 2.0
+                halved_params = jnp.stack(
+                    [link_inv_fns[k](halved_etas[k]) for k in range(n_params)]
+                )
+                halved_gdev = compute_gdev(halved_params)
+
+                return jax.lax.cond(
+                    halved_gdev >= g_dev,
+                    lambda _: (params, etas, g_dev),
+                    lambda _: (halved_params, halved_etas, halved_gdev),
+                    operand=None,
+                )
+
+            final_params, final_etas, final_gdev = jax.lax.cond(
+                new_gdev > g_dev + 1e-6,
+                halve_step,
+                lambda _: (new_params, new_etas, new_gdev),
+                operand=None,
+            )
+
+            failed = jnp.logical_not(jnp.isfinite(final_gdev))
+            return (final_params, final_etas, final_gdev, g_dev, it + 1, failed)
+
+        final_params, final_etas, final_gdev, _, final_it, failed = jax.lax.while_loop(
+            cond_fn, body_fn, init_state
+        )
+
+        betas = tuple(
+            jnp.linalg.lstsq(Xs[k], final_etas[k], rcond=None)[0]
+            for k in range(n_params)
+        )
+        clipped = jnp.zeros((), dtype=jnp.float64)
+        total = 0
+        for k in range(n_params):
+            lo, hi = eta_bounds[k] if k < len(eta_bounds) else (-10.0, 10.0)
+            eta_k = final_etas[k]
+            clipped = clipped + jnp.sum((eta_k <= lo + 1e-12) | (eta_k >= hi - 1e-12))
+            total += int(eta_k.size)
+        eta_clip_ratio = (
+            clipped / total if total > 0 else jnp.zeros((), dtype=jnp.float64)
+        )
+        return (
+            final_params,
+            final_etas,
+            betas,
+            final_gdev,
+            final_it,
+            failed,
+            eta_clip_ratio,
+        )
+
+    _COMPILED_RS_KERNELS[key] = _kernel
+    return _kernel
 
 
 # ---------------------------------------------------------------------------
@@ -325,202 +502,34 @@ def jax_rs_fit_core(
             f"init_params.shape[0]={init_params.shape[0]} != n_params={n_params}."
         )
 
-    # Capture spec components as local variables for closure
-    loglik_fn = spec.loglik_fn
-    score_fns = spec.score_fns
-    hessian_fns = spec.hessian_fns
-    link_fns = spec.link_fns
-    link_inv_fns = spec.link_inv_fns
-    link_deriv_fns = spec.link_deriv_fns
-    eta_bounds = spec.eta_bounds  # tuple of (lo, hi) per parameter
-
-    def compute_gdev(params):
-        param_list = [params[k] for k in range(n_params)]
-        ll = loglik_fn(y, *param_list)
-        # Propagate NaN/Inf instead of masking with a finite placeholder:
-        # a non-finite deviance must never look like convergence.
-        ll = jnp.where(jnp.isfinite(ll), ll, jnp.nan)
-        return -2.0 * jnp.sum(obs_weights * ll)
-
-    # Build the outer while_loop as a single @jax.jit function
-    @jax.jit
-    def _run(init_params, init_etas, obs_weights):
-        init_gdev = compute_gdev(init_params)
-        init_failed = jnp.logical_not(jnp.isfinite(init_gdev))
-
-        # State: (params, etas, g_dev, g_dev_old, iteration, failed)
-        init_state = (
-            init_params,
-            init_etas,
-            init_gdev,
-            init_gdev + 1.0,  # g_dev_old > g_dev to enter loop
-            jnp.array(0, dtype=jnp.int32),
-            init_failed,
-        )
-
-        def cond_fn(state):
-            _, _, g_dev, g_dev_old, it, failed = state
-            not_converged = jnp.abs(g_dev_old - g_dev) > tol
-            not_maxed = it < max_outer
-            # NaN/Inf deviance: never treated as convergence; stop immediately.
-            nonfinite = jnp.logical_not(jnp.isfinite(g_dev) & jnp.isfinite(g_dev_old))
-            return jnp.logical_and(
-                jnp.logical_and(not_converged, not_maxed),
-                jnp.logical_not(nonfinite),
-            )
-
-        def body_fn(state):
-            params, etas, g_dev, _, it, _failed = state
-
-            new_params = params
-            new_etas = etas
-
-            # Update each parameter in sequence (Python loop = static unroll)
-            for k in range(n_params):
-                # Get eta bounds for this parameter
-                if k < len(eta_bounds):
-                    eta_lo, eta_hi = eta_bounds[k]
-                else:
-                    eta_lo, eta_hi = -10.0, 10.0
-
-                old_params_k = new_params
-                old_etas_k = new_etas
-                old_gdev_k = compute_gdev(old_params_k)
-
-                eta_k_new, candidate_params = _irls_step_inline(
-                    y=y,
-                    X_k=Xs[k],
-                    eta_k=old_etas_k[k],
-                    params=old_params_k,
-                    obs_weights=obs_weights,
-                    score_fn=score_fns[k],
-                    hessian_fn=hessian_fns[k],
-                    link_fn=link_fns[k],
-                    link_inv=link_inv_fns[k],
-                    link_deriv=link_deriv_fns[k],
-                    param_idx=k,
-                    n_params=n_params,
-                    max_inner=max_inner,
-                    eta_lo=eta_lo,
-                    eta_hi=eta_hi,
-                    eta_clip_scale=jnp.where(it == 0, eta_clip_scale, 1e12),
-                )
-
-                # Per-parameter step-halving mirrors the NumPy RS path: a
-                # single cold-start update can be too aggressive even when the
-                # overall direction is useful.  Halve only this parameter's eta
-                # until the global deviance no longer increases; otherwise keep
-                # the previous parameter value.
-                candidate_gdev = compute_gdev(candidate_params)
-
-                def halve_cond(carry):
-                    eta_try, params_try, gdev_try, count = carry
-                    return jnp.logical_and(gdev_try > old_gdev_k + 1e-6, count < 8)
-
-                def halve_body(carry):
-                    eta_try, _params_try, _gdev_try, count = carry
-                    eta_halved = 0.5 * (old_etas_k[k] + eta_try)
-                    theta_halved = link_inv_fns[k](eta_halved)
-                    params_halved = old_params_k.at[k].set(theta_halved)
-                    gdev_halved = compute_gdev(params_halved)
-                    return eta_halved, params_halved, gdev_halved, count + 1
-
-                eta_accept, params_accept, gdev_accept, _ = jax.lax.while_loop(
-                    halve_cond,
-                    halve_body,
-                    (
-                        eta_k_new,
-                        candidate_params,
-                        candidate_gdev,
-                        jnp.array(0, dtype=jnp.int32),
-                    ),
-                )
-
-                def keep_old_param(_):
-                    return old_params_k, old_etas_k
-
-                def use_new_param(_):
-                    return params_accept, old_etas_k.at[k].set(eta_accept)
-
-                new_params, new_etas = jax.lax.cond(
-                    gdev_accept > old_gdev_k + 1e-6,
-                    keep_old_param,
-                    use_new_param,
-                    operand=None,
-                )
-
-            new_gdev = compute_gdev(new_params)
-
-            # Step-halving: if deviance increased, average old and new etas
-            # This prevents divergence when IRLS overshoots
-            def halve_step(_):
-                halved_etas = (etas + new_etas) / 2.0
-                halved_params = jnp.stack(
-                    [link_inv_fns[k](halved_etas[k]) for k in range(n_params)]
-                )
-                halved_gdev = compute_gdev(halved_params)
-
-                # If halved step is still worse, keep old params (no update)
-                def keep_old(_):
-                    return params, etas, g_dev
-
-                def use_halved(_):
-                    return halved_params, halved_etas, halved_gdev
-
-                return jax.lax.cond(
-                    halved_gdev >= g_dev,
-                    keep_old,
-                    use_halved,
-                    operand=None,
-                )
-
-            def keep_step(_):
-                return new_params, new_etas, new_gdev
-
-            final_params, final_etas, final_gdev = jax.lax.cond(
-                new_gdev > g_dev + 1e-6,
-                halve_step,
-                keep_step,
-                operand=None,
-            )
-
-            # Mark failure when the deviance becomes non-finite anywhere.
-            failed = jnp.logical_not(jnp.isfinite(final_gdev))
-
-            return (final_params, final_etas, final_gdev, g_dev, it + 1, failed)
-
-        return jax.lax.while_loop(cond_fn, body_fn, init_state)
-
-    final_params, final_etas, final_gdev, _, final_it, failed = _run(
-        init_params, init_etas, obs_weights
+    # Module-level cached kernel entrypoint
+    Xs_jax = tuple(jnp.asarray(X, dtype=jnp.float64) for X in Xs)
+    kernel = _get_compiled_rs_kernel(spec, n_params, int(max_outer), int(max_inner))
+    (
+        final_params,
+        final_etas,
+        betas_tuple,
+        final_gdev,
+        final_it,
+        failed,
+        eta_clip_ratio,
+    ) = kernel(
+        y,
+        Xs_jax,
+        init_params,
+        init_etas,
+        obs_weights,
+        jnp.asarray(tol, dtype=jnp.float64),
     )
-
-    # Extract beta vectors from final etas (one WLS solve per parameter)
-    betas = []
-    for k in range(n_params):
-        X_k = Xs[k]
-        eta_k = final_etas[k]
-        beta_k, _, _, _ = jnp.linalg.lstsq(X_k, eta_k, rcond=None)
-        betas.append(beta_k)
-
-    clipped = 0.0
-    total = 0.0
-    for k in range(n_params):
-        lo, hi = eta_bounds[k] if k < len(eta_bounds) else (-10.0, 10.0)
-        eta_k = final_etas[k]
-        clipped += float(jnp.sum((eta_k <= lo + 1e-12) | (eta_k >= hi - 1e-12)))
-        total += float(eta_k.size)
-    eta_clip_ratio = clipped / total if total > 0 else 0.0
 
     return JaxRSResult(
         params=final_params,
         etas=final_etas,
-        betas=betas,
+        betas=list(betas_tuple),
         g_dev=float(final_gdev),
         iterations=int(final_it),
-        # Convergence requires: hit max_outer AND finite deviance AND no NaN flag.
-        converged=(int(final_it) < max_outer) and bool(failed) is False,
-        eta_clip_ratio=eta_clip_ratio,
+        converged=(int(final_it) < max_outer) and (not bool(failed)),
+        eta_clip_ratio=float(eta_clip_ratio),
     )
 
 

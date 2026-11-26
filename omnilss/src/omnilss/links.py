@@ -7,6 +7,7 @@ R source references:
 
 from __future__ import annotations
 
+import jax
 import jax.numpy as jnp
 
 
@@ -29,12 +30,12 @@ def log_link(mu: jnp.ndarray) -> jnp.ndarray:
 
 
 def log_inverse(eta: jnp.ndarray) -> jnp.ndarray:
-    eta = jnp.asarray(eta, dtype=jnp.float64)
+    eta = jnp.clip(jnp.asarray(eta, dtype=jnp.float64), -700.0, 700.0)
     return jnp.maximum(jnp.exp(eta), jnp.finfo(jnp.float64).eps)
 
 
 def log_derivative(eta: jnp.ndarray) -> jnp.ndarray:
-    eta = jnp.asarray(eta, dtype=jnp.float64)
+    eta = jnp.clip(jnp.asarray(eta, dtype=jnp.float64), -700.0, 700.0)
     return jnp.maximum(jnp.exp(eta), jnp.finfo(jnp.float64).eps)
 
 
@@ -47,14 +48,14 @@ def logshiftto2_link(mu: jnp.ndarray) -> jnp.ndarray:
 
 def logshiftto2_inverse(eta: jnp.ndarray) -> jnp.ndarray:
     """Inverse shifted-log link: mu = 2 + exp(eta)."""
-    eta = jnp.asarray(eta, dtype=jnp.float64)
+    eta = jnp.clip(jnp.asarray(eta, dtype=jnp.float64), -700.0, 700.0)
     eps = jnp.finfo(jnp.float64).eps
     return 2.0 + jnp.maximum(jnp.exp(eta), eps)
 
 
 def logshiftto2_derivative(eta: jnp.ndarray) -> jnp.ndarray:
     """Derivative of shifted-log inverse with respect to eta."""
-    eta = jnp.asarray(eta, dtype=jnp.float64)
+    eta = jnp.clip(jnp.asarray(eta, dtype=jnp.float64), -700.0, 700.0)
     eps = jnp.finfo(jnp.float64).eps
     return jnp.maximum(jnp.exp(eta), eps)
 
@@ -69,7 +70,7 @@ def logit_link(mu: jnp.ndarray) -> jnp.ndarray:
 def logit_inverse(eta: jnp.ndarray) -> jnp.ndarray:
     eta = jnp.asarray(eta, dtype=jnp.float64)
     eps = jnp.finfo(jnp.float64).eps
-    mu = 1.0 / (1.0 + jnp.exp(-eta))
+    mu = jax.nn.sigmoid(eta)
     return jnp.clip(mu, eps, 1.0 - eps)
 
 

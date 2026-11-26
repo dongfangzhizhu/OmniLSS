@@ -39,14 +39,14 @@ def penalty_mat(design_matrix):
 
 
 def test_compute_reml_score_positive(simple_data, design_matrix, penalty_mat):
-    """Test that REML score is positive."""
+    """Test that Wood (2011) REML score is finite (can be negative for small noise)."""
     _, y = simple_data
     X = design_matrix
     S = penalty_mat
     
     reml = compute_reml_score(y, X, S, lambda_=1.0)
     
-    assert reml > 0
+    assert np.isfinite(reml)
 
 
 def test_compute_reml_score_lambda_effect(simple_data, design_matrix, penalty_mat):
@@ -150,8 +150,8 @@ def test_reml_with_noisy_data():
     # True function
     y_true = np.sin(2 * np.pi * x)
     
-    # Create design matrix
-    knots = np.linspace(0, 1, 10)
+    # Create clamped B-spline design matrix so full partition-of-unity holds on [0, 1]
+    knots = np.concatenate([np.zeros(3), np.linspace(0, 1, 14), np.ones(3)])
     X = np.array(bspline_basis(x, knots, degree=3))
     p = X.shape[1]
     S = penalty_matrix(p, order=2)
@@ -258,8 +258,8 @@ def test_reml_numerical_stability():
     # Very noisy data
     y = np.sin(2 * np.pi * x) + np.random.randn(n) * 2.0
     
-    # Create design matrix
-    knots = np.linspace(0, 1, 10)
+    # Create clamped B-spline design matrix so full partition-of-unity holds on [0, 1]
+    knots = np.concatenate([np.zeros(3), np.linspace(0, 1, 14), np.ones(3)])
     X = np.array(bspline_basis(x, knots, degree=3))
     p = X.shape[1]
     S = penalty_matrix(p, order=2)

@@ -180,10 +180,10 @@ def _lambda_ml(
     max_iter: int = 30,
     tol: float = 1e-6,
 ) -> float:
-    """Estimate lambda via fast eigendecomposition (replaces iterative ML loop)."""
-    from omnilss.smoothing_selection import _fast_gcv
+    """Estimate lambda via Wood (2011) Laplace REML eigendecomposition."""
+    from omnilss.smoothing_selection import _fast_reml
 
-    result = _fast_gcv(X, y, P, w)
+    result = _fast_reml(X, y, P, w)
     return result.lambda_opt
 
 

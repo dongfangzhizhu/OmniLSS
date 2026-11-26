@@ -264,8 +264,22 @@ class JointOptimizer:
             params, opt_state, loss, grads = update_step(params, opt_state, data)
             loss_val = float(loss)
             loss_history.append(loss_val)
+            if not jnp.isfinite(loss):
+                warnings.warn(
+                    f"Non-finite loss ({loss_val}) at iteration {i}; stopping early.",
+                    RuntimeWarning,
+                )
+                return OptimizationResult(
+                    params=best_params,
+                    loss=best_loss,
+                    n_iter=i + 1,
+                    converged=False,
+                    loss_history=loss_history,
+                    grad_norms=grad_norms,
+                )
+
             current_loss = float(value_fn(params, data))
-            if current_loss < best_loss:
+            if jnp.isfinite(current_loss) and current_loss < best_loss:
                 best_loss = current_loss
                 best_params = params
 

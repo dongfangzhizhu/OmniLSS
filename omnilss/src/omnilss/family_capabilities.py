@@ -9,6 +9,7 @@ still lacking enough evidence to be treated as production-safe.
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterator, Mapping as _MappingABC
 from dataclasses import dataclass, field
 from enum import Enum
 from functools import lru_cache
@@ -680,9 +681,41 @@ def _build_capability(name: str) -> FamilyCapability:
     )
 
 
-_DEFAULT_CAPABILITIES: dict[str, FamilyCapability] = {
-    name.upper(): _build_capability(name) for name in _REGISTERED_FAMILIES
-}
+class _LazyCapabilityRegistry(_MappingABC[str, FamilyCapability]):
+    """Defer per-family capability construction until first access.
+
+    Building all 140+ FamilyCapability records at import time runs AST scans
+    across distribution definitions (~225 ms). Lazily populating on first read
+    eliminates that startup cost while preserving full read-only Mapping
+    semantics.
+    """
+
+    def __init__(self) -> None:
+        self._data: dict[str, FamilyCapability] | None = None
+        self._loaded: bool = False
+
+    def _ensure_loaded(self) -> dict[str, FamilyCapability]:
+        if self._data is None:
+            self._data = {
+                name.upper(): _build_capability(name) for name in _REGISTERED_FAMILIES
+            }
+            self._loaded = True
+        return self._data
+
+    def __getitem__(self, key: str) -> FamilyCapability:
+        return self._ensure_loaded()[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._ensure_loaded())
+
+    def __len__(self) -> int:
+        return len(self._ensure_loaded())
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._ensure_loaded()
+
+
+_DEFAULT_CAPABILITIES: Mapping[str, FamilyCapability] = _LazyCapabilityRegistry()
 
 
 def list_family_capabilities() -> tuple[FamilyCapability, ...]:

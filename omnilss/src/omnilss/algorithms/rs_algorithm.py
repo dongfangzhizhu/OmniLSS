@@ -552,8 +552,13 @@ def rs_step(
     dmu_deta = np.asarray(
         link_deriv_func(jnp.asarray(eta, dtype=jnp.float64)), dtype=np.float64
     )
-    # dη/dμ = 1 / (dμ/dη)
-    link_deriv = 1.0 / (dmu_deta + 1e-15)
+    # dη/dμ = 1 / (dμ/dη) with signed denominator guard
+    safe_dmu_deta = np.where(
+        np.abs(dmu_deta) < 1e-15,
+        np.where(dmu_deta < 0.0, -1e-15, 1e-15),
+        dmu_deta,
+    )
+    link_deriv = 1.0 / safe_dmu_deta
 
     # Compute INITIAL working weights and response
     working_response, working_weights = backend.iwls_step(
@@ -729,11 +734,16 @@ def rs_step(
         )
         last_gradient_norm = float(np.linalg.norm(first_deriv))
 
-        # Recompute link derivative
+        # Recompute link derivative with signed denominator guard
         dmu_deta = np.asarray(
             link_deriv_func(jnp.asarray(eta, dtype=jnp.float64)), dtype=np.float64
         )
-        link_deriv = 1.0 / (dmu_deta + 1e-15)
+        safe_dmu_deta = np.where(
+            np.abs(dmu_deta) < 1e-15,
+            np.where(dmu_deta < 0.0, -1e-15, 1e-15),
+            dmu_deta,
+        )
+        link_deriv = 1.0 / safe_dmu_deta
 
         # Recompute working weights and response for NEXT iteration
         working_response, working_weights = backend.iwls_step(
@@ -1095,6 +1105,16 @@ def rs_fit(
         smooth_infos[parameter] = param_smooth_info
         predictor_labels[parameter] = param_labels
 
+    from ..formula_parser import evaluate_formula_offset, parse_formula
+
+    offsets: dict[str, np.ndarray] = {
+        parameter: evaluate_formula_offset(
+            parse_formula(resolved_formulas[parameter]), data, n
+        )
+        for parameter in family.parameters
+        if parameter not in fixed_parameter_values
+    }
+
     timing_split = {"warm_start": 0.0, "core_rs": 0.0, "host_device_sync": 0.0}
     warm_start_t0 = time.perf_counter()
     warm_start = warm_start_policy or FamilyHeuristicInit()
@@ -1116,11 +1136,27 @@ def rs_fit(
     if "mu" in design_matrices:
         mu_X = design_matrices["mu"]
         mu_smooth_info = smooth_infos["mu"]
+        mu_offset = offsets["mu"]
+        has_mu_offset = bool(np.any(mu_offset != 0.0))
         warm_mu = warm_start_result.initial_fitted.get("mu")
 
         if mu_smooth_info is not None:
-            beta_mu = _weighted_least_squares(mu_X, y, w, smooth_info=mu_smooth_info)
-            mu_linear = mu_X @ beta_mu
+            if has_mu_offset:
+                eta_target = np.asarray(
+                    _initial_mu_target(
+                        family, y, w, fixed_parameter_values=fixed_parameter_values
+                    ),
+                    dtype=np.float64,
+                )
+                beta_mu = _weighted_least_squares(
+                    mu_X, eta_target - mu_offset, w, smooth_info=mu_smooth_info
+                )
+                mu_linear = mu_X @ beta_mu + mu_offset
+            else:
+                beta_mu = _weighted_least_squares(
+                    mu_X, y, w, smooth_info=mu_smooth_info
+                )
+                mu_linear = mu_X @ beta_mu
         else:
             # D2.38: with the default (family heuristic) policy the initial
             # *fitted values* are R's per-observation ``mu.initial`` vector
@@ -1146,15 +1182,24 @@ def rs_fit(
                     ),
                     dtype=np.float64,
                 )
-                beta_mu, _, _, _ = np.linalg.lstsq(mu_X, eta_target, rcond=None)
+                beta_mu, _, _, _ = np.linalg.lstsq(
+                    mu_X, eta_target - mu_offset, rcond=None
+                )
                 mu_linear = eta_target
             elif use_family_init:
                 eta_target = _initial_mu_target(
                     family, y, w, fixed_parameter_values=fixed_parameter_values
                 )
-                beta_mu = _initial_mu_beta(
-                    family, mu_X, y, w, fixed_parameter_values=fixed_parameter_values
-                )
+                if has_mu_offset:
+                    beta_mu, _, _, _ = np.linalg.lstsq(
+                        mu_X,
+                        np.asarray(eta_target, dtype=np.float64) - mu_offset,
+                        rcond=None,
+                    )
+                else:
+                    beta_mu = _initial_mu_beta(
+                        family, mu_X, y, w, fixed_parameter_values=fixed_parameter_values
+                    )
                 mu_linear = np.asarray(eta_target, dtype=np.float64)
             elif warm_mu is not None:
                 warm_mu = np.asarray(warm_mu, dtype=np.float64)
@@ -1165,8 +1210,10 @@ def rs_fit(
                         ),
                         dtype=np.float64,
                     )
-                    beta_mu, _, _, _ = np.linalg.lstsq(mu_X, eta_warm_mu, rcond=None)
-                    mu_linear = mu_X @ beta_mu
+                    beta_mu, _, _, _ = np.linalg.lstsq(
+                        mu_X, eta_warm_mu - mu_offset, rcond=None
+                    )
+                    mu_linear = mu_X @ beta_mu + mu_offset
                 else:
                     beta_mu = _initial_mu_beta(
                         family,
@@ -1175,12 +1222,12 @@ def rs_fit(
                         w,
                         fixed_parameter_values=fixed_parameter_values,
                     )
-                    mu_linear = mu_X @ beta_mu
+                    mu_linear = mu_X @ beta_mu + mu_offset
             else:
                 beta_mu = _initial_mu_beta(
                     family, mu_X, y, w, fixed_parameter_values=fixed_parameter_values
                 )
-                mu_linear = mu_X @ beta_mu
+                mu_linear = mu_X @ beta_mu + mu_offset
 
         mu = np.asarray(
             family.link_inverses["mu"](jnp.asarray(mu_linear, dtype=jnp.float64)),
@@ -1262,12 +1309,18 @@ def rs_fit(
             dtype=np.float64,
         )
 
+        param_offset = offsets[parameter]
+        has_param_offset = bool(np.any(param_offset != 0.0))
+
         # Fit initial coefficients
         if param_smooth_info is not None:
             beta_param = _weighted_least_squares(
-                param_X, eta_init, w, smooth_info=param_smooth_info
+                param_X,
+                eta_init - param_offset if has_param_offset else eta_init,
+                w,
+                smooth_info=param_smooth_info,
             )
-            eta_param = param_X @ beta_param
+            eta_param = param_X @ beta_param + param_offset
             param_value = np.asarray(
                 family.link_inverses[parameter](
                     jnp.asarray(eta_param, dtype=jnp.float64)
@@ -1278,7 +1331,9 @@ def rs_fit(
             if parameter == "sigma":
                 param_value = np.maximum(param_value, 1e-6)
         else:
-            beta_param, _, _, _ = np.linalg.lstsq(param_X, eta_init, rcond=None)
+            beta_param, _, _, _ = np.linalg.lstsq(
+                param_X, eta_init - param_offset, rcond=None
+            )
             eta_param = eta_init
             param_value = param_start
 
@@ -1408,7 +1463,7 @@ def rs_fit(
                 family=family,
                 parameter=parameter,
                 other_parameters=other_params,
-                offset=None,
+                offset=offsets.get(parameter),
                 max_iter=i_control.cyc,
                 tol=i_control.cc,
                 step_size=step_sizes.get(parameter, 1.0),
@@ -1492,8 +1547,9 @@ def rs_fit(
 
                 X_k = design_matrices[param_k]
                 beta_k = np.asarray(coefficients.get(param_k, np.zeros(X_k.shape[1])))
-                # 用 IRLS 工作响应（z）和工作权重（w）作为 λ 更新的输入
-                w_k = last_working_weights.get(param_k, w)
+                # 用 IRLS 工作响应（z）和完整有效权重（prior * iter）作为 λ 更新输入
+                w_iter_k = last_working_weights.get(param_k)
+                w_k = w * w_iter_k if w_iter_k is not None else w
                 z_k = last_working_response.get(param_k, np.zeros(n))
 
                 try:
@@ -1504,9 +1560,9 @@ def rs_fit(
                         X=X_k,
                         y=z_k,  # IRLS 工作响应
                         beta=beta_k,
-                        w=w_k,  # IRLS 工作权重
+                        w=w_k,  # IRLS 有效工作权重 (prior * iter)
                         smooth_fits=smooth_design.smooth_fits,
-                        method="GCV",  # 默认用 GCV
+                        method=None,  # 尊重每个平滑项选定的准则 (ML/GCV/REML/GAIC)
                     )
                     # Phase 3.4: record per-term smoother update diagnostics.
                     for idx, (old_sf, new_sf) in enumerate(
@@ -1690,27 +1746,28 @@ def rs_fit(
     else:
         residual_values = _compute_residuals(family, y, mu_vals, sigma_vals)
 
-    # Build working vectors / iterative weights for residuals compatibility
-    # (simple approximation: use raw residuals and unit weights)
+    # Persist actual IRLS working vectors and iterative weights
     working_vectors_jax: dict = {}
     iterative_weights_jax: dict = {}
     offsets_jax: dict = {}
     for parameter in family.parameters:
-        working_vectors_jax[parameter] = jnp.asarray(
-            linear_predictors[parameter], dtype=jnp.float64
+        wv = last_working_response.get(parameter, linear_predictors[parameter])
+        iw = last_working_weights.get(parameter, np.ones(n, dtype=np.float64))
+        working_vectors_jax[parameter] = jnp.asarray(wv, dtype=jnp.float64)
+        iterative_weights_jax[parameter] = jnp.asarray(iw, dtype=jnp.float64)
+        offsets_jax[parameter] = jnp.asarray(
+            offsets.get(parameter, np.zeros(n, dtype=np.float64)), dtype=jnp.float64
         )
-        iterative_weights_jax[parameter] = jnp.ones(n, dtype=jnp.float64)
-        offsets_jax[parameter] = jnp.zeros(n, dtype=jnp.float64)
 
-    # Compute df_fit using effective degrees of freedom for smooth terms.
-    # Counting all smooth basis coefficients as ordinary parameters overstates
-    # model complexity after penalization and corrupts AIC/SBC.
+    # Compute df_fit using joint effective degrees of freedom for smooth terms
+    # evaluated at total IRLS effective weights (prior_w * iter_w).
     df_fit_val, smooth_edf = df_fit_with_smooth_edf(
         coefficients=coefficients,
         estimable_parameters=family.estimable_parameters,
         design_matrices=design_matrices,
         weights=w,
         smooth_infos=smooth_infos,
+        iterative_weights=last_working_weights,
     )
 
     _cond_vals = np.asarray(

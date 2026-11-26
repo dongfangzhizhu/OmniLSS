@@ -25,6 +25,7 @@ _ALLOWED_FORMULA_FUNCTIONS = {
     "exp": np.exp,
     "I": lambda x: x,
     "log": np.log,
+    "offset": lambda x: x,
     "sin": np.sin,
     "sqrt": np.sqrt,
 }
@@ -215,7 +216,12 @@ def _resolve_parameter_formulas(
 
 def _is_intercept_only_formula(formula: str) -> bool:
     parsed = parse_full_formula(formula)
-    return parsed.has_intercept and not parsed.linear_terms and not parsed.smooth_terms
+    return (
+        parsed.has_intercept
+        and not parsed.linear_terms
+        and not parsed.smooth_terms
+        and not getattr(parsed, "offset_terms", ())
+    )
 
 
 def _weighted_least_squares(
@@ -302,6 +308,8 @@ def _collect_formula_variables(formula_text: str, response: str) -> list[str]:
     for term in parsed.tensor_terms:
         for variable in term.variables:
             names.extend(_formula_term_names(variable))
+    for expr in getattr(parsed, "offset_terms", ()) or ():
+        names.extend(_formula_term_names(expr))
     return names
 
 

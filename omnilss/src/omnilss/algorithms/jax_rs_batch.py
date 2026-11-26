@@ -124,24 +124,27 @@ def _same_design_shapes(
     return all(tuple(x.shape for x in designs[idx]) == reference for idx in indices)
 
 
-def _vmap_same_family_group(
-    ys: jnp.ndarray,
-    designs: Sequence[tuple[jnp.ndarray, ...]],
-    weights: jnp.ndarray,
+_COMPILED_BATCH_RS_KERNELS: dict[tuple, object] = {}
+
+
+def _get_compiled_batch_kernel(
     spec: FamilyJAXSpec,
-    indices: Sequence[int],
-    *,
+    n_params: int,
     max_outer: int,
     max_inner: int,
-    tol: float,
-) -> list[JaxRSResult]:
-    """Fit a same-family/same-shape batch with a real ``jax.vmap`` kernel."""
-    n_params = len(spec.param_names)
-    y_batch = ys[jnp.asarray(indices)]
-    weight_batch = weights[jnp.asarray(indices)]
-    Xs_batch = tuple(
-        jnp.stack([designs[idx][k] for idx in indices]) for k in range(n_params)
+):
+    """Module-level cached vmapped JIT kernel for same-family/same-shape batches."""
+    key = (
+        spec.name,
+        tuple(spec.param_names),
+        id(spec.loglik_fn),
+        int(n_params),
+        int(max_outer),
+        int(max_inner),
     )
+    cached = _COMPILED_BATCH_RS_KERNELS.get(key)
+    if cached is not None:
+        return cached
 
     loglik_fn = spec.loglik_fn
     score_fns = spec.score_fns
@@ -151,7 +154,7 @@ def _vmap_same_family_group(
     link_deriv_fns = spec.link_deriv_fns
     eta_bounds = spec.eta_bounds
 
-    def _single_fit(y, obs_weights, *Xs):
+    def _single_fit(y, obs_weights, Xs, tol_arr):
         init_etas = _default_init_etas(y, spec)
         init_params = jnp.stack(
             [link_inv_fns[k](init_etas[k]) for k in range(n_params)]
@@ -160,8 +163,6 @@ def _vmap_same_family_group(
         def compute_gdev(params):
             param_list = [params[k] for k in range(n_params)]
             ll = loglik_fn(y, *param_list)
-            # Propagate NaN/Inf instead of masking: non-finite deviance
-            # must never look like convergence.
             ll = jnp.where(jnp.isfinite(ll), ll, jnp.nan)
             return -2.0 * jnp.sum(obs_weights * ll)
 
@@ -177,10 +178,9 @@ def _vmap_same_family_group(
         )
 
         def cond_fn(state):
-            _, _, g_dev, g_dev_old, it, failed = state
-            not_converged = jnp.abs(g_dev_old - g_dev) > tol
+            _, _, g_dev, g_dev_old, it, _failed = state
+            not_converged = jnp.abs(g_dev_old - g_dev) > tol_arr
             not_maxed = it < max_outer
-            # NaN/Inf deviance: never treated as convergence; stop immediately.
             nonfinite = jnp.logical_not(jnp.isfinite(g_dev) & jnp.isfinite(g_dev_old))
             return jnp.logical_and(
                 jnp.logical_and(not_converged, not_maxed),
@@ -218,7 +218,6 @@ def _vmap_same_family_group(
                     max_inner=max_inner,
                     eta_lo=eta_lo,
                     eta_hi=eta_hi,
-                    eta_clip_scale=jnp.where(it == 0, 3.0, 1e12),
                 )
                 candidate_gdev = compute_gdev(candidate_params)
 
@@ -283,10 +282,6 @@ def _vmap_same_family_group(
             jnp.linalg.lstsq(Xs[k], final_etas[k], rcond=None)[0]
             for k in range(n_params)
         )
-        # Same diagnostic as ``jax_rs_core.run_rs``: fraction of final etas
-        # pinned at a clipping bound.  A high value means the fit is leaning on
-        # the eta guards rather than the data.  Computed here (rather than
-        # defaulted to 0.0) so the vmap path reports what core reports.
         clipped = jnp.zeros((), dtype=final_etas[0].dtype)
         total = 0
         for k in range(n_params):
@@ -294,7 +289,7 @@ def _vmap_same_family_group(
             eta_k = final_etas[k]
             clipped = clipped + jnp.sum((eta_k <= lo + 1e-12) | (eta_k >= hi - 1e-12))
             total += int(eta_k.size)
-        eta_clip_ratio = clipped / total if total > 0 else 0.0
+        eta_clip_ratio = clipped / total if total > 0 else jnp.zeros((), dtype=jnp.float64)
         return (
             final_params,
             final_etas,
@@ -306,13 +301,39 @@ def _vmap_same_family_group(
         )
 
     @jax.jit
-    def _run_batch(y_batch, weight_batch, Xs_batch):
-        return jax.vmap(_single_fit, in_axes=(0, 0, *([0] * n_params)))(
-            y_batch, weight_batch, *Xs_batch
-        )
+    def _run_batch(y_batch, weight_batch, Xs_batch, tol_arr):
+        return jax.vmap(
+            _single_fit,
+            in_axes=(0, 0, tuple(0 for _ in range(n_params)), None),
+        )(y_batch, weight_batch, Xs_batch, tol_arr)
 
-    params_b, etas_b, betas_b, gdev_b, it_b, converged_b, clip_b = _run_batch(
-        y_batch, weight_batch, Xs_batch
+    _COMPILED_BATCH_RS_KERNELS[key] = _run_batch
+    return _run_batch
+
+
+def _vmap_same_family_group(
+    ys: jnp.ndarray,
+    designs: Sequence[tuple[jnp.ndarray, ...]],
+    weights: jnp.ndarray,
+    spec: FamilyJAXSpec,
+    indices: Sequence[int],
+    *,
+    max_outer: int,
+    max_inner: int,
+    tol: float,
+) -> list[JaxRSResult]:
+    """Fit a same-family/same-shape batch with a cached ``jax.vmap`` kernel."""
+    n_params = len(spec.param_names)
+    idx_arr = jnp.asarray(indices)
+    y_batch = ys[idx_arr]
+    weight_batch = weights[idx_arr]
+    Xs_batch = tuple(
+        jnp.stack([designs[idx][k] for idx in indices]) for k in range(n_params)
+    )
+
+    kernel = _get_compiled_batch_kernel(spec, n_params, int(max_outer), int(max_inner))
+    params_b, etas_b, betas_b, gdev_b, it_b, converged_b, clip_b = kernel(
+        y_batch, weight_batch, Xs_batch, jnp.asarray(tol, dtype=jnp.float64)
     )
     return [
         JaxRSResult(

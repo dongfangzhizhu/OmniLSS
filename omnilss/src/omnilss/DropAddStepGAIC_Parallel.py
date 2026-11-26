@@ -12,11 +12,6 @@ from typing import Any
 
 from .model import GAMLSSModel
 from .operations import formula, is_gamlss, terms
-from .stepGAIC_03_10_13 import (
-    StepGAICResult,
-    StepGAICStep,
-    extract_aic,
-)
 
 
 @dataclass(frozen=True)
@@ -440,6 +435,12 @@ def step_gaic(
 
 
 stepGAIC = step_gaic
+
+from .stepGAIC_03_10_13 import (  # noqa: E402 - break circular import with stepGAIC_03_10_13
+    StepGAICResult,
+    StepGAICStep,
+    extract_aic,
+)
 
 __all__ = [
     "ScopeSelectionResult",

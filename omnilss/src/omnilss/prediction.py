@@ -227,8 +227,9 @@ def predict_params(
         # 构建设计矩阵
         X_new = build_prediction_design_matrix(model, param, newdata)
 
-        # 线性预测: η = X @ β
-        eta = X_new @ beta
+        # 线性预测: η = X @ β + offset
+        offset = evaluate_prediction_offset(model, param, newdata, X_new.shape[0])
+        eta = X_new @ beta + offset
 
         # 应用逆链接函数: param = g^{-1}(η)
         param_values = np.asarray(
@@ -244,6 +245,52 @@ def predict_params(
             params[param] = np.asarray(newdata[param], dtype=np.float64)
 
     return params
+
+
+def evaluate_prediction_offset(
+    model: Any, param: str, newdata: Dict[str, Any], n: int
+) -> np.ndarray:
+    """Evaluate fixed ``offset(...)`` terms for prediction on ``newdata``."""
+
+    from ._fitting_utils import _eval_linear_term
+    from .design_schema import ensure_model_design_schema
+    from .formula_parser import parse_formula
+
+    schema = ensure_model_design_schema(model)
+    design_schema = (schema.get("parameters", {}) or {}).get(param, {})
+    offset_terms = list(design_schema.get("offset_terms") or [])
+    if not offset_terms:
+        formula = design_schema.get("formula") or (getattr(model, "formulas", {}) or {}).get(param, "")
+        if formula and "~" in formula and "offset" in formula:
+            try:
+                offset_terms = list(parse_formula(formula).offset_terms)
+            except Exception:
+                offset_terms = []
+    if not offset_terms:
+        return np.zeros(n, dtype=np.float64)
+
+    offset = np.zeros(n, dtype=np.float64)
+    for expr in offset_terms:
+        try:
+            term_val = np.asarray(_eval_linear_term(expr, newdata, n), dtype=np.float64)
+        except Exception as exc:
+            raise _prediction_schema_error(
+                f"Failed to evaluate offset({expr}) for prediction parameter {param!r}: {exc}",
+                parameter=param,
+                term=f"offset({expr})",
+                reason=str(exc),
+                code="missing_offset_variable",
+            ) from exc
+        if term_val.shape != (n,) or not np.all(np.isfinite(term_val)):
+            raise _prediction_schema_error(
+                f"offset({expr}) evaluated to invalid values for prediction parameter {param!r}",
+                parameter=param,
+                term=f"offset({expr})",
+                reason="invalid offset values",
+                code="invalid_offset_values",
+            )
+        offset = offset + term_val
+    return offset
 
 
 def _build_design_matrix_for_prediction(
@@ -321,6 +368,8 @@ def _build_design_matrix_for_prediction(
     prediction_terms = schema_terms or split_terms(rhs)
 
     for term_str in prediction_terms:
+        if re.fullmatch(r"offset\s*\((.*)\)", term_str):
+            continue
         smooth_match = re.match(r"^(\w+)\((.+)\)$", term_str, re.DOTALL)
         if smooth_match and smooth_match.group(1) in smooth_funcs:
             inner = smooth_match.group(2)

@@ -19,6 +19,7 @@ Usage::
     python tools/m1_assessment.py --check
 """
 from __future__ import annotations
+import sys
 
 import argparse
 import json

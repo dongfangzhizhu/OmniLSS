@@ -112,18 +112,14 @@ def _make_ad_score_hessian(
     _grad = jax.grad(logpdf_fn, argnums=argnums)
     _hess = jax.grad(_grad, argnums=argnums)
 
-    # Vectorise over observations and JIT-cache the compiled score/Hessian.
-    _score_vmap = jax.jit(
-        jax.vmap(
-            lambda *args: _grad(*args),
-            in_axes=(0,) + (0,) * n_params,
-        )
+    # Vectorise over observations without nested jax.jit (outer RS core compiles).
+    _score_vmap = jax.vmap(
+        lambda *args: _grad(*args),
+        in_axes=(0,) + (0,) * n_params,
     )
-    _hess_vmap = jax.jit(
-        jax.vmap(
-            lambda *args: _hess(*args),
-            in_axes=(0,) + (0,) * n_params,
-        )
+    _hess_vmap = jax.vmap(
+        lambda *args: _hess(*args),
+        in_axes=(0,) + (0,) * n_params,
     )
 
     def score_fn(y, *params):
@@ -242,9 +238,18 @@ def make_ga_spec() -> FamilyJAXSpec:
     def hess_sigma(y, mu, sigma):
         sigma = jnp.maximum(sigma, eps)
         shape = 1.0 / jnp.square(sigma)
-        return (4.0 / jnp.power(sigma, 4.0)) - (
+        # Asymptotic Euler-Maclaurin expansion avoids 4/sigma^4 - 4/sigma^6 * trigamma(1/sigma^2)
+        # catastrophic cancellation when sigma < 0.1 (shape > 100).
+        asymp = (
+            -2.0 * shape
+            - (2.0 / 3.0)
+            + (2.0 / 15.0) / jnp.square(shape)
+            - (2.0 / 21.0) / jnp.power(shape, 4.0)
+        )
+        direct = (4.0 / jnp.power(sigma, 4.0)) - (
             4.0 / jnp.power(sigma, 6.0)
         ) * polygamma(1, shape)
+        return jnp.where(shape > 100.0, asymp, direct)
 
     return FamilyJAXSpec(
         name="GA",

@@ -1,7 +1,7 @@
 # Milestone M0 manifest (v0.4.0)
 
-- generated: 2026-11-23T23:52:55Z
-- source commit: 75a7875f3ba4e3c3cb674fcdc771a1c8f6253b48 (branch main)
+- generated: 2026-11-24T23:27:42Z
+- source commit: c40c3236b6beab1c358ab5ba8a38e90721abe553 (branch main)
 - environment pinned: True
 - python 3.10.16 / jax 0.6.2 (x64=True) / numpy 2.2.6 / scipy 1.15.3
 - R: R version 4.6.0 (2026-04-24 ucrt) / gamlss 5.5.0 / gamlss.dist 6.1.1
@@ -12,9 +12,9 @@
 | gate | result | mode |
 |---|---|---|
 | p0_clear | PASS |  |
-| coverage_regenerable | PASS | diff flags (pass --verify-coverage to run the gate) |
+| coverage_regenerable | PASS | --check executed |
 | tiered_collection | PASS |  |
 | devcontainer | PASS | static + fresh-clone simulation (no docker in CI env) |
-| golden_manifest_gate | PASS | --check |
+| golden_manifest_gate | PASS | --require-r |
 
 M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.

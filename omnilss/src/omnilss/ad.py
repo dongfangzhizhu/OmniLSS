@@ -257,28 +257,10 @@ def build_ad_family(
     # Parameters with a caller-supplied derivative are excluded: the warm-up
     # traces the AD Hessian even when the result is never used, and that trace
     # is exactly what raises on families whose log-density touches a special
-    # function JAX cannot differentiate twice (see the docstring).  Building
-    # the closures eagerly costs nothing, so nothing is lost by skipping them.
+    # Build closures directly without dummy-size warmup compilation;
+    # callers trigger JIT on real shapes only when needed.
     derived_scores = dict(score_overrides or {})
     derived_hessians = dict(hessian_overrides or {})
-    ad_derived = [
-        par
-        for par in parameters
-        if par not in derived_scores and par not in derived_hessians
-    ]
-    try:
-        dummy_size = 10
-        dummy_args = [
-            jnp.ones(dummy_size, dtype=jnp.float64) * 0.5
-            for _ in range(len(parameters) + 1)
-        ]
-        _ = _vmap_log_pdf(*dummy_args)
-        for par in ad_derived:
-            _ = _vmap_grads[par](*dummy_args)
-            _ = _vmap_hess[par](*dummy_args)
-    except Exception:
-        # If warm-up fails, continue without it (compilation will happen on first real call)
-        pass
 
     def _g_dev_inc(*args, **kwargs) -> jnp.ndarray:
         # Support both positional and keyword arguments

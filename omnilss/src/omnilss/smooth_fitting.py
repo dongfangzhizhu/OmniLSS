@@ -584,39 +584,43 @@ def fit_penalized_wls(
     return np.array(beta_jax)
 
 
+def _as_square_penalty(penalty: Any, ncols: int) -> np.ndarray:
+    """Normalize penalty (D of shape (m, p) or S = D^T D of shape (p, p)) to (p, p)."""
+    P = np.asarray(penalty, dtype=np.float64)
+    if P.ndim == 2 and P.shape[0] != ncols and P.shape[1] == ncols:
+        P = P.T @ P
+    return 0.5 * (P + P.T)
+
+
+def _normalize_selection_method(method: Optional[str], default: str = "ML") -> str:
+    """Canonicalize selection method names (e.g. 'GCV (legacy)' -> 'GCV')."""
+    raw = (method or default).strip().upper()
+    if raw.startswith("GCV"):
+        return "GCV"
+    if raw.startswith("REML"):
+        return "REML"
+    if raw.startswith("GAIC") or raw in {"AIC", "BIC"}:
+        return "GAIC"
+    if raw == "ML":
+        return "ML"
+    return raw
+
+
 def update_smooth_lambdas(
     X: np.ndarray,
     y: np.ndarray,
     beta: np.ndarray,
     w: np.ndarray,
     smooth_fits: list[SmoothFitInfo],
-    method: str = "ML",
+    method: Optional[str] = "ML",
 ) -> list[SmoothFitInfo]:
     """Update smoothing parameters for smooth terms.
 
-    Uses ML, GAIC, or GCV to update lambda values.
-
-    Parameters
-    ----------
-    X : np.ndarray
-        Design matrix
-    y : np.ndarray
-        Response
-    beta : np.ndarray
-        Current coefficients
-    w : np.ndarray
-        Weights
-    smooth_fits : list[SmoothFitInfo]
-        Current smooth fit information
-    method : str, default="ML"
-        Method for updating lambda: "ML", "GAIC", or "GCV"
-
-    Returns
-    -------
-    updated_fits : list[SmoothFitInfo]
-        Updated smooth fit information with new lambdas
+    Uses ML, GAIC, GCV, or REML to update lambda values. When ``method`` is
+    ``None``, each term uses its own ``smooth.selection_method`` (default ``ML``).
     """
     updated_fits = []
+    w_eff = np.maximum(np.asarray(w, dtype=np.float64), 0.0)
 
     for smooth in smooth_fits:
         # Phase 3.2 / design.md Property 8: user-fixed and DF-targeted lambdas
@@ -628,46 +632,50 @@ def update_smooth_lambdas(
             continue
 
         start, end = smooth.basis_columns
+        ncols = end - start
 
-        # Extract smooth basis columns
+        # Extract smooth basis columns and normalized square penalty
         X_smooth = X[:, start:end]
         beta_smooth = beta[start:end]
+        P_sq = _as_square_penalty(smooth.penalty, ncols)
 
         # Compute fitted values and residuals
         fv = X @ beta
         residuals = y - fv
+        y_partial = residuals + X_smooth @ beta_smooth
 
-        if method == "ML":
-            # ML update: lambda = sigma^2 / tau^2
-            N = np.sum(w > 0)
+        term_method = _normalize_selection_method(
+            method if method is not None else smooth.selection_method,
+            default="ML",
+        )
 
-            # Residual variance
-            sig2 = np.sum(w * residuals**2) / max(N - smooth.edf, 1)
-            sig2 = max(sig2, 1e-10)  # Prevent zero/negative variance
+        if term_method == "ML":
+            # ML / Fellner-Schall update: lambda = sigma^2 / tau^2
+            n_eff = max(int(np.count_nonzero(w_eff > 0)), 1)
 
-            # Penalty variance
-            from .smoothers.penalties import difference_penalty
+            sig2 = float(np.sum(w_eff * (residuals**2))) / max(float(n_eff) - smooth.edf, 1.0)
+            sig2 = max(sig2, 1e-10)
 
-            D = difference_penalty(end - start, order=2)
-            gamma = D @ beta_smooth
-            tau2 = np.sum(gamma**2) / max(smooth.edf - 2, 1)
-            tau2 = max(tau2, 1e-7)  # Prevent zero/negative variance
+            eig_P = np.linalg.eigvalsh(P_sq)
+            largest_P = float(np.max(np.abs(eig_P))) if eig_P.size else 0.0
+            rank_P = int(np.count_nonzero(eig_P > largest_P * 1e-10)) if largest_P > 0 else 0
+            fallback_order = int(smooth.order) if smooth.order is not None else 2
+            null_dim = max(ncols - rank_P, fallback_order) if rank_P > 0 else fallback_order
 
-            # Update lambda
-            lambda_new = float(sig2 / tau2)
-            lambda_new = np.clip(lambda_new, 1e-7, 1e7)
+            pen_quad = max(float(beta_smooth @ (P_sq @ beta_smooth)), 0.0)
+            tau2 = pen_quad / max(smooth.edf - float(null_dim), 1e-2)
+            tau2 = max(tau2, 1e-7)
 
-            # Check for NaN
+            lambda_new = float(np.clip(sig2 / tau2, 1e-7, 1e7))
             if not np.isfinite(lambda_new):
-                lambda_new = smooth.lambda_  # Keep old lambda if update fails
+                lambda_new = smooth.lambda_
 
-            # Compute new edf
             try:
                 edf_new = effective_df(
                     jnp.array(X_smooth),
-                    jnp.array(smooth.penalty),
+                    jnp.array(P_sq),
                     lambda_new,
-                    jnp.array(w),
+                    jnp.array(w_eff),
                 )
                 if not np.isfinite(edf_new):
                     edf_new = smooth.edf
@@ -681,38 +689,36 @@ def update_smooth_lambdas(
                     smoother=smooth.smoother,
                     lambda_=lambda_new,
                     edf=edf_new,
-                    penalty=smooth.penalty,
+                    penalty=P_sq,
                     basis_columns=smooth.basis_columns,
                     basis_smoother=smooth.basis_smoother,
-                    selection_method=smooth.selection_method,  # Preserve selection method
-                    criterion_value=smooth.criterion_value,  # Preserve criterion value
+                    selection_method="ML",
+                    criterion_value=smooth.criterion_value,
                     knots=smooth.knots,
                     degree=smooth.degree,
                     order=smooth.order,
                     lambda_origin=smooth.lambda_origin,
                 )
             )
-        elif method == "GCV":
-            # GCV update: minimize GCV score
+        elif term_method == "GCV":
             from .smoothers.gcv import optimize_lambda_gcv
 
             try:
                 lambda_new, gcv_score = optimize_lambda_gcv(
-                    y=residuals + X_smooth @ beta_smooth,  # Partial residuals
+                    y=y_partial,
                     X=X_smooth,
-                    S=smooth.penalty,
+                    S=P_sq,
                     lambda_range=(1e-7, 1e7),
+                    weights=w_eff,
                 )
 
-                # Compute new edf
                 edf_new = effective_df(
                     jnp.array(X_smooth),
-                    jnp.array(smooth.penalty),
+                    jnp.array(P_sq),
                     lambda_new,
-                    jnp.array(w),
+                    jnp.array(w_eff),
                 )
 
-                # Check for valid values
                 if (
                     not np.isfinite(lambda_new)
                     or not np.isfinite(edf_new)
@@ -720,13 +726,12 @@ def update_smooth_lambdas(
                 ):
                     lambda_new = smooth.lambda_
                     edf_new = smooth.edf
-                    gcv_score = 0.0  # Default value
+                    gcv_score = 0.0
 
             except Exception:
-                # If optimization fails, keep current lambda
                 lambda_new = smooth.lambda_
                 edf_new = smooth.edf
-                gcv_score = 0.0  # Default value
+                gcv_score = 0.0
 
             updated_fits.append(
                 SmoothFitInfo(
@@ -735,7 +740,7 @@ def update_smooth_lambdas(
                     smoother=smooth.smoother,
                     lambda_=lambda_new,
                     edf=edf_new,
-                    penalty=smooth.penalty,
+                    penalty=P_sq,
                     basis_columns=smooth.basis_columns,
                     basis_smoother=smooth.basis_smoother,
                     selection_method="GCV",
@@ -747,27 +752,25 @@ def update_smooth_lambdas(
                 )
             )
 
-        elif method == "REML":
-            # REML update: minimize REML score
+        elif term_method == "REML":
             from .smoothers.reml import optimize_lambda_reml
 
             try:
                 lambda_new, reml_score = optimize_lambda_reml(
-                    y=residuals + X_smooth @ beta_smooth,  # Partial residuals
+                    y=y_partial,
                     X=X_smooth,
-                    S=smooth.penalty,
+                    S=P_sq,
                     lambda_range=(1e-7, 1e7),
+                    weights=w_eff,
                 )
 
-                # Compute new edf
                 edf_new = effective_df(
                     jnp.array(X_smooth),
-                    jnp.array(smooth.penalty),
+                    jnp.array(P_sq),
                     lambda_new,
-                    jnp.array(w),
+                    jnp.array(w_eff),
                 )
 
-                # Check for valid values
                 if (
                     not np.isfinite(lambda_new)
                     or not np.isfinite(edf_new)
@@ -775,13 +778,12 @@ def update_smooth_lambdas(
                 ):
                     lambda_new = smooth.lambda_
                     edf_new = smooth.edf
-                    reml_score = 0.0  # Default value
+                    reml_score = 0.0
 
             except Exception:
-                # If optimization fails, keep current lambda
                 lambda_new = smooth.lambda_
                 edf_new = smooth.edf
-                reml_score = 0.0  # Default value
+                reml_score = 0.0
 
             updated_fits.append(
                 SmoothFitInfo(
@@ -790,7 +792,7 @@ def update_smooth_lambdas(
                     smoother=smooth.smoother,
                     lambda_=lambda_new,
                     edf=edf_new,
-                    penalty=smooth.penalty,
+                    penalty=P_sq,
                     basis_columns=smooth.basis_columns,
                     basis_smoother=smooth.basis_smoother,
                     selection_method="REML",
@@ -802,67 +804,60 @@ def update_smooth_lambdas(
                 )
             )
 
-        elif method == "GAIC":
-            # GAIC update: minimize GAIC = Deviance + k * edf
-            # where k is typically 2 (AIC) or log(n) (BIC)
+        elif term_method == "GAIC":
             from scipy.optimize import minimize_scalar
 
-            k = 2.0  # AIC penalty (can be adjusted to log(n) for BIC)
+            k = 2.0
 
             def gaic_objective(log_lambda):
-                """Compute GAIC for a given lambda."""
                 lambda_val = 10**log_lambda
 
                 try:
-                    # Compute penalized fit
-                    XtX = X_smooth.T @ (w[:, None] * X_smooth)
-                    Xty = X_smooth.T @ (w * (residuals + X_smooth @ beta_smooth))
-                    penalized_XtX = XtX + lambda_val * smooth.penalty
+                    XtX = X_smooth.T @ (w_eff[:, None] * X_smooth)
+                    Xty = X_smooth.T @ (w_eff * y_partial)
+                    penalized_XtX = XtX + lambda_val * P_sq
 
-                    # Solve for coefficients
-                    beta_new = np.linalg.solve(penalized_XtX, Xty)
+                    try:
+                        beta_new = np.linalg.solve(penalized_XtX, Xty)
+                    except np.linalg.LinAlgError:
+                        beta_new = np.linalg.lstsq(penalized_XtX, Xty, rcond=None)[0]
 
-                    # Compute fitted values and deviance
                     fv_new = X_smooth @ beta_new
-                    residuals_new = (residuals + X_smooth @ beta_smooth) - fv_new
-                    deviance = np.sum(w * residuals_new**2)
+                    residuals_new = y_partial - fv_new
+                    deviance = np.sum(w_eff * residuals_new**2)
 
-                    # Compute effective df
                     edf_val = effective_df(
                         jnp.array(X_smooth),
-                        jnp.array(smooth.penalty),
+                        jnp.array(P_sq),
                         lambda_val,
-                        jnp.array(w),
+                        jnp.array(w_eff),
                     )
+                    if not np.isfinite(edf_val):
+                        return 1e10
 
-                    # GAIC = Deviance + k * edf
                     gaic = deviance + k * edf_val
-
                     return gaic if np.isfinite(gaic) else 1e10
 
                 except Exception:
                     return 1e10
 
             try:
-                # Optimize in log space
                 result = minimize_scalar(
                     gaic_objective,
-                    bounds=(-7, 7),  # log10(lambda) in [1e-7, 1e7]
+                    bounds=(-7, 7),
                     method="bounded",
                 )
 
                 lambda_new = 10**result.x
                 gaic_score = result.fun
 
-                # Compute new edf
                 edf_new = effective_df(
                     jnp.array(X_smooth),
-                    jnp.array(smooth.penalty),
+                    jnp.array(P_sq),
                     lambda_new,
-                    jnp.array(w),
+                    jnp.array(w_eff),
                 )
 
-                # Check for valid values
                 if (
                     not np.isfinite(lambda_new)
                     or not np.isfinite(edf_new)
@@ -870,13 +865,12 @@ def update_smooth_lambdas(
                 ):
                     lambda_new = smooth.lambda_
                     edf_new = smooth.edf
-                    gaic_score = 0.0  # Default value
+                    gaic_score = 0.0
 
             except Exception:
-                # If optimization fails, keep current lambda
                 lambda_new = smooth.lambda_
                 edf_new = smooth.edf
-                gaic_score = 0.0  # Default value
+                gaic_score = 0.0
 
             updated_fits.append(
                 SmoothFitInfo(
@@ -885,7 +879,7 @@ def update_smooth_lambdas(
                     smoother=smooth.smoother,
                     lambda_=lambda_new,
                     edf=edf_new,
-                    penalty=smooth.penalty,
+                    penalty=P_sq,
                     basis_columns=smooth.basis_columns,
                     basis_smoother=smooth.basis_smoother,
                     selection_method="GAIC",
@@ -898,10 +892,90 @@ def update_smooth_lambdas(
             )
 
         else:
-            # Unknown method, keep current lambda
             updated_fits.append(smooth)
 
     return updated_fits
+
+
+def compute_joint_smooth_edf(
+    X: np.ndarray,
+    w: np.ndarray,
+    smooth_fits: list[SmoothFitInfo],
+) -> tuple[float, list[float]]:
+    """Compute joint and per-term effective degrees of freedom across all smooth blocks.
+
+    Projects weighted smooth bases onto the orthogonal complement of parametric/linear
+    columns via Frisch-Waugh-Lovell orthogonalization so shared intercept directions
+    (e.g. ``B @ 1 = 1``) are never double-counted between parametric and smooth blocks.
+    """
+    if not smooth_fits:
+        return 0.0, []
+
+    X_np = np.asarray(X, dtype=np.float64)
+    n, p_total = X_np.shape
+    w_np = np.maximum(np.asarray(w, dtype=np.float64), 0.0)
+    if np.all(w_np <= 0.0):
+        w_np = np.ones(n, dtype=np.float64)
+    sqrt_w = np.sqrt(w_np)
+
+    smooth_col_indices: set[int] = set()
+    block_slices: list[tuple[int, int]] = []
+    pen_blocks: list[np.ndarray] = []
+    sm_matrices: list[np.ndarray] = []
+
+    col_cursor = 0
+    for smooth in smooth_fits:
+        start, end = smooth.basis_columns
+        ncols = end - start
+        smooth_col_indices.update(range(start, end))
+        P_sq = _as_square_penalty(smooth.penalty, ncols)
+        lam = float(smooth.lambda_) if smooth.lambda_ is not None else 0.0
+        sm_matrices.append(X_np[:, start:end])
+        pen_blocks.append(max(lam, 0.0) * P_sq)
+        block_slices.append((col_cursor, col_cursor + ncols))
+        col_cursor += ncols
+
+    if col_cursor == 0:
+        return 0.0, [0.0 for _ in smooth_fits]
+
+    X_sm_w = np.hstack(sm_matrices) * sqrt_w[:, None]
+    lin_cols = [idx for idx in range(p_total) if idx not in smooth_col_indices]
+    if lin_cols:
+        X_lin_w = X_np[:, lin_cols] * sqrt_w[:, None]
+        u, s, _ = np.linalg.svd(X_lin_w, full_matrices=False)
+        keep = s > (max(float(np.max(s)), 0.0) * 1e-12)
+        if np.any(keep):
+            Q_lin = u[:, keep]
+            Z = X_sm_w - Q_lin @ (Q_lin.T @ X_sm_w)
+        else:
+            Z = X_sm_w
+    else:
+        Z = X_sm_w
+
+    G = 0.5 * ((Z.T @ Z) + (Z.T @ Z).T)
+    S_joint = np.zeros((col_cursor, col_cursor), dtype=np.float64)
+    for (s_idx, e_idx), pen_block in zip(block_slices, pen_blocks):
+        S_joint[s_idx:e_idx, s_idx:e_idx] = pen_block
+
+    A = 0.5 * ((G + S_joint) + (G + S_joint).T)
+    eigvals, eigvecs = np.linalg.eigh(A)
+    max_eig = float(np.max(eigvals)) if eigvals.size else 0.0
+    if max_eig <= 0.0:
+        return 0.0, [0.0 for _ in smooth_fits]
+
+    thresh = max(max_eig, 1e-12) * 1e-12
+    inv_eig = np.where(eigvals > thresh, 1.0 / eigvals, 0.0)
+    A_pinv = (eigvecs * inv_eig) @ eigvecs.T
+    F_sm = A_pinv @ G
+
+    per_term: list[float] = []
+    for s_idx, e_idx in block_slices:
+        block_edf = float(np.trace(F_sm[s_idx:e_idx, s_idx:e_idx]))
+        block_edf = float(np.clip(block_edf, 0.0, float(e_idx - s_idx)))
+        per_term.append(block_edf)
+
+    total_edf = float(sum(per_term))
+    return total_edf, per_term
 
 
 def compute_smooth_edf(
@@ -909,35 +983,6 @@ def compute_smooth_edf(
     w: np.ndarray,
     smooth_fits: list[SmoothFitInfo],
 ) -> float:
-    """Compute total effective degrees of freedom for smooth terms.
-
-    Parameters
-    ----------
-    X : np.ndarray
-        Design matrix
-    w : np.ndarray
-        Weights
-    smooth_fits : list[SmoothFitInfo]
-        Smooth fit information
-
-    Returns
-    -------
-    total_edf : float
-        Total effective degrees of freedom
-    """
-    total_edf = 0.0
-
-    for smooth in smooth_fits:
-        start, end = smooth.basis_columns
-        X_smooth = X[:, start:end]
-
-        edf = effective_df(
-            jnp.array(X_smooth),
-            jnp.array(smooth.penalty),
-            smooth.lambda_,
-            jnp.array(w),
-        )
-
-        total_edf += edf
-
+    """Compute total effective degrees of freedom for smooth terms jointly."""
+    total_edf, _ = compute_joint_smooth_edf(X, w, smooth_fits)
     return total_edf

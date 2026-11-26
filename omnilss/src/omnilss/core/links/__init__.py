@@ -77,7 +77,7 @@ class LogitLink:
         return jnp.log(value / (1.0 - value))
 
     def inverse(self, eta: ArrayLike) -> jnp.ndarray:
-        value = 1.0 / (1.0 + jnp.exp(-jnp.asarray(eta)))
+        value = jax.nn.sigmoid(jnp.asarray(eta, dtype=jnp.float64))
         return jnp.clip(value, self.eps, 1.0 - self.eps)
 
     def derivative(self, eta: ArrayLike) -> jnp.ndarray:

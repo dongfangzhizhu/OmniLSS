@@ -26,91 +26,22 @@ from scipy.optimize import minimize_scalar
 
 
 def compute_reml_score(
-    y: np.ndarray, X: np.ndarray, S: np.ndarray, lambda_: float
+    y: np.ndarray,
+    X: np.ndarray,
+    S: np.ndarray,
+    lambda_: float,
+    weights: Optional[np.ndarray] = None,
 ) -> float:
-    """Compute the REML score for a given smoothing parameter.
+    """Compute the Wood (2011) Laplace REML score for a given smoothing parameter.
 
-    REML(λ) = log|X'X| + log|X'X + λS| + y'(I - H)y
+    REML(λ) = 0.5 * (log|X'WX + λS| - log|λS|_+ + ν * log(PRSS / ν))
 
-    where:
-    - X'X: information matrix
-    - S: penalty matrix
-    - H: hat matrix = X(X'X + λS)^(-1)X'
-    - y'(I - H)y: penalized residual sum of squares
-
-    Parameters
-    ----------
-    y : np.ndarray
-        Response vector of shape (n,)
-    X : np.ndarray
-        Design matrix of shape (n, p)
-    S : np.ndarray
-        Penalty matrix of shape (p, p)
-    lambda_ : float
-        Smoothing parameter (must be positive)
-
-    Returns
-    -------
-    reml : float
-        REML score (lower is better)
-
-    Notes
-    -----
-    The REML score is derived from the restricted likelihood, which
-    integrates out the fixed effects. This makes it more robust than
-    GCV for small sample sizes.
-
-    For numerical stability:
-    - We use log-determinants to avoid overflow
-    - We add a small constant to avoid singularity
-    - We use Cholesky decomposition when possible
-
-    The REML criterion balances:
-    1. Model fit: y'(I - H)y (smaller is better)
-    2. Model complexity: log|X'X + λS| (penalizes complexity)
-    3. Design information: log|X'X| (accounts for design)
+    where PRSS = ||W^{1/2}(y - Xβ̂)||² + λ β̂' S β̂ is the penalized residual
+    sum of squares and ν = n_eff - dim(null(S)) without forming n x n matrices.
     """
-    n, p = X.shape
+    from omnilss.smoothing_selection import compute_reml_score_exact
 
-    # Ensure lambda is positive
-    if lambda_ <= 0:
-        return np.inf
-
-    # Compute X'X
-    XtX = X.T @ X
-
-    # 数值稳定尘脊正则化：基于对角元素同比例，抵抗奇异贡献
-    diag_scale = max(np.max(np.abs(np.diag(XtX))), 1e-8)
-    ridge = max(1e-8 * diag_scale, 1e-10)
-    XtX_stable = XtX + ridge * np.eye(p)
-
-    # log|X'X|（用特征分解居童，需处理负特征値）
-    eigenvalues_XtX = np.linalg.eigvalsh(XtX_stable)
-    eigenvalues_XtX = np.maximum(eigenvalues_XtX, ridge)
-    log_det_XtX = np.sum(np.log(eigenvalues_XtX))
-
-    # X'X + λS：加入一个自适应 ridge 确保正定性
-    penalized_XtX = XtX + lambda_ * S + ridge * np.eye(p)
-
-    # log|X'X + λS|（用特征分解）
-    eigenvalues_pen = np.linalg.eigvalsh(penalized_XtX)
-    eigenvalues_pen = np.maximum(eigenvalues_pen, ridge)
-    log_det_pen = np.sum(np.log(eigenvalues_pen))
-
-    # (X'X + λS)^{-1} X'：用 lstsq 处理潜在奇异情况
-    XtX_inv_Xt, _, _, _ = np.linalg.lstsq(penalized_XtX, X.T, rcond=None)
-
-    # 帽子矩阵 H = X (X'X + λS)^{-1} X'
-    H = X @ XtX_inv_Xt
-
-    # 残差平方和
-    residuals = y - H @ y
-    prss = float(np.sum(residuals**2))
-
-    # REML 准则（近似 Wood 2011 简化版）
-    reml = log_det_XtX + log_det_pen + prss
-
-    return float(reml)
+    return compute_reml_score_exact(y=y, X=X, S=S, lambda_=lambda_, weights=weights)
 
 
 def optimize_lambda_reml(
@@ -119,93 +50,35 @@ def optimize_lambda_reml(
     S: np.ndarray,
     lambda_range: Tuple[float, float] = (1e-6, 1e6),
     log_space: bool = True,
+    weights: Optional[np.ndarray] = None,
 ) -> Tuple[float, float]:
-    """Find the optimal smoothing parameter by minimizing REML.
-
-    Parameters
-    ----------
-    y : np.ndarray
-        Response vector of shape (n,)
-    X : np.ndarray
-        Design matrix of shape (n, p)
-    S : np.ndarray
-        Penalty matrix of shape (p, p)
-    lambda_range : tuple of float, default=(1e-6, 1e6)
-        Search range for λ
-    log_space : bool, default=True
-        If True, search in log10 space for better numerical stability
-
-    Returns
-    -------
-    lambda_opt : float
-        Optimal smoothing parameter
-    reml_opt : float
-        REML score at optimal λ
-
-    Notes
-    -----
-    REML is generally preferred over GCV because:
-    1. More theoretically principled (derived from likelihood)
-    2. Better for small sample sizes
-    3. More robust to model misspecification
-    4. Default method in mgcv
-
-    Like GCV, we search in log10 space by default for numerical stability.
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from omnilss.smoothers.reml import optimize_lambda_reml
-    >>>
-    >>> # Generate data
-    >>> np.random.seed(42)
-    >>> n = 100
-    >>> x = np.linspace(0, 1, n)
-    >>> y = np.sin(2 * np.pi * x) + np.random.randn(n) * 0.1
-    >>>
-    >>> # Create design matrix (B-spline basis)
-    >>> from omnilss.smoothers.bsplines import bspline_basis
-    >>> knots = np.linspace(0, 1, 10)
-    >>> X = np.array(bspline_basis(x, knots, degree=3))
-    >>>
-    >>> # Create penalty matrix
-    >>> from omnilss.smoothers.penalties import penalty_matrix
-    >>> p = X.shape[1]
-    >>> S = penalty_matrix(p, order=2)
-    >>>
-    >>> # Find optimal λ
-    >>> lambda_opt, reml_opt = optimize_lambda_reml(y, X, S)
-    >>> print(f"Optimal λ: {lambda_opt:.4f}")
-    >>> print(f"REML score: {reml_opt:.4f}")
-    """
+    """Find the optimal smoothing parameter by minimizing REML."""
     if log_space:
-        # Search in log10 space
-        log_lambda_min = np.log10(lambda_range[0])
-        log_lambda_max = np.log10(lambda_range[1])
+        from omnilss.smoothing_selection import _fast_reml
 
-        def objective(log_lambda):
-            lambda_ = 10**log_lambda
-            return compute_reml_score(y, X, S, lambda_)
-
-        # Minimize REML
-        result = minimize_scalar(
-            objective, bounds=(log_lambda_min, log_lambda_max), method="bounded"
+        result = _fast_reml(
+            X=np.asarray(X, dtype=np.float64),
+            y=np.asarray(y, dtype=np.float64),
+            S=np.asarray(S, dtype=np.float64),
+            weights=(
+                np.asarray(weights, dtype=np.float64) if weights is not None else None
+            ),
+            lambda_min=float(lambda_range[0]),
+            lambda_max=float(lambda_range[1]),
         )
-
-        lambda_opt = 10**result.x
-        reml_opt = result.fun
+        lambda_opt = float(result.lambda_opt)
+        reml_opt = compute_reml_score(y, X, S, lambda_opt, weights=weights)
+        if not np.isfinite(reml_opt):
+            reml_opt = float(result.criterion_value)
     else:
-        # Search in linear space
         def objective(lambda_):
-            return compute_reml_score(y, X, S, lambda_)
+            return compute_reml_score(y, X, S, lambda_, weights=weights)
 
-        # Minimize REML
         result = minimize_scalar(objective, bounds=lambda_range, method="bounded")
+        lambda_opt = float(result.x)
+        reml_opt = float(result.fun)
 
-        lambda_opt = result.x
-        reml_opt = result.fun
-
-    return lambda_opt, reml_opt
+    return float(lambda_opt), float(reml_opt)
 
 
 def compare_gcv_reml(

@@ -11,8 +11,9 @@ References:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import re
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass
 from typing import Any, Optional
 
 import jax.numpy as jnp
@@ -124,7 +125,7 @@ class LinearTerm:
 
 @dataclass
 class ParsedFormula:
-    """Parsed formula with linear and smooth terms.
+    """Parsed formula with linear, smooth, tensor, and offset terms.
 
     Attributes
     ----------
@@ -138,6 +139,8 @@ class ParsedFormula:
         Tensor product smooth terms
     has_intercept : bool
         Whether formula includes intercept
+    offset_terms : list[str]
+        Known fixed offset expressions (e.g., ``offset(log(exposure))``)
     """
 
     response: str
@@ -145,6 +148,11 @@ class ParsedFormula:
     smooth_terms: list[SmoothTerm]
     tensor_terms: list[TensorProductTerm]
     has_intercept: bool = True
+    offset_terms: InitVar[Optional[list[str]]] = None
+
+    def __post_init__(self, offset_terms: Optional[list[str]] = None) -> None:
+        # Keep dataclass fields frozen at the P3-1 contract while storing offsets.
+        self.offset_terms: list[str] = list(offset_terms or ())
 
 
 def parse_formula(formula: str) -> ParsedFormula:
@@ -223,6 +231,7 @@ def parse_formula(formula: str) -> ParsedFormula:
     linear_terms = []
     smooth_terms = []
     tensor_terms = []
+    offset_terms = []
 
     for term in terms:
         term = term.strip()
@@ -285,6 +294,12 @@ def parse_formula(formula: str) -> ParsedFormula:
                 linear_terms.extend(inner.linear_terms)
                 smooth_terms.extend(inner.smooth_terms)
                 tensor_terms.extend(inner.tensor_terms)
+                offset_terms.extend(inner.offset_terms)
+            elif smoother == "offset" and re.fullmatch(r"offset\s*\((.*)\)", term):
+                expr = args_str.strip()
+                if not expr:
+                    raise ValueError("offset() requires a non-empty expression")
+                offset_terms.append(expr)
             # Check if it's a recognized smooth term
             elif smoother in (
                 "pb",
@@ -321,7 +336,29 @@ def parse_formula(formula: str) -> ParsedFormula:
         smooth_terms=smooth_terms,
         tensor_terms=tensor_terms,
         has_intercept=has_intercept,
+        offset_terms=offset_terms,
     )
+
+
+def evaluate_formula_offset(
+    parsed: ParsedFormula, data: Mapping[str, Any], n: int
+) -> np.ndarray:
+    """Evaluate fixed ``offset(...)`` expressions into a length-``n`` float64 vector."""
+
+    if not parsed.offset_terms:
+        return np.zeros(n, dtype=np.float64)
+
+    from ._fitting_utils import _eval_linear_term
+
+    offset = np.zeros(n, dtype=np.float64)
+    for expr in parsed.offset_terms:
+        term_val = np.asarray(_eval_linear_term(expr, data, n), dtype=np.float64)
+        if not np.all(np.isfinite(term_val)):
+            raise ValueError(
+                f"offset({expr}) evaluated to non-finite values"
+            )
+        offset = offset + term_val
+    return offset
 
 
 def _split_top_level(text: str, delimiter: str) -> list[str]:

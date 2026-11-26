@@ -147,11 +147,18 @@ def gamlss_rs_jax(
         parameter_formulas=parameter_formulas,
     )
 
-    # ── Reject smooth terms ──────────────────────────────────────────────────
+    # ── Reject smooth and offset terms ───────────────────────────────────────
+    from ..formula_parser import parse_formula
+
     for param, fml in resolved_formulas.items():
         if _has_smooth_terms(fml):
             raise ValueError(
                 f"method='RS_JAX' does not support smooth terms (found in "
+                f"formula for '{param}': '{fml}'). Use method='RS' instead."
+            )
+        if parse_formula(fml).offset_terms:
+            raise ValueError(
+                f"method='RS_JAX' does not support offset() terms (found in "
                 f"formula for '{param}': '{fml}'). Use method='RS' instead."
             )
 
@@ -393,12 +400,14 @@ def gamlss_rs_jax(
                 "formula": resolved_formulas[param],
             }
 
-    # Residuals
+    # Residuals (thread every fitted + fixed parameter into rqres)
     rqres_callable = _build_rqres_callable(family)
     mu_final = fitted_vals_np.get("mu", np.zeros(n))
     sigma_final = fitted_vals_np.get("sigma", None)
     if rqres_callable is not None:
-        residual_values = rqres_callable(y=y, mu=mu_final, sigma=sigma_final)
+        residual_values = rqres_callable(
+            **{"y": y, **fitted_vals_np, **fixed_parameter_values}
+        )
     else:
         residual_values = _compute_residuals(family, y, mu_final, sigma_final)
 

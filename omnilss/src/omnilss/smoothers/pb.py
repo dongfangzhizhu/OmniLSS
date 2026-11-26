@@ -397,34 +397,65 @@ def _fit_ml(
     max_iter: int,
     tol: float,
 ) -> Tuple[float, jnp.ndarray, float]:
-    """ML lambda estimation via fast eigendecomposition.
-
-    Uses the eigendecomposition approach for O(p) per-iteration cost
-    instead of O(p³) Cholesky solves.
-    """
-    from omnilss.smoothing_selection import _fast_gcv
+    """ML lambda estimation via REML initialization and Fellner-Schall EM updates."""
+    from omnilss.smoothing_selection import _cholesky_with_jitter, _fast_reml
 
     X_np = np.asarray(X, dtype=np.float64)
     y_np = np.asarray(y, dtype=np.float64)
-    w_np = np.asarray(w, dtype=np.float64)
-    P_np = np.asarray(P, dtype=np.float64)
+    w_np = np.maximum(np.asarray(w, dtype=np.float64), 0.0)
+    P_np = 0.5 * (np.asarray(P, dtype=np.float64) + np.asarray(P, dtype=np.float64).T)
+    p = X_np.shape[1]
 
-    # Use fast GCV as a proxy for ML — gives similar results with much
-    # lower computational cost.  The iterative ML loop is O(p³) × max_iter;
-    # the eigendecomposition approach is O(p³) once + O(p) × n_evals.
-    result = _fast_gcv(X_np, y_np, P_np, w_np)
-    lambda_opt = result.lambda_opt
+    eig_P = np.linalg.eigvalsh(P_np)
+    largest_P = float(np.max(np.abs(eig_P))) if eig_P.size else 0.0
+    rank_P = int(np.count_nonzero(eig_P > largest_P * 1e-10)) if largest_P > 0 else 0
+    null_dim = max(p - rank_P, int(order))
 
-    # Final fit at optimal lambda
+    reml_init = _fast_reml(X_np, y_np, P_np, w_np, lambda_min=1e-8, lambda_max=1e8)
+    lambda_opt = float(np.clip(reml_init.lambda_opt, 1e-8, 1e8))
+
     Xw = X_np * w_np[:, None]
-    A = Xw.T @ X_np + lambda_opt * P_np
-    b = Xw.T @ y_np
+    XtWX = Xw.T @ X_np
+    Xty = Xw.T @ y_np
+    n_eff = max(int(np.count_nonzero(w_np > 0)), 1)
+
+    beta_np = np.zeros(p, dtype=np.float64)
+    for _ in range(max(int(max_iter), 1)):
+        A = XtWX + lambda_opt * P_np
+        try:
+            beta_np = sp_linalg.solve(A, Xty, assume_a="pos")
+        except sp_linalg.LinAlgError:
+            c = _cholesky_with_jitter(A)
+            beta_np = sp_linalg.cho_solve((c, True), Xty)
+
+        edf = _edf_numpy_from_A(A, P_np, lambda_opt)
+        if not np.isfinite(edf):
+            break
+
+        residuals = y_np - X_np @ beta_np
+        sig2 = max(
+            float(np.sum(w_np * (residuals**2))) / max(float(n_eff) - edf, 1.0),
+            1e-12,
+        )
+        pen_quad = max(float(beta_np @ (P_np @ beta_np)), 0.0)
+        denom_tau = max(edf - float(null_dim), 1e-2)
+        tau2 = max(pen_quad / denom_tau, 1e-10)
+        lam_next = float(np.clip(sig2 / tau2, 1e-8, 1e8))
+        if not np.isfinite(lam_next):
+            break
+        if abs(np.log(lam_next) - np.log(lambda_opt)) < max(float(tol), 1e-8):
+            lambda_opt = lam_next
+            break
+        lambda_opt = lam_next
+
+    A_final = XtWX + lambda_opt * P_np
     try:
-        beta_np = sp_linalg.solve(A, b, assume_a="pos")
+        beta_np = sp_linalg.solve(A_final, Xty, assume_a="pos")
     except sp_linalg.LinAlgError:
-        beta_np = sp_linalg.lstsq(A, b)[0]
-    edf = _edf_numpy_from_A(A, P_np, lambda_opt)
-    return lambda_opt, jnp.array(beta_np), edf
+        c = _cholesky_with_jitter(A_final)
+        beta_np = sp_linalg.cho_solve((c, True), Xty)
+    edf = _edf_numpy_from_A(A_final, P_np, lambda_opt)
+    return float(lambda_opt), jnp.array(beta_np), float(edf)
 
 
 def _fit_gaic(

@@ -78,6 +78,57 @@ def _eigen_decompose(
     d, U = eigh(S_tilde)
     d = np.maximum(d, 0.0)  # numerical safety
 
+def _cholesky_with_jitter(mat: np.ndarray) -> np.ndarray:
+    """Compute lower Cholesky factor with adaptive relative ridge for rank-deficient Gram matrices."""
+    p = mat.shape[0]
+    if p == 0:
+        return np.zeros((0, 0), dtype=np.float64)
+    sym = 0.5 * (mat + mat.T)
+    diag_scale = max(float(np.max(np.abs(np.diag(sym)))), 1.0)
+    eye = np.eye(p, dtype=np.float64)
+    for rel in (1e-12, 1e-9, 1e-7, 1e-5, 1e-3):
+        try:
+            return np.linalg.cholesky(sym + (rel * diag_scale) * eye)
+        except np.linalg.LinAlgError:
+            continue
+    eigvals, eigvecs = eigh(sym)
+    clipped = np.maximum(eigvals, 1e-8 * diag_scale)
+    return np.linalg.cholesky((eigvecs * clipped) @ eigvecs.T)
+
+
+def _eigen_decompose(
+    X: np.ndarray,
+    S: np.ndarray,
+    weights: Optional[np.ndarray] = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Pre-compute eigendecomposition for fast lambda selection.
+
+    Transforms the penalized LS problem so that each lambda evaluation
+    costs O(p) instead of O(p³).  This is the approach used by mgcv.
+
+    Returns (d, z, n_eff) where:
+      d    : eigenvalues of (X'WX)^{-1/2} S (X'WX)^{-1/2}  (length p)
+      z    : transformed response  (X'WX)^{1/2} beta_ols  (length p)
+      n_eff: effective sample size (sum of weights)
+    """
+    n, p = X.shape
+    if weights is None:
+        weights = np.ones(n)
+
+    W_sqrt = np.sqrt(np.maximum(weights, 0.0))
+    XW = X * W_sqrt[:, None]  # (n, p)
+    XtWX = XW.T @ XW  # (p, p)
+    L = _cholesky_with_jitter(XtWX)
+
+    # Transform S: L^{-1} S L^{-T}
+    Linv = np.linalg.inv(L)
+    S_tilde = Linv @ S @ Linv.T
+    S_tilde = 0.5 * (S_tilde + S_tilde.T)
+
+    # Eigendecomposition of S_tilde (symmetric)
+    d, U = eigh(S_tilde)
+    d = np.maximum(d, 0.0)  # numerical safety
+
     return d, U, L
 
 
@@ -96,20 +147,19 @@ def _fast_gcv(
     """
     n, p = X.shape
     if weights is None:
-        weights = np.ones(n)
+        weights = np.ones(n, dtype=np.float64)
+    else:
+        weights = np.maximum(np.asarray(weights, dtype=np.float64), 0.0)
 
     W_sqrt = np.sqrt(weights)
     XW = X * W_sqrt[:, None]
     XtWX = XW.T @ XW
 
-    # Cholesky of X'WX
-    try:
-        L = np.linalg.cholesky(XtWX + 1e-12 * np.eye(p))
-    except np.linalg.LinAlgError:
-        L = np.linalg.cholesky(XtWX + 1e-8 * np.eye(p))
+    L = _cholesky_with_jitter(XtWX)
 
     Linv = np.linalg.inv(L)
     S_tilde = Linv @ S @ Linv.T
+    S_tilde = 0.5 * (S_tilde + S_tilde.T)
     d, U = eigh(S_tilde)
     d = np.maximum(d, 0.0)
 
@@ -117,32 +167,19 @@ def _fast_gcv(
     Xty = X.T @ (weights * y)
     z = U.T @ (Linv @ Xty)
 
-    # Total weighted SS for normalisation
+    # Total weighted SS
     yw = weights * y
     yty = float(y @ yw)
 
     def gcv_fast(log_lam: float) -> float:
         lam = float(np.exp(log_lam))
-        # Eigenvalue-based EDF and RSS
-        # beta_tilde = z / denom  (in rotated space)
-        # RSS = yty - z' diag(d/denom) z  (weighted)
-        # EDF = sum(d / denom)  ... wait, correct formula:
-        # EDF = sum(1 / (1 + lam/d_i)) for d_i > 0
-        # RSS = yty - sum(z_i^2 * d_i / (d_i + lam))
-        # But we need the unweighted RSS in original space.
-        # Correct: fitted = X beta = X L^{-T} U diag(1/denom) z_raw
-        # RSS_w = yty - z' diag(1/denom) z  where z = U' L^{-1} X'Wy
-        # EDF   = sum(1/(1 + lam * d_i^{-1})) = sum(d_i / (d_i + lam))
-        # But d here are eigenvalues of L^{-1} S L^{-T}, not of X'WX.
-        # Correct EDF = trace((X'WX + lam S)^{-1} X'WX)
-        #             = sum_i 1/(1 + lam * d_i)  where d_i = eig(L^{-1}SL^{-T})
-        # RSS_w = yty - z' diag(1/(1+lam*d)) z
         inv_denom = 1.0 / (1.0 + lam * d)  # (p,)
-        rss_w = yty - float(np.sum(z**2 * inv_denom))
+        # Weighted unpenalized RSS: ||W^{1/2}(y - X beta)||^2 = y'Wy - sum(z^2 * inv_denom * (2 - inv_denom))
+        rss_w = yty - float(np.sum((z**2) * inv_denom * (2.0 - inv_denom)))
         rss_w = max(rss_w, 1e-15)
         edf = float(np.sum(inv_denom))
-        df_res = max(n - edf, 1e-6)
-        return n * rss_w / (df_res**2)
+        df_res = max(float(n) - edf, 1e-6)
+        return float(n) * rss_w / (df_res**2)
 
     res = minimize_scalar(
         gcv_fast,
@@ -176,19 +213,19 @@ def _fast_reml(
     """REML via eigendecomposition — O(p) per lambda evaluation."""
     n, p = X.shape
     if weights is None:
-        weights = np.ones(n)
+        weights = np.ones(n, dtype=np.float64)
+    else:
+        weights = np.maximum(np.asarray(weights, dtype=np.float64), 0.0)
 
     W_sqrt = np.sqrt(weights)
     XW = X * W_sqrt[:, None]
     XtWX = XW.T @ XW
 
-    try:
-        L = np.linalg.cholesky(XtWX + 1e-12 * np.eye(p))
-    except np.linalg.LinAlgError:
-        L = np.linalg.cholesky(XtWX + 1e-8 * np.eye(p))
+    L = _cholesky_with_jitter(XtWX)
 
     Linv = np.linalg.inv(L)
     S_tilde = Linv @ S @ Linv.T
+    S_tilde = 0.5 * (S_tilde + S_tilde.T)
     d, U = eigh(S_tilde)
     d = np.maximum(d, 0.0)
 
@@ -199,30 +236,24 @@ def _fast_reml(
     # log|L|^2 = 2 * sum(log(diag(L)))
     log_det_L = float(np.sum(np.log(np.maximum(np.diag(L), 1e-300))))
 
-    # D2.146: rank of the penalty (its null space carries no penalty, and the
-    # null-space directions must not appear in the penalty determinant).
     positive = d > max(float(np.max(d)), 0.0) * 1e-10 if d.size else np.zeros(0, bool)
     rank_S = int(np.count_nonzero(positive))
     log_det_S_pos_eig = float(np.sum(np.log(d[positive]))) if rank_S else 0.0
+    n_eff = max(int(np.count_nonzero(weights > 0)), 1)
+    null_dim = p - rank_S
+    residual_df = max(n_eff - null_dim, 1)
 
     def reml_fast(log_lam: float) -> float:
         lam = float(np.exp(log_lam))
         inv_denom = 1.0 / (1.0 + lam * d)
-        rss_w = max(yty - float(np.sum(z**2 * inv_denom)), 1e-15)
+        # Laplace REML uses penalized RSS: y'Wy - z' diag(1 / (1 + lam * d)) z
+        prss_w = max(yty - float(np.sum((z**2) * inv_denom)), 1e-15)
         # log|X'WX + lam S| = 2*log|L| + sum(log(1 + lam*d))
         log_det_pen = 2.0 * log_det_L + float(np.sum(np.log(1.0 + lam * d)))
-        # log|lam S|_+ = 2*log|L| + rank*log(lam) + sum(log(d_pos)); the two
-        # 2*log|L| terms cancel in the difference.
+        # log|lam S|_+ in rotated space cancels 2*log|L| with L^{-1} S L^{-T} eigenvalues
         log_det_lamS = log_det_S_pos_eig + rank_S * np.log(lam)
-        # Restricted likelihood (mgcv's reml score up to constants in y, w):
-        #   log|A| - log|lam S|_+ + (n - rank) * log(RSS / (n - rank))
-        # The old form used log|A| - log|X'WX| + n*log(RSS), which is minimised
-        # at lam -> 0 (the determinants cancel there and RSS is smallest), so
-        # REML "selected" the unpenalised fit: edf = full basis, lambda = 0 on a
-        # smooth sine sample where GCV picks edf 7.5.
-        residual_df = max(n - rank_S, 1)
         return 0.5 * (
-            log_det_pen - log_det_lamS + residual_df * np.log(rss_w / residual_df)
+            log_det_pen - log_det_lamS + residual_df * np.log(prss_w / residual_df)
         )
 
     res = minimize_scalar(
@@ -243,6 +274,63 @@ def _fast_reml(
         converged=res.success,
         n_iterations=res.nfev,
     )
+
+
+def compute_reml_score_exact(
+    y: Array,
+    X: Array,
+    S: Array,
+    lambda_: float,
+    weights: Optional[Array] = None,
+) -> float:
+    """Evaluate exact Wood (2011) Laplace REML score without forming n x n matrices."""
+    if lambda_ <= 0 or not np.isfinite(lambda_):
+        return float(np.inf)
+
+    X_np = np.asarray(X, dtype=np.float64)
+    y_np = np.asarray(y, dtype=np.float64)
+    S_np = np.asarray(S, dtype=np.float64)
+    n, p = X_np.shape
+    if weights is None:
+        w_np = np.ones(n, dtype=np.float64)
+    else:
+        w_np = np.maximum(np.asarray(weights, dtype=np.float64), 0.0)
+
+    S_sym = 0.5 * (S_np + S_np.T)
+    eig_S = np.linalg.eigvalsh(S_sym)
+    largest = float(np.max(np.abs(eig_S))) if eig_S.size else 0.0
+    if largest <= 0.0:
+        return float(np.inf)
+    positive = eig_S[eig_S > largest * 1e-10]
+    rank_S = int(positive.size)
+    if rank_S == 0:
+        return float(np.inf)
+    log_det_lamS = float(np.sum(np.log(positive))) + rank_S * float(np.log(lambda_))
+
+    W_sqrt = np.sqrt(w_np)
+    XW = X_np * W_sqrt[:, None]
+    XtWX = XW.T @ XW
+    Xty = X_np.T @ (w_np * y_np)
+    A = 0.5 * ((XtWX + lambda_ * S_sym) + (XtWX + lambda_ * S_sym).T)
+
+    try:
+        c, lower = cho_factor(A, lower=True)
+        beta = cho_solve((c, lower), Xty)
+        log_det_A = float(2.0 * np.sum(np.log(np.maximum(np.diag(c), 1e-300))))
+    except (np.linalg.LinAlgError, ValueError):
+        c = _cholesky_with_jitter(A)
+        beta = cho_solve((c, True), Xty)
+        log_det_A = float(2.0 * np.sum(np.log(np.maximum(np.diag(c), 1e-300))))
+
+    resid = y_np - X_np @ beta
+    prss = float(np.sum(w_np * (resid**2)) + lambda_ * float(beta @ (S_sym @ beta)))
+    prss = max(prss, 1e-15)
+
+    n_eff = max(int(np.count_nonzero(w_np > 0)), 1)
+    null_dim = p - rank_S
+    residual_df = max(n_eff - null_dim, 1)
+    score = 0.5 * (log_det_A - log_det_lamS + residual_df * np.log(prss / residual_df))
+    return float(score) if np.isfinite(score) else float(np.inf)
 
 
 @dataclass(frozen=True)

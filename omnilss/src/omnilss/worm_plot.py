@@ -223,23 +223,28 @@ def wp_data(
     """
     _require_gamlss(model)
 
-    # Get residuals
-    res = _get_residuals(model)
-
-    if res.size == 0:
-        raise ValueError("No valid residuals available")
+    # Get raw residuals so xvar remains index-aligned before filtering non-finite entries
+    raw_res = np.asarray(residuals(model, what="z-scores"), dtype=np.float64).ravel()
 
     # Single panel case
     if xvar is None:
+        res = raw_res[np.isfinite(raw_res)]
+        if res.size == 0:
+            raise ValueError("No valid residuals available")
         return _compute_worm_plot_data(res, confidence_level)
 
     # Multiple panel case
-    xvar = np.asarray(xvar, dtype=np.float64).ravel()
+    xvar_arr = np.asarray(xvar, dtype=np.float64).ravel()
+    if len(xvar_arr) != len(raw_res):
+        raise ValueError(
+            f"xvar length ({len(xvar_arr)}) does not match residuals length ({len(raw_res)})"
+        )
 
-    # Ensure same length
-    min_len = min(len(res), len(xvar))
-    res = res[:min_len]
-    xvar = xvar[:min_len]
+    joint_finite = np.isfinite(raw_res) & np.isfinite(xvar_arr)
+    res = raw_res[joint_finite]
+    xvar = xvar_arr[joint_finite]
+    if res.size == 0:
+        raise ValueError("No valid residuals available")
 
     # Create intervals
     if n_inter < 2:

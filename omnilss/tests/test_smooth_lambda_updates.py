@@ -198,10 +198,29 @@ def test_update_smooth_lambdas_comparison():
         assert results[method]["edf"] > 0
         assert np.isfinite(results[method]["edf"])
     
-    # GCV, REML, and GAIC should have criterion values
+    # GCV, REML, and GAIC should have genuine non-zero criterion values
     for method in ["GCV", "REML", "GAIC"]:
         assert results[method]["criterion"] is not None
         assert np.isfinite(results[method]["criterion"])
+        assert results[method]["criterion"] != 0.0
+    
+    # Also verify explicit square penalty_matrix gives genuine optimization
+    from omnilss.smoothers.penalties import penalty_matrix
+    sq_fit = SmoothFitInfo(
+        term_index=0,
+        variable="x",
+        smoother="ps",
+        lambda_=1.0,
+        edf=2.5,
+        penalty=penalty_matrix(4, order=2),
+        basis_columns=(0, 4),
+        selection_method="REML",
+        criterion_value=None,
+    )
+    sq_updated = update_smooth_lambdas(X, y, beta, w, [sq_fit], method="REML")
+    assert sq_updated[0].criterion_value is not None
+    assert np.isfinite(sq_updated[0].criterion_value)
+    assert sq_updated[0].criterion_value != 0.0
     
     # Print results for inspection (optional)
     print("\nLambda update comparison:")
