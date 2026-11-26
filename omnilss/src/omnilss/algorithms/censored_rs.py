@@ -185,11 +185,13 @@ def censored_fit(
         except np.linalg.LinAlgError:
             parameter_covariance[parameter] = np.linalg.pinv(information)
 
+    from ..formula_parser import parse_formula as _parse_formula_cens
+
     terms_metadata = {
         parameter: {
             "term_labels": labels[parameter],
             "response": synthetic,
-            "intercept": True,
+            "intercept": bool(_parse_formula_cens(resolved[parameter]).has_intercept),
             "formula": resolved[parameter],
         }
         for parameter in family.estimable_parameters

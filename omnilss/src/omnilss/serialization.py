@@ -113,6 +113,8 @@ def _smooth_metadata_snapshot(model: Any) -> dict[str, list[dict[str, Any]]]:
                 entries.append(dict(smooth))
                 continue
             knots = getattr(smooth, "knots", None)
+            cs_state = getattr(smooth, "cs_state", None)
+            re_levels = getattr(smooth, "re_levels", None)
             entries.append(
                 {
                     "term_index": int(getattr(smooth, "term_index", -1)),
@@ -127,6 +129,8 @@ def _smooth_metadata_snapshot(model: Any) -> dict[str, list[dict[str, Any]]]:
                     "basis_columns": list(getattr(smooth, "basis_columns", (0, 0))),
                     "selection_method": getattr(smooth, "selection_method", None),
                     "criterion_value": getattr(smooth, "criterion_value", None),
+                    "lambda_origin": getattr(smooth, "lambda_origin", None),
+                    "target_df": getattr(smooth, "target_df", None),
                     "knots": (
                         np.asarray(knots, dtype=np.float64).tolist()
                         if knots is not None and np.asarray(knots).size > 0
@@ -134,6 +138,8 @@ def _smooth_metadata_snapshot(model: Any) -> dict[str, list[dict[str, Any]]]:
                     ),
                     "degree": getattr(smooth, "degree", None),
                     "order": getattr(smooth, "order", None),
+                    "cs_state": dict(cs_state) if cs_state is not None else None,
+                    "re_levels": list(re_levels) if re_levels is not None else None,
                 }
             )
         snapshot[str(parameter)] = entries
@@ -635,14 +641,29 @@ def validate_model_json(path: str | Path) -> dict[str, Any]:
                             )
                         )
                         continue
-                    if smooth.get("smoother") in {"pb", "ps", "s"} and not smooth.get(
-                        "knots"
-                    ):
+                    basis_smoother = smooth.get("basis_smoother") or smooth.get("smoother")
+                    if basis_smoother in {"pb", "ps"} and not smooth.get("knots"):
                         errors.append(
                             _artifact_issue(
                                 "missing_smooth_knots",
                                 f"meta.smooth_infos.{parameter}.{idx}.knots",
                                 "B-spline smooth metadata requires knots",
+                            )
+                        )
+                    elif basis_smoother == "cs" and not smooth.get("cs_state"):
+                        errors.append(
+                            _artifact_issue(
+                                "missing_cs_state",
+                                f"meta.smooth_infos.{parameter}.{idx}.cs_state",
+                                "Cubic-spline smooth metadata requires cs_state",
+                            )
+                        )
+                    elif basis_smoother == "re" and not smooth.get("re_levels"):
+                        errors.append(
+                            _artifact_issue(
+                                "missing_re_levels",
+                                f"meta.smooth_infos.{parameter}.{idx}.re_levels",
+                                "Random-effect smooth metadata requires re_levels",
                             )
                         )
 

@@ -1721,7 +1721,7 @@ def rs_fit(
             terms[parameter] = {
                 "term_labels": predictor_labels.get(parameter, []),
                 "response": response_name,
-                "intercept": True,
+                "intercept": bool(parse_formula(resolved_formulas[parameter]).has_intercept),
                 "formula": resolved_formulas[parameter],
             }
 

@@ -185,6 +185,12 @@ def _smooth_basis_metadata(
                 ),
                 "degree": getattr(smooth, "degree", None),
                 "order": getattr(smooth, "order", None),
+                "cs_state": getattr(smooth, "cs_state", None),
+                "re_levels": (
+                    list(getattr(smooth, "re_levels"))
+                    if getattr(smooth, "re_levels", None) is not None
+                    else None
+                ),
             }
         )
     return entries
@@ -262,7 +268,7 @@ def build_design_matrix_schema(model: Any) -> dict[str, Any]:
             },
             "smooth_metadata_required": any(
                 "(" in term
-                and term.split("(", 1)[0] in {"pb", "ps", "cs", "s", "lo", "te", "ti"}
+                and term.split("(", 1)[0] in {"pb", "ps", "cs", "re", "s", "lo", "te", "ti"}
                 for term in term_order
             ),
             "smooth_basis_metadata": _smooth_basis_metadata(parameter, smooth_infos),

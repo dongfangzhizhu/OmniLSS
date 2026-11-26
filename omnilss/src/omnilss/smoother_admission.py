@@ -15,7 +15,7 @@ from __future__ import annotations
 
 # Only smoothers with complete parsing / basis / penalty / lambda-EDF /
 # fitting / newdata prediction / R golden artifact validation are admitted.
-ADMITTED_SMOOTHERS: frozenset[str] = frozenset({"pb", "ps", "cs"})
+ADMITTED_SMOOTHERS: frozenset[str] = frozenset({"pb", "ps", "cs", "re"})
 
 # Capabilities a smoother must complete to be admitted to Release 1 routes.
 RELEASE1_CAPABILITIES: tuple[str, ...] = (

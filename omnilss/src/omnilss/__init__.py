@@ -1038,13 +1038,17 @@ _SOFT_OPTIONAL_EXPORTS: dict[str, tuple[str, str, str]] = {
     'compare_model_capability_snapshot': ('.serialization', 'compare_model_capability_snapshot', 'omnilss.serialization'),
     'load_model_pickle': ('.serialization', 'load_model_pickle', 'omnilss.serialization'),
     'save_model_pickle': ('.serialization', 'save_model_pickle', 'omnilss.serialization'),
+    'OmniLSSRegressor': ('.sklearn_compat', 'OmniLSSRegressor', 'omnilss.sklearn_compat'),
+    'GAMLSSRegressor': ('.sklearn_compat', 'GAMLSSRegressor', 'omnilss.sklearn_compat'),
 }
 
 __all__ = [
     "FamilyDefinition",
     "GAMLSSControl",
     "GAMLSSModel",
+    "GAMLSSRegressor",
     "GLIMControl",
+    "OmniLSSRegressor",
     "CapabilityStatus",
     "CAPABILITY_MATRIX_VERSION",
     "FAMILY_CAPABILITY_FEATURES",

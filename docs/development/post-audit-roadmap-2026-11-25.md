@@ -177,7 +177,7 @@
 | **WP-0.3** | Phase 0 | `[x]` 已完成 | Link/PO 护栏、消除 JAX `jax_rs_fit_core`/batch 重编译、GA `hess_sigma` 修复、`DeepGAMLSS` 状态/PRNG 修复（`test_wp03_stability_and_jax_cache.py` 等 7 套测试全过） |
 | **WP-0.4** | Phase 0 | `[x]` 已完成 | PEP 562 懒加载、零代价 x64、懒能力注册表与 extras 拆包；`import omnilss` 耗时降至 **0.0594s**（`-X importtime` `15.8ms`），消除 `DropAddStepGAIC` 循环导入与子模块遮蔽 |
 | **WP-0.5** | Phase 0 | `[x]` 已完成 | 补齐端到端 `offset(...)` 拟合/预测与检验，构建 16 分布 + `weights`/`vcov`/`rvcov`/`offset`/`pb,ps,cs` Live R 4.6.0 对齐矩阵（`test_wp05_r_alignment_matrix.py` 29/29 全过） |
-| **WP-1.1** | Phase 1 | `[ ]` 规划中 | Formula DSL & Scikit-Learn Regressor 统一对外 API 冻结 |
+| **WP-1.1** | Phase 1 | `[x]` 已完成 | 统一 `gamlss` 多参数/字典公式与 DataFrame 预测、`ps`/`cs` EDF 对齐、`re(group)` 7 项能力准入、`OmniLSSRegressor` sklearn 全套契约与 `SummaryResult` 对齐排版（18 套测试 `367 passed, 0 skipped`） |
 | **WP-1.2** | Phase 1 | `[ ]` 规划中 | 4 合 1 诊断图、分位 `worm_plot` 与生长曲线 `centiles` |
 | **WP-1.3** | Phase 1 | `[ ]` 规划中 | 基于 JAX AD 的自定义分布协议与极简扩展教程 |
 | **WP-1.4** | Phase 1 | `[ ]` 规划中 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包 |
@@ -216,4 +216,22 @@
   - `tools/milestone_manifest.py --check` (`OK`, `environment_pinned=True`, 含 `--require-r` 与 `--verify-coverage` 更新后的 `docs/development/milestone-manifest-m0.json`)
   - `tools/contract_freeze.py --check` (`OK`)
   - `tools/ondil_contract_scan.py --check` (`families=22, order_mismatches=0, support_mismatches=0`)
+
+---
+
+## 五、 Phase 1（WP-1.1）实测与验收记录
+
+1. **Formula DSL 与 `DataFrame` / `offset()` 统一入口**：
+   - `gamlss()` 新增一等参数 `nu_formula`、`tau_formula` 与字典形态多参数 `formula={"mu": ..., "sigma": ..., "nu": ..., "tau": ...}`（保留 `parameter_formulas` 优先级并检测显式冲突）；
+   - 通过无 `pandas` 启动依赖的 `_normalize_data_mapping` / `_normalize_newdata` 打通 `pandas.DataFrame` 训练与预测（覆盖 `predict`、`model.predict`、`predict_params`、`predict_response`、`predict_quantiles`），并修复 `predict_response(..., type="link")` 遗漏 `offset(...)` 以及 `fit_intercept=False` 截距标志硬编码缺陷。
+2. **平滑器自由度对齐与 `re(group)` 完整 7 项准入**：
+   - `ps(x, df=5)` 在 `df_target` 模式下随 IRLS 有效工作权重重解 $\lambda$，与 Live R 4.6.0 `df_fit` 对齐（偏差 `< 0.2`，曲线相关 `> 0.995`）；`cs(x, df=5)` 修复单列 EDF 计费（与 R 偏差 `<= 1.5`）；
+   - `re(group)` / `s(group, bs='re')` 打通解析、one-hot 基函数、单位脊惩罚、`lambda_edf`、拟合、JSON 序列化/`newdata` 未见分组 fail-closed（`PredictionSchemaError(code="unseen_re_levels")`）及 Live R `random()` 对照（曲线相关 `> 0.995`，`df_fit` 偏差 `<= 1.5`，`g_dev` 偏差 `<= 3.0`），正式纳入 `ADMITTED_SMOOTHERS`。
+3. **Scikit-Learn 兼容封装（`OmniLSSRegressor` / `GAMLSSRegressor`）与输出体验**：
+   - 修复 `DataFrame` 列名丢失、`method`/`algorithm` 对齐与 `__init__` 变参破坏 `clone()` 问题，完整支持 `sklearn.base.clone`、`Pipeline`、`GridSearchCV`、`cross_val_score`、`sample_weight`、`predict_dist`、`predict_quantiles`、`score`、`summary` 及无 pickle ZIP+JSON `save`/`load`；
+   - `SummaryResult` 新增对齐表格 `__str__()`、列名解析与 `to_dict()`，向量化双边 $p$ 值计算，`GAMLSSModel` 补充 `.coef()` / `.fitted()` 访问器；`import omnilss` 仍零预加载 `sklearn`/`jax`/`pandas`。
+4. **测试与门禁结果**：
+   - WP-1.1 专项及核心回归 18 套测试（含 `test_wp11_unified_api.py`、`test_v01_public_api.py`、`test_operations.py`、`test_prediction*`、`test_smooth*`、`test_wp01`~`test_wp05`、`test_p3_contracts.py`）：**`367 passed, 0 skipped, 0 failed`**（exit code `0`）；
+   - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=5986`**（`omnilss=5940`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`。
+
 

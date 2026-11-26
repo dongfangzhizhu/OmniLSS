@@ -76,6 +76,8 @@ class SmoothFitInfo:
     # newdata rebuilds the scipy UnivariateSpline from this saved state
     # (x, y, w, s) instead of any implicit column alignment.
     cs_state: Optional[dict[str, object]] = None
+    target_df: Optional[float] = None
+    re_levels: Optional[tuple[str, ...]] = None
 
 
 @dataclass
@@ -325,52 +327,82 @@ def build_smooth_design(
             current_col += 1
             continue
         elif smoother_type == "re":
-            # ── 随机效应：s(group, bs="re") ──
-            # 本质：带稀疏脊惩罚的虚拟编码
-            # 设计矩阵 Z = dummy-coded group indicator
-            # 惩罚矩阵 S = I_k（k = 组数）
+            # Random-intercept ridge smoother: re(group) / s(group, bs="re")
+            # Note: build_design_matrix() has already appended the one-hot Z
+            # columns from info["basis"] into X.
+            from .smoothers.penalties import find_lambda_for_df
+            from .smoothing_selection import _fast_reml
 
-            group_var = data[smooth_term.variable]
-            group_vals = np.asarray(group_var)
-
-            # 获取唯一组别并建立索引映射
-            unique_groups = np.unique(group_vals)
-            n_groups = len(unique_groups)
-            group_to_idx = {g: idx for idx, g in enumerate(unique_groups)}
-
-            # one-hot 编码矩阵（每行仅一个 1，对应所属组）
-            Z = np.zeros((len(group_vals), n_groups), dtype=np.float64)
-            for row_i, g in enumerate(group_vals):
-                Z[row_i, group_to_idx[g]] = 1.0
-
-            # 单位惩罚矩阵（等价于随机截距的 i.i.d. 先验）
+            Z = np.asarray(info["basis"], dtype=np.float64)
+            n_groups = int(Z.shape[1])
+            levels = tuple(str(v) for v in (info.get("levels") or ()))
+            if len(levels) != n_groups:
+                group_vals = np.asarray(data[smooth_term.variable]).astype(str)
+                levels = tuple(str(v) for v in np.unique(group_vals))
             P_re = np.eye(n_groups, dtype=np.float64)
 
-            # 初始平滑参数 λ（随机效应方差的倒数）
-            lambda_re = smooth_term.lambda_ if smooth_term.lambda_ is not None else 1.0
-            # 近似有效自由度：EDF ≈ k / (1 + λ)
-            edf_re = n_groups / (1.0 + lambda_re)
+            target_df_re: Optional[float] = None
+            criterion_re: Optional[float] = None
+            if smooth_term.lambda_ is not None:
+                lambda_re = max(float(smooth_term.lambda_), 1e-8)
+                lambda_origin_re = "user_fixed"
+                sel_method_re = "fixed_lambda"
+            elif smooth_term.df is not None:
+                target_df_re = float(
+                    np.clip(float(smooth_term.df), 0.5, max(float(n_groups) - 1e-3, 0.5))
+                )
+                lambda_re = float(
+                    find_lambda_for_df(
+                        jnp.asarray(Z, dtype=jnp.float64),
+                        jnp.asarray(P_re, dtype=jnp.float64),
+                        target_df_re,
+                        jnp.asarray(weights, dtype=jnp.float64),
+                    )
+                )
+                lambda_origin_re = "df_target"
+                sel_method_re = "fixed_df"
+            else:
+                lambda_origin_re = "method_selected"
+                sel_method_re = (
+                    fit_method
+                    if fit_method in {"REML", "ML", "GCV", "GAIC"}
+                    else "REML"
+                )
+                try:
+                    reml_res = _fast_reml(Z, y, P_re, weights)
+                    lambda_re = float(np.clip(reml_res.lambda_opt, 1e-6, 1e6))
+                    criterion_re = float(reml_res.criterion_value)
+                except Exception:
+                    lambda_re = 1.0
 
-            # 随机效应列的范围：追加到当前设计矩阵末尾
+            edf_re = float(
+                effective_df(
+                    jnp.asarray(Z, dtype=jnp.float64),
+                    jnp.asarray(P_re, dtype=jnp.float64),
+                    lambda_re,
+                    jnp.asarray(weights, dtype=jnp.float64),
+                )
+            )
             X_re_end = current_col + n_groups
 
             smooth_fits.append(
                 SmoothFitInfo(
                     term_index=i,
                     variable=smooth_term.variable,
-                    smoother="re",
+                    smoother=smooth_term.smoother,
                     lambda_=lambda_re,
                     edf=edf_re,
                     penalty=jnp.asarray(P_re, dtype=jnp.float64),
                     basis_columns=(current_col, X_re_end),
-                    selection_method="ML",
-                    criterion_value=None,
+                    basis_smoother="re",
+                    selection_method=sel_method_re,
+                    criterion_value=criterion_re,
+                    order=0,
+                    lambda_origin=lambda_origin_re,
+                    target_df=target_df_re,
+                    re_levels=levels,
                 )
             )
-
-            # 将随机效应 one-hot 矩阵水平追加到设计矩阵
-            X = np.hstack([X, Z])
-
             current_col = X_re_end
             continue
 
@@ -409,6 +441,15 @@ def build_smooth_design(
                     else (
                         "df_target" if smooth_term.df is not None else "method_selected"
                     )
+                ),
+                target_df=(
+                    (
+                        float(smooth_term.df) + 2.0
+                        if smoother_type == "ps"
+                        else float(smooth_term.df)
+                    )
+                    if smooth_term.df is not None
+                    else None
                 ),
             )
         )
@@ -623,12 +664,68 @@ def update_smooth_lambdas(
     w_eff = np.maximum(np.asarray(w, dtype=np.float64), 0.0)
 
     for smooth in smooth_fits:
-        # Phase 3.2 / design.md Property 8: user-fixed and DF-targeted lambdas
-        # are not re-estimated during RS iterations — the user's lambda (or the
-        # lambda solving the target df) is the managed value.  Only
-        # method_selected lambdas are re-estimated (ML/GCV/GAIC/REML).
-        if smooth.lambda_origin in {"user_fixed", "df_target"}:
+        # Phase 3.2 / design.md Property 8: user-fixed lambdas are never
+        # re-estimated during RS iterations.  DF-targeted lambdas for pb/ps/re
+        # are re-solved at the current IRLS effective weights w_eff so the
+        # achieved EDF remains locked to target_df (matching R gamlss.ps).
+        if smooth.lambda_origin == "user_fixed":
             updated_fits.append(smooth)
+            continue
+        if smooth.lambda_origin == "df_target":
+            smoother_kind = smooth.basis_smoother or smooth.smoother
+            if smooth.target_df is not None and smoother_kind in {"ps", "pb", "re"}:
+                start, end = smooth.basis_columns
+                ncols = end - start
+                X_smooth = X[:, start:end]
+                P_sq = _as_square_penalty(smooth.penalty, ncols)
+                try:
+                    from .smoothers.penalties import find_lambda_for_df
+
+                    lambda_new = float(
+                        find_lambda_for_df(
+                            jnp.asarray(X_smooth, dtype=jnp.float64),
+                            jnp.asarray(P_sq, dtype=jnp.float64),
+                            float(smooth.target_df),
+                            jnp.asarray(w_eff, dtype=jnp.float64),
+                        )
+                    )
+                    edf_new = float(
+                        effective_df(
+                            jnp.asarray(X_smooth, dtype=jnp.float64),
+                            jnp.asarray(P_sq, dtype=jnp.float64),
+                            lambda_new,
+                            jnp.asarray(w_eff, dtype=jnp.float64),
+                        )
+                    )
+                    if not (np.isfinite(lambda_new) and np.isfinite(edf_new)):
+                        lambda_new = smooth.lambda_
+                        edf_new = smooth.edf
+                except Exception:
+                    lambda_new = smooth.lambda_
+                    edf_new = smooth.edf
+                updated_fits.append(
+                    SmoothFitInfo(
+                        term_index=smooth.term_index,
+                        variable=smooth.variable,
+                        smoother=smooth.smoother,
+                        lambda_=lambda_new,
+                        edf=edf_new,
+                        penalty=P_sq,
+                        basis_columns=smooth.basis_columns,
+                        basis_smoother=smooth.basis_smoother,
+                        selection_method="fixed_df",
+                        criterion_value=smooth.criterion_value,
+                        knots=smooth.knots,
+                        degree=smooth.degree,
+                        order=smooth.order,
+                        lambda_origin=smooth.lambda_origin,
+                        cs_state=smooth.cs_state,
+                        target_df=smooth.target_df,
+                        re_levels=smooth.re_levels,
+                    )
+                )
+            else:
+                updated_fits.append(smooth)
             continue
 
         start, end = smooth.basis_columns
@@ -660,7 +757,7 @@ def update_smooth_lambdas(
             largest_P = float(np.max(np.abs(eig_P))) if eig_P.size else 0.0
             rank_P = int(np.count_nonzero(eig_P > largest_P * 1e-10)) if largest_P > 0 else 0
             fallback_order = int(smooth.order) if smooth.order is not None else 2
-            null_dim = max(ncols - rank_P, fallback_order) if rank_P > 0 else fallback_order
+            null_dim = max(ncols - rank_P, 0) if rank_P > 0 else fallback_order
 
             pen_quad = max(float(beta_smooth @ (P_sq @ beta_smooth)), 0.0)
             tau2 = pen_quad / max(smooth.edf - float(null_dim), 1e-2)
@@ -698,6 +795,9 @@ def update_smooth_lambdas(
                     degree=smooth.degree,
                     order=smooth.order,
                     lambda_origin=smooth.lambda_origin,
+                    cs_state=smooth.cs_state,
+                    target_df=smooth.target_df,
+                    re_levels=smooth.re_levels,
                 )
             )
         elif term_method == "GCV":
@@ -749,6 +849,9 @@ def update_smooth_lambdas(
                     degree=smooth.degree,
                     order=smooth.order,
                     lambda_origin=smooth.lambda_origin,
+                    cs_state=smooth.cs_state,
+                    target_df=smooth.target_df,
+                    re_levels=smooth.re_levels,
                 )
             )
 
@@ -801,6 +904,9 @@ def update_smooth_lambdas(
                     degree=smooth.degree,
                     order=smooth.order,
                     lambda_origin=smooth.lambda_origin,
+                    cs_state=smooth.cs_state,
+                    target_df=smooth.target_df,
+                    re_levels=smooth.re_levels,
                 )
             )
 
@@ -888,6 +994,9 @@ def update_smooth_lambdas(
                     degree=smooth.degree,
                     order=smooth.order,
                     lambda_origin=smooth.lambda_origin,
+                    cs_state=smooth.cs_state,
+                    target_df=smooth.target_df,
+                    re_levels=smooth.re_levels,
                 )
             )
 
@@ -920,26 +1029,42 @@ def compute_joint_smooth_edf(
 
     smooth_col_indices: set[int] = set()
     block_slices: list[tuple[int, int]] = []
+    block_fit_indices: list[int] = []
     pen_blocks: list[np.ndarray] = []
     sm_matrices: list[np.ndarray] = []
+    cs_edfs: dict[int, float] = {}
 
     col_cursor = 0
-    for smooth in smooth_fits:
+    for idx, smooth in enumerate(smooth_fits):
         start, end = smooth.basis_columns
         ncols = end - start
         smooth_col_indices.update(range(start, end))
+        smoother_kind = smooth.basis_smoother or smooth.smoother
+        if smoother_kind == "cs" and ncols == 1 and smooth.edf is not None and np.isfinite(smooth.edf):
+            cs_edfs[idx] = float(smooth.edf)
+            continue
         P_sq = _as_square_penalty(smooth.penalty, ncols)
         lam = float(smooth.lambda_) if smooth.lambda_ is not None else 0.0
         sm_matrices.append(X_np[:, start:end])
         pen_blocks.append(max(lam, 0.0) * P_sq)
         block_slices.append((col_cursor, col_cursor + ncols))
+        block_fit_indices.append(idx)
         col_cursor += ncols
+
+    lin_cols = [idx for idx in range(p_total) if idx not in smooth_col_indices]
+    if cs_edfs and not sm_matrices:
+        per_term = [
+            max(cs_edfs[idx] - (1.0 if lin_cols else 0.0), 1.0)
+            if idx in cs_edfs
+            else 0.0
+            for idx in range(len(smooth_fits))
+        ]
+        return float(sum(per_term)), per_term
 
     if col_cursor == 0:
         return 0.0, [0.0 for _ in smooth_fits]
 
     X_sm_w = np.hstack(sm_matrices) * sqrt_w[:, None]
-    lin_cols = [idx for idx in range(p_total) if idx not in smooth_col_indices]
     if lin_cols:
         X_lin_w = X_np[:, lin_cols] * sqrt_w[:, None]
         u, s, _ = np.linalg.svd(X_lin_w, full_matrices=False)
@@ -961,18 +1086,26 @@ def compute_joint_smooth_edf(
     eigvals, eigvecs = np.linalg.eigh(A)
     max_eig = float(np.max(eigvals)) if eigvals.size else 0.0
     if max_eig <= 0.0:
-        return 0.0, [0.0 for _ in smooth_fits]
+        per_term = [
+            max(cs_edfs[idx] - (1.0 if lin_cols else 0.0), 1.0)
+            if idx in cs_edfs
+            else 0.0
+            for idx in range(len(smooth_fits))
+        ]
+        return float(sum(per_term)), per_term
 
     thresh = max(max_eig, 1e-12) * 1e-12
     inv_eig = np.where(eigvals > thresh, 1.0 / eigvals, 0.0)
     A_pinv = (eigvecs * inv_eig) @ eigvecs.T
     F_sm = A_pinv @ G
 
-    per_term: list[float] = []
-    for s_idx, e_idx in block_slices:
+    per_term = [0.0 for _ in smooth_fits]
+    for fit_idx, (s_idx, e_idx) in zip(block_fit_indices, block_slices):
         block_edf = float(np.trace(F_sm[s_idx:e_idx, s_idx:e_idx]))
         block_edf = float(np.clip(block_edf, 0.0, float(e_idx - s_idx)))
-        per_term.append(block_edf)
+        per_term[fit_idx] = block_edf
+    for fit_idx, raw_cs_edf in cs_edfs.items():
+        per_term[fit_idx] = max(raw_cs_edf - (1.0 if lin_cols else 0.0), 1.0)
 
     total_edf = float(sum(per_term))
     return total_edf, per_term

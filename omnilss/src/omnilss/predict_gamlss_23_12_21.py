@@ -86,14 +86,15 @@ def _build_new_design_matrix(
     hand-built legacy objects that do not carry a complete schema contract.
     """
 
-    from .prediction import PredictionSchemaError, build_prediction_design_matrix
+    from .prediction import PredictionSchemaError, _normalize_newdata, build_prediction_design_matrix
 
+    newdata_norm = _normalize_newdata(newdata)
     try:
-        return build_prediction_design_matrix(object, what, newdata)
+        return build_prediction_design_matrix(object, what, newdata_norm)
     except PredictionSchemaError as exc:
         if not _is_partial_legacy_schema_fallback(object, what, exc.code):
             raise
-        return _legacy_build_new_design_matrix(object, what, newdata)
+        return _legacy_build_new_design_matrix(object, what, newdata_norm)
 
 
 def _parameter_block_covariance(object: GAMLSSModel, what: str) -> np.ndarray | None:
@@ -132,14 +133,15 @@ def _predict_single_parameter(
     from .operations import coef, fitted, lp, lpred
 
     if newdata is not None:
-        from .prediction import evaluate_prediction_offset
+        from .prediction import _normalize_newdata, evaluate_prediction_offset
 
-        x_new = _build_new_design_matrix(object, what, newdata)
+        newdata_norm = _normalize_newdata(newdata)
+        x_new = _build_new_design_matrix(object, what, newdata_norm)
         beta = np.asarray(coef(object, what), dtype=np.float64).ravel()
         pred = x_new @ beta
         if type != "terms":
             pred = pred + evaluate_prediction_offset(
-                object, what, newdata, x_new.shape[0]
+                object, what, newdata_norm, x_new.shape[0]
             )
         se = None
         if se_fit:

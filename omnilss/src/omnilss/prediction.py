@@ -60,8 +60,23 @@ class PredictionSchemaError(ValueError):
         }
 
 
+def _normalize_newdata(newdata: Any) -> dict[str, Any]:
+    """Normalize prediction newdata (Mapping or DataFrame-like) to a plain dict."""
+    if newdata is None:
+        return {}
+    if hasattr(newdata, "columns") and hasattr(newdata, "__getitem__"):
+        return {str(col): np.asarray(newdata[col]) for col in newdata.columns}
+    if isinstance(newdata, dict):
+        return newdata
+    if hasattr(newdata, "items"):
+        return {str(k): v for k, v in newdata.items()}
+    raise TypeError(
+        f"newdata must be a mapping or DataFrame-like object, got {type(newdata).__name__}"
+    )
+
+
 def build_prediction_design_matrix(
-    model: Any, param: str, newdata: Dict[str, np.ndarray]
+    model: Any, param: str, newdata: Dict[str, Any]
 ) -> np.ndarray:
     """Build a schema-checked prediction design matrix.
 
@@ -70,7 +85,7 @@ def build_prediction_design_matrix(
     failures regardless of which prediction surface they use.
     """
 
-    return _build_design_matrix_for_prediction(model, param, newdata)
+    return _build_design_matrix_for_prediction(model, param, _normalize_newdata(newdata))
 
 
 def _schema_variables(design_schema: dict[str, object]) -> list[str]:
@@ -118,6 +133,7 @@ def _jsonish_smooth_entry(smooth: Any) -> dict[str, Any]:
         return dict(smooth)
     knots = getattr(smooth, "knots", None)
     cs_state = getattr(smooth, "cs_state", None)
+    re_levels = getattr(smooth, "re_levels", None)
     return {
         "term_index": getattr(smooth, "term_index", None),
         "variable": getattr(smooth, "variable", getattr(smooth, "var", None)),
@@ -130,6 +146,7 @@ def _jsonish_smooth_entry(smooth: Any) -> dict[str, Any]:
         "degree": getattr(smooth, "degree", None),
         "order": getattr(smooth, "order", None),
         "cs_state": dict(cs_state) if cs_state is not None else None,
+        "re_levels": list(re_levels) if re_levels is not None else None,
     }
 
 
@@ -215,6 +232,7 @@ def predict_params(
     if which is None:
         which = list(model.family.estimable_parameters)
 
+    newdata = _normalize_newdata(newdata)
     params = {}
 
     for param in which:
@@ -256,6 +274,7 @@ def evaluate_prediction_offset(
     from .design_schema import ensure_model_design_schema
     from .formula_parser import parse_formula
 
+    newdata = _normalize_newdata(newdata)
     schema = ensure_model_design_schema(model)
     design_schema = (schema.get("parameters", {}) or {}).get(param, {})
     offset_terms = list(design_schema.get("offset_terms") or [])
@@ -305,6 +324,7 @@ def _build_design_matrix_for_prediction(
     from ._fitting_utils import _eval_linear_term
     from .design_schema import ensure_model_design_schema
 
+    newdata = _normalize_newdata(newdata)
     if newdata:
         n = len(next(iter(newdata.values())))
     else:
@@ -363,7 +383,7 @@ def _build_design_matrix_for_prediction(
             terms.append(term)
         return terms
 
-    smooth_funcs = {"pb", "ps", "cs", "s", "lo", "te", "ti"}
+    smooth_funcs = {"pb", "ps", "cs", "re", "s", "lo", "te", "ti"}
     schema_terms = list(design_schema.get("term_order") or [])
     prediction_terms = schema_terms or split_terms(rhs)
 
@@ -408,7 +428,7 @@ def _build_design_matrix_for_prediction(
             )
             if smoother_type == "s":
                 smoother_type = "pb"
-            if smoother_type not in {"pb", "ps"} and not (
+            if smoother_type not in {"pb", "ps", "re"} and not (
                 smoother_type == "cs" and smooth_info_for_var.get("cs_state")
             ):
                 raise _prediction_schema_error(
@@ -419,8 +439,43 @@ def _build_design_matrix_for_prediction(
                     code="unsupported_smoother",
                 )
             try:
-                x_new = np.asarray(newdata[var_name], dtype=np.float64)
-                if smoother_type == "cs":
+                if smoother_type == "re":
+                    re_levels = smooth_info_for_var.get("re_levels")
+                    if not re_levels:
+                        raise _prediction_schema_error(
+                            f"Missing re_levels metadata for term {term_str!r} in parameter {param!r}",
+                            parameter=param,
+                            term=term_str,
+                            reason="missing re_levels metadata",
+                            code="missing_smooth_metadata",
+                        )
+                    raw_groups = np.asarray(newdata[var_name]).astype(str)
+                    if len(raw_groups) != n:
+                        raise _prediction_schema_error(
+                            f"Variable {var_name!r} has length {len(raw_groups)}, expected {n}",
+                            parameter=param,
+                            term=term_str,
+                            reason="wrong variable length",
+                            code="wrong_variable_length",
+                        )
+                    known_levels = [str(v) for v in re_levels]
+                    unknown = sorted(set(raw_groups.tolist()) - set(known_levels))
+                    if unknown:
+                        raise _prediction_schema_error(
+                            f"Random-effect term {term_str!r} contains unseen levels {unknown!r}",
+                            parameter=param,
+                            term=term_str,
+                            reason=f"unseen random-effect levels {unknown!r}",
+                            code="unseen_re_levels",
+                            expected_schema={"levels": known_levels},
+                            actual_schema={"levels": sorted(set(raw_groups.tolist()))},
+                            state_version=state_version,
+                        )
+                    basis_new = np.column_stack(
+                        [(raw_groups == lvl).astype(np.float64) for lvl in known_levels]
+                    )
+                elif smoother_type == "cs":
+                    x_new = np.asarray(newdata[var_name], dtype=np.float64)
                     # Phase 3.5: rebuild the scipy UnivariateSpline from the
                     # saved Smooth Model State (x, y, w, s) — no implicit
                     # column alignment.
@@ -445,6 +500,7 @@ def _build_design_matrix_for_prediction(
                         [np.ones(len(x_new), dtype=np.float64), spline(x_new)]
                     )
                 else:
+                    x_new = np.asarray(newdata[var_name], dtype=np.float64)
                     from .smoothers.bsplines import bspline_basis
 
                     if smooth_info_for_var.get("knots") is None:
@@ -454,6 +510,8 @@ def _build_design_matrix_for_prediction(
                     basis_new = np.array(
                         bspline_basis(jnp.array(x_new), jnp.array(knots), degree=degree)
                     )
+            except PredictionSchemaError:
+                raise
             except Exception as exc:
                 raise _prediction_schema_error(
                     f"Failed to rebuild smooth term {term_str!r}: {exc}",
@@ -826,10 +884,12 @@ def predict_response(
         return params["mu"]
 
     elif type == "link":
-        # 预测 η_μ
+        # 预测 η_μ（含固定 offset）
+        nd = _normalize_newdata(newdata)
         beta = np.asarray(model.coefficients["mu"], dtype=np.float64)
-        X_new = build_prediction_design_matrix(model, "mu", newdata)
-        return X_new @ beta
+        X_new = build_prediction_design_matrix(model, "mu", nd)
+        offset = evaluate_prediction_offset(model, "mu", nd, X_new.shape[0])
+        return X_new @ beta + offset
 
     elif type == "terms":
         raise NotImplementedError("type='terms' is not yet implemented")

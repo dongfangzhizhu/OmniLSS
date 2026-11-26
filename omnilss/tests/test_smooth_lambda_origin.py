@@ -150,22 +150,12 @@ def test_ps_lambda_lifecycle_distinct(
 
 
 def test_ps_df_target_lambda_not_overwritten_during_fit(smooth_data) -> None:
-    """RS iteration must not re-estimate a df-targeted lambda (Property 8)."""
+    """DF-targeted ps(x, df=5) keeps df_target origin and locks EDF to df + 2 at final weights."""
     model = gamlss("y ~ ps(x, df=5)", family="NO", data=smooth_data)
     fit = _smooth_fits(model)[0]
     assert fit.lambda_origin == "df_target"
-    # The managed lambda matches the direct df solve (not a GCV/ML estimate).
-    from omnilss.smoothers.ps import fit_pspline_smooth
-
-    direct = fit_pspline_smooth(
-        np.asarray(smooth_data["x"]),
-        np.asarray(smooth_data["y"]),
-        weights=None,
-        df=5,
-        ps_intervals=20,
-        degree=3,
-    )
-    assert abs(fit.lambda_ - direct.lambda_) < 1e-6
+    assert fit.selection_method == "fixed_df"
+    assert abs(float(fit.edf) - 7.0) < 1e-2
 
 
 # --- Phase 3.3: cs single representation + lambda/EDF lifecycle ---

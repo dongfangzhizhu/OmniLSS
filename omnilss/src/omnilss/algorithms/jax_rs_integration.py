@@ -396,7 +396,7 @@ def gamlss_rs_jax(
             terms[param] = {
                 "term_labels": predictor_labels.get(param, []),
                 "response": response_name,
-                "intercept": True,
+                "intercept": bool(_parse_formula_core(resolved_formulas[param]).has_intercept),
                 "formula": resolved_formulas[param],
             }
 

@@ -35,9 +35,9 @@ def data():
     return {"y": y, "x": x, "z": rng.normal(size=n), "grp": rng.integers(0, 5, n)}
 
 
-@pytest.mark.parametrize("smooth", ["pb(x)", "ps(x)", "cs(x)", "s(x)"])
+@pytest.mark.parametrize("smooth", ["pb(x)", "ps(x)", "cs(x)", "s(x)", "re(grp)", "s(grp, bs='re')"])
 def test_admitted_smoothers_fit(smooth, data) -> None:
-    """pb/ps/cs (and s() defaulting to pb) are admitted to fitting."""
+    """pb/ps/cs/re (and s() defaulting to pb or bs='re') are admitted to fitting."""
     model = gamlss(f"y ~ {smooth}", family="NO", data=data)
     assert np.isfinite(model.deviance)
 
@@ -45,7 +45,6 @@ def test_admitted_smoothers_fit(smooth, data) -> None:
 UNVERIFIED = [
     "lo(x)",
     "random(grp)",
-    "s(x, bs='re')",
     "s(x, bs='ri')",
     "s(x, bs='pcat')",
     "s(x, bs='fp')",
@@ -78,13 +77,13 @@ def test_unverified_smoothers_rejected_fail_closed(smooth, data) -> None:
 
 
 def test_admission_only_contains_validated_smoothers() -> None:
-    """Release 1 admits exactly pb/ps/cs."""
-    assert ADMITTED_SMOOTHERS == frozenset({"pb", "ps", "cs"})
+    """Release 1 admits exactly pb/ps/cs/re."""
+    assert ADMITTED_SMOOTHERS == frozenset({"pb", "ps", "cs", "re"})
 
 
 def test_check_admission_unit() -> None:
-    """Unit-level admission check admits pb/ps/cs and rejects others."""
-    for admitted in ("pb", "ps", "cs"):
+    """Unit-level admission check admits pb/ps/cs/re and rejects others."""
+    for admitted in ("pb", "ps", "cs", "re"):
         check_smoother_admission(admitted)  # must not raise
     with pytest.raises(UnsupportedSmootherError):
         check_smoother_admission("lo")

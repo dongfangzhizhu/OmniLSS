@@ -881,7 +881,24 @@ def _build_smooth_basis(term: SmoothTerm, x: np.ndarray) -> dict[str, Any]:
             "cs_x": x.copy(),  # store x for re-fitting
             "staged_compat": False,
         }
-    elif actual_smoother in {"random", "re", "ri", "pcat"}:
+    elif actual_smoother == "re":
+        raw_str = np.asarray(x).astype(str)
+        levels = np.unique(raw_str)
+        if len(levels) < 2:
+            raise ValueError(
+                f"re({term.variable}) requires at least 2 distinct groups, got {len(levels)}"
+            )
+        basis = np.column_stack([(raw_str == lvl).astype(np.float64) for lvl in levels])
+        return {
+            "basis": basis,
+            "smoother": "re",
+            "variable": term.variable,
+            "levels": [str(v) for v in levels],
+            "df": term.df,
+            "lambda_": term.lambda_,
+            "staged_compat": False,
+        }
+    elif actual_smoother in {"random", "ri", "pcat"}:
         # Random-effects staged basis: treatment-coded group indicators.
         # This provides a concrete data-path basis for mixed-term formulas while
         # full random-effects fitting parity is implemented separately.

@@ -451,9 +451,7 @@ def test_offset_fail_closed_edge_cases() -> None:
     ("key", "family_name", "formula", "is_pb"),
     [
         ("NO_pb", "NO", "y ~ pb(x)", True),
-        # Note: ps(x, df=5) still selects an initial w=1 EDF rather than converging to df=5+1+1 in R (~df=8.0 vs ~11.1); tracked for Phase 1.
         ("NO_ps", "NO", "y ~ ps(x, df=5)", False),
-        # Note: cs(x, df=5) stores a single spline column in design_matrices (edf accounting = 3.0 vs R's 8.0); tracked for Phase 1.
         ("NO_cs", "NO", "y ~ cs(x, df=5)", False),
         ("GA_pb", "GA", "y ~ pb(x)", True),
         ("PO_pb", "PO", "y ~ pb(x)", True),
@@ -466,7 +464,7 @@ def test_smoothers_pb_ps_cs_alignment_vs_r(
     formula: str,
     is_pb: bool,
 ) -> None:
-    """Smoothers pb/ps/cs must reproduce R fitted curves and pb must track R dev/df/AIC."""
+    """Smoothers pb/ps/cs must reproduce R fitted curves and track R dev/df/AIC."""
     info = r_alignment_data["smooths"][key]
     x = np.asarray(r_alignment_data["xw"], dtype=np.float64)
     y = np.asarray(info["y"], dtype=np.float64)
@@ -485,3 +483,5 @@ def test_smoothers_pb_ps_cs_alignment_vs_r(
         assert abs(float(model.g_dev) - float(info["dev"])) <= 3.0
         assert abs(float(model.df_fit) - float(info["df"])) <= 2.0
         assert abs(float(omnilss.AIC(model)) - float(info["aic"])) <= 3.5
+    else:
+        assert abs(float(model.df_fit) - float(info["df"])) <= 1.5

@@ -30,6 +30,7 @@ from ._fitting_utils import (
     _apply_method_step as _apply_method_step_shared,
     _eval_linear_term as _eval_linear_term_shared,
     _is_intercept_only_formula as _is_intercept_only_formula_shared,
+    _normalize_data_mapping as _normalize_data_mapping_shared,
     _normalize_parameter_formula as _normalize_parameter_formula_shared,
     _resolve_parameter_formulas as _resolve_parameter_formulas_shared,
     _validate_fitting_inputs as _validate_fitting_inputs_shared,
@@ -853,6 +854,7 @@ def gamlss_ml(
 
     if data is None:
         raise ValueError("data is required")
+    data = _normalize_data_mapping_shared(data)
     weights = _validate_fitting_inputs(
         formula,
         data,
@@ -918,7 +920,7 @@ def gamlss_ml(
         "mu": {
             "term_labels": predictor_labels,
             "response": response_name,
-            "intercept": True,
+            "intercept": bool(_parse_formula_core(resolved_formulas["mu"]).has_intercept),
             "formula": resolved_formulas["mu"],
         }
     }
@@ -997,7 +999,7 @@ def gamlss_ml(
         terms[parameter] = {
             "term_labels": parameter_labels,
             "response": response_name,
-            "intercept": True,
+            "intercept": bool(_parse_formula_core(parameter_formula).has_intercept),
             "formula": parameter_formula,
         }
         design_matrices[parameter] = jnp.asarray(parameter_design, dtype=jnp.float64)
@@ -1132,7 +1134,7 @@ def _estimate_formula_width(formula: str) -> int | None:
 
 
 def gamlss(
-    formula: str,
+    formula: str | Mapping[str, str],
     sigma_formula: str = "~1",
     family: FamilyDefinition | None = None,
     data: Mapping[str, Any] | None = None,
@@ -1177,6 +1179,8 @@ def gamlss(
     n_cyc: int | None = None,
     trace: bool = False,
     history_size: int = 10,
+    nu_formula: str | None = None,
+    tau_formula: str | None = None,
     **optimizer_kwargs,
 ) -> GAMLSSModel:
     """Fit a GAMLSS model.
@@ -1311,6 +1315,48 @@ def gamlss(
 
     if data is None:
         raise ValueError("data is required")
+    data = _normalize_data_mapping_shared(data)
+
+    # Normalize multi-parameter formula dict and first-class nu_formula/tau_formula.
+    dict_param_formulas: dict[str, str] = {}
+    if isinstance(formula, Mapping):
+        lowered = {str(k).strip().lower(): str(v) for k, v in formula.items()}
+        if "mu" not in lowered:
+            raise ValueError("Mapping formula must include 'mu' entry")
+        extra_keys = set(lowered) - {"mu", "sigma", "nu", "tau"}
+        if extra_keys:
+            raise ValueError(
+                f"Unknown parameter keys in formula mapping: {sorted(extra_keys)}"
+            )
+        if "sigma" in lowered:
+            if sigma_formula != "~1" and sigma_formula.strip() != lowered["sigma"].strip():
+                raise ValueError(
+                    f"Conflicting sigma formulas: formula['sigma']={lowered['sigma']!r} "
+                    f"vs sigma_formula={sigma_formula!r}"
+                )
+            sigma_formula = lowered["sigma"]
+        for pname in ("nu", "tau"):
+            if pname in lowered:
+                dict_param_formulas[pname] = lowered[pname]
+        formula = lowered["mu"]
+
+    merged_parameter_formulas: dict[str, str] = dict(dict_param_formulas)
+    for pname, pval in (("nu", nu_formula), ("tau", tau_formula)):
+        if pval is not None:
+            pval_str = str(pval)
+            if (
+                pname in dict_param_formulas
+                and dict_param_formulas[pname].strip() != pval_str.strip()
+            ):
+                raise ValueError(
+                    f"Conflicting {pname} formulas: formula[{pname!r}]="
+                    f"{dict_param_formulas[pname]!r} vs {pname}_formula={pval_str!r}"
+                )
+            merged_parameter_formulas[pname] = pval_str
+    if parameter_formulas is not None:
+        for pname, pval in parameter_formulas.items():
+            merged_parameter_formulas[str(pname).strip().lower()] = str(pval)
+    parameter_formulas = merged_parameter_formulas or None
 
     # Censored (Surv) responses bypass the standard response-column contract
     # and route to the dedicated censored RS path.
@@ -2460,7 +2506,7 @@ def gamlss(
         "mu": {
             "term_labels": predictor_labels,
             "response": response_name,
-            "intercept": True,
+            "intercept": bool(_parse_formula_core(resolved_formulas["mu"]).has_intercept),
             "formula": resolved_formulas["mu"],
         }
     }
@@ -2485,7 +2531,7 @@ def gamlss(
         term_map["sigma"] = {
             "term_labels": parameter_labels.get("sigma", []),
             "response": response_name,
-            "intercept": True,
+            "intercept": bool(_parse_formula_core(resolved_formulas["sigma"]).has_intercept),
             "formula": resolved_formulas["sigma"],
         }
         design_matrices["sigma"] = jnp.asarray(
@@ -2517,7 +2563,7 @@ def gamlss(
         term_map[parameter] = {
             "term_labels": term_labels,
             "response": response_name,
-            "intercept": True,
+            "intercept": bool(_parse_formula_core(resolved_formulas[parameter]).has_intercept),
             "formula": resolved_formulas[parameter],
         }
         if parameter in parameter_designs:

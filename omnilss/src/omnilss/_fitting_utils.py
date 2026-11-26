@@ -150,6 +150,19 @@ def _safe_eval_formula_expression(
     return arr
 
 
+def _normalize_data_mapping(data: Any) -> dict[str, Any]:
+    """Normalize a mapping or DataFrame-like object into a plain column dict."""
+    if data is None:
+        return {}
+    if hasattr(data, "columns") and hasattr(data, "__getitem__"):
+        return {str(col): np.asarray(data[col]) for col in data.columns}
+    if isinstance(data, Mapping):
+        return {str(k): v for k, v in data.items()}
+    raise TypeError(
+        f"data must be a mapping or DataFrame-like object, got {type(data).__name__}"
+    )
+
+
 def _eval_linear_term(term: str, data: Mapping[str, Any], n: int) -> np.ndarray:
     if term in data:
         arr = np.asarray(data[term], dtype=np.float64)
@@ -441,6 +454,7 @@ __all__ = [
     "_apply_method_step",
     "_eval_linear_term",
     "_is_intercept_only_formula",
+    "_normalize_data_mapping",
     "_normalize_parameter_formula",
     "_resolve_parameter_formulas",
     "_validate_fitting_inputs",

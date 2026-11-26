@@ -150,6 +150,20 @@ class GAMLSSModel:
 
         return float(ic(self, k=k))
 
+    def coef(self, what: str = "mu", parameter: str | None = None) -> Any:
+        """Return fitted coefficients for a parameter (R ``coef.gamlss`` analogue)."""
+
+        from .operations import coef as _coef
+
+        return _coef(self, what=what, parameter=parameter)
+
+    def fitted(self, what: str = "mu", parameter: str | None = None) -> Any:
+        """Return fitted parameter values (R ``fitted.gamlss`` analogue)."""
+
+        from .operations import fitted as _fitted
+
+        return _fitted(self, what=what, parameter=parameter)
+
     def get_smooth_info(self, parameter: str = "mu") -> list[dict[str, Any]]:
         """Get information about smooth terms for a parameter.
 
