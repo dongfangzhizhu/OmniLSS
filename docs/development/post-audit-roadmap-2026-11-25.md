@@ -178,7 +178,7 @@
 | **WP-0.4** | Phase 0 | `[x]` 已完成 | PEP 562 懒加载、零代价 x64、懒能力注册表与 extras 拆包；`import omnilss` 耗时降至 **0.0594s**（`-X importtime` `15.8ms`），消除 `DropAddStepGAIC` 循环导入与子模块遮蔽 |
 | **WP-0.5** | Phase 0 | `[x]` 已完成 | 补齐端到端 `offset(...)` 拟合/预测与检验，构建 16 分布 + `weights`/`vcov`/`rvcov`/`offset`/`pb,ps,cs` Live R 4.6.0 对齐矩阵（`test_wp05_r_alignment_matrix.py` 29/29 全过） |
 | **WP-1.1** | Phase 1 | `[x]` 已完成 | 统一 `gamlss` 多参数/字典公式与 DataFrame 预测、`ps`/`cs` EDF 对齐、`re(group)` 7 项能力准入、`OmniLSSRegressor` sklearn 全套契约与 `SummaryResult` 对齐排版（18 套测试 `367 passed, 0 skipped`） |
-| **WP-1.2** | Phase 1 | `[ ]` 规划中 | 4 合 1 诊断图、分位 `worm_plot` 与生长曲线 `centiles` |
+| **WP-1.2** | Phase 1 | `[x]` 已完成 | 4 合 1 `plot()` 诊断面板、`Mixed`/`BI(bd>1)` 随机分位残差、多分组/因子与三次趋势 `worm_plot`、`plot_centiles` 生长曲线、`LR_test` & `compare_models`（9 套 `253 passed, 0 failed`） |
 | **WP-1.3** | Phase 1 | `[ ]` 规划中 | 基于 JAX AD 的自定义分布协议与极简扩展教程 |
 | **WP-1.4** | Phase 1 | `[ ]` 规划中 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包 |
 | **WP-2.1** | Phase 2 | `[ ]` 规划中 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎 |
@@ -233,5 +233,23 @@
 4. **测试与门禁结果**：
    - WP-1.1 专项及核心回归 18 套测试（含 `test_wp11_unified_api.py`、`test_v01_public_api.py`、`test_operations.py`、`test_prediction*`、`test_smooth*`、`test_wp01`~`test_wp05`、`test_p3_contracts.py`）：**`367 passed, 0 skipped, 0 failed`**（exit code `0`）；
    - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=5986`**（`omnilss=5940`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`。
+
+---
+
+## 六、 Phase 1（WP-1.2）实测与验收记录
+
+1. **4 合 1 诊断面板与向量化随机分位残差**：
+   - `omnilss/src/omnilss/plot.py` 新增经典 2x2 `plot()` 诊断图（Residuals vs Fitted、Residuals vs Index/`xvar`、Kernel Density vs `N(0, 1)`、Normal Q-Q 含 Filliben $r$ 统计注释框）并在 `GAMLSSModel.plot()` 暴露快捷方法；
+   - `qq_stats`、`rqres_plot`、`worm_plot_data` 全量切换为向量化 `scipy.special.ndtri`/`ndtr`，`_draw_one_rqres` 对 `discrete`/`mixed` 族统一复用 `_build_rqres_callable`（全面覆盖 `PO`、`BI(bd>1)` 与 `BEINF` 零一原子点质量），`plot_diagnostics` 新增 `randomized`、`seed`、字符串列名 `xvar` 与有限值联合掩码对齐。
+2. **多分组 / 因子 Worm Plot 增强与生长曲线可视化**：
+   - `omnilss/src/omnilss/worm_plot.py` 扩展 `WormPlotData` 增加 `cubic_coeffs`、`outside_fraction` 与 van Buuren & Fredriks (2001) 三次回归形态诊断 `diagnostics`；`wp_data`/`wp`/`wp_interactive`（含 `GAMLSSModel.worm_plot()`）支持连续变量分位数切分、分类因子按水平分组、字符串列名查找与随机化残差叠加三次拟合曲线；
+   - `omnilss/src/omnilss/centilesPLOT.py` 新增 `plot_centiles()`（及 `GAMLSSModel.plot_centiles()`）与交互式 `plot_centiles_interactive()`，顶层 `omnilss/__init__.py` 懒导出 `plot`、`worm_plot`、`worm_plot_interactive`、`plot_centiles`、`plot_centiles_interactive`、`LR_test` 并保持零预加载。
+3. **似然比检验与多模型对比增强**：
+   - `LR_test_12_06_2013.py` 切换至 `scipy.special.gammaincc`，增加 `1e-9` 浮点误差护栏、`to_dict()` 与格式化 `__str__()`；
+   - `MODEL_comparison.py` 增强 `compare_models()` 与 `gaic_weights()`（支持 `k`、`names`、`sort_by`、`gaic`/`delta_gaic`/`weight`、`to_dict()`、`to_dataframe()` 与对齐表格 `__str__()`）。
+4. **测试与门禁结果**：
+   - `test_wp12_diagnostics_and_viz.py`（6/6 全过，含 Live R 4.6.0 `LR.test` 数值对齐与子进程懒导入校验）、`test_r_consistency_gamlss_diagnostics_b1.py` + `test_wp02_residuals_vcov.py` + `test_wp04_import_perf_and_precision.py`（15 passed）、`test_worm_plot.py` + `test_diagnostics.py` + `test_diagnostics_simple.py`（`MPLBACKEND=Agg`，35 passed，3 optional `plotly` skipped）、`test_operations.py`（188 passed）、`test_p3_contracts.py`（9 passed）：合计 **`253 passed, 0 failed`**（`3 skipped` 为可选依赖 `plotly`）；
+   - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=5992`**（`omnilss=5946`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check` 与 `contract_freeze.py --check` 全部通过（exit code `0`）。
+
 
 

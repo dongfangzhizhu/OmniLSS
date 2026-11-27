@@ -12,9 +12,9 @@
     "diff_ok": true,
     "provenance": {
       "golden_manifest_sha256": "b4bdaebe5a7a62d687ff42469d6e56ee1297bc5685c4345aec88b956d2700365",
-      "python_surface_sha256": "1e0af04d31127d95f5a92cdab1ef94722158be6cf30c099aacb474ccd88ecd97",
+      "python_surface_sha256": "b8955a59956b7dedb68aa5f8f28b22fefd6f2e03b61c74678ed8b5c0d0379af7",
       "r_namespace_sha256": "b51a29f54229ba5860387759ddf95f670613e80c1c86ccd16e2ed564bfbe1c2f",
-      "test_suite_sha256": "c40f4a1635b3425c360b8178e4c3eda0b725c976784ea772d9a7b2983e176d67"
+      "test_suite_sha256": "debcc2b949442d56a5a06cf1a04a5606d811ac2399cbb71874ff09a4e66e5e5b"
     },
     "ratchet_ok": true,
     "stats": {
@@ -73,7 +73,7 @@
       "command": "python tools/tiered_collection.py --mode collect --strict-skips --json",
       "ok": true,
       "totals": {
-        "collected": 5986,
+        "collected": 5992,
         "errors": 0,
         "failed": 0,
         "skipped": 0,
@@ -81,7 +81,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-11-26T23:31:55Z",
+  "generated_at_utc": "2026-11-27T00:20:36Z",
   "milestone": "M0",
   "notes": "M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.",
   "pinned_expected": {
@@ -125,7 +125,7 @@
   },
   "source": {
     "branch": "main",
-    "commit": "b8c9d1d4e59b179de74fd0d19e3e20abd91332fb",
+    "commit": "eaaa225190f7dfda8db764ca1ba51106d2b76cc4",
     "dirty": true
   },
   "tolerances": {

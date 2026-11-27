@@ -439,6 +439,170 @@ def centiles_split_coverage_data(
     )
 
 
+def plot_centiles(
+    object: GAMLSSModel,
+    xvar: str,
+    *,
+    cent: list[float] | tuple[float, ...] = (
+        0.4,
+        2.0,
+        10.0,
+        25.0,
+        50.0,
+        75.0,
+        90.0,
+        98.0,
+        99.6,
+    ),
+    n_points: int = 100,
+    how: str = "median",
+    fixed_at: dict[str, float] | None = None,
+    include_observed: bool = True,
+    x_limits: tuple[float, float] | None = None,
+    figsize: tuple[float, float] | None = None,
+    title: str | None = None,
+    show: bool = True,
+) -> Any:
+    """Plot fitted GAMLSS centile / growth curves with matplotlib.
+
+    R reference: ``gamlss::centiles()`` visual plot.
+    """
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError as exc:  # pragma: no cover - optional extra
+        raise ImportError(
+            "matplotlib is required for plot_centiles(). Install with: pip install matplotlib"
+        ) from exc
+
+    res = centiles_data(
+        object,
+        xvar=xvar,
+        cent=cent,
+        n_points=n_points,
+        how=how,
+        fixed_at=fixed_at,
+        include_observed=include_observed,
+        x_limits=x_limits,
+    )
+
+    fig, ax = plt.subplots(figsize=figsize or (8.5, 5.5))
+    if include_observed and res.observed_x is not None and res.observed_y is not None:
+        ax.scatter(
+            res.observed_x,
+            res.observed_y,
+            s=14,
+            alpha=0.35,
+            color="#64748B",
+            edgecolors="none",
+            label="Observed",
+        )
+
+    entries = sorted(res.entries, key=lambda e: e.centile)
+    for entry in entries:
+        is_median = abs(entry.centile - 50.0) < 1e-6
+        ax.plot(
+            entry.x,
+            entry.y,
+            linewidth=2.0 if is_median else 1.3,
+            linestyle="-" if is_median else "--",
+            color="#DC2626" if is_median else None,
+            label=f"C{entry.centile:g}",
+        )
+
+    ax.set_xlabel(res.xvar)
+    ax.set_ylabel("Response")
+    ax.set_title(title or f"Centile Curves ({res.family})", fontweight="bold")
+    ax.grid(True, linestyle=":", alpha=0.4)
+    ax.legend(ncol=2, fontsize=8, frameon=True)
+    fig.tight_layout()
+    if show:
+        plt.show()
+    return fig
+
+
+def plot_centiles_interactive(
+    object: GAMLSSModel,
+    xvar: str,
+    *,
+    cent: list[float] | tuple[float, ...] = (
+        0.4,
+        2.0,
+        10.0,
+        25.0,
+        50.0,
+        75.0,
+        90.0,
+        98.0,
+        99.6,
+    ),
+    n_points: int = 100,
+    how: str = "median",
+    fixed_at: dict[str, float] | None = None,
+    include_observed: bool = True,
+    x_limits: tuple[float, float] | None = None,
+    title: str | None = None,
+    height: int = 520,
+    width: int | None = None,
+) -> Any:
+    """Create interactive Plotly centile / growth curve chart."""
+    try:
+        import plotly.graph_objects as go
+    except ImportError as exc:  # pragma: no cover - optional extra
+        raise ImportError(
+            "plotly is required for plot_centiles_interactive(). Install with: pip install plotly"
+        ) from exc
+
+    res = centiles_data(
+        object,
+        xvar=xvar,
+        cent=cent,
+        n_points=n_points,
+        how=how,
+        fixed_at=fixed_at,
+        include_observed=include_observed,
+        x_limits=x_limits,
+    )
+
+    fig = go.Figure()
+    if include_observed and res.observed_x is not None and res.observed_y is not None:
+        fig.add_trace(
+            go.Scatter(
+                x=res.observed_x,
+                y=res.observed_y,
+                mode="markers",
+                name="Observed",
+                marker=dict(size=5, color="rgba(100, 116, 139, 0.45)"),
+            )
+        )
+
+    for entry in sorted(res.entries, key=lambda e: e.centile):
+        is_median = abs(entry.centile - 50.0) < 1e-6
+        fig.add_trace(
+            go.Scatter(
+                x=entry.x,
+                y=entry.y,
+                mode="lines",
+                name=f"C{entry.centile:g}",
+                line=dict(
+                    width=2.5 if is_median else 1.5,
+                    dash="solid" if is_median else "dash",
+                ),
+            )
+        )
+
+    layout_kwargs: dict[str, Any] = {
+        "title": title or f"Centile Curves ({res.family})",
+        "xaxis_title": res.xvar,
+        "yaxis_title": "Response",
+        "height": height,
+        "hovermode": "x unified",
+    }
+    if width is not None:
+        layout_kwargs["width"] = width
+    fig.update_layout(**layout_kwargs)
+    return fig
+
+
 centiles = centiles_data
 centiles_split = centiles_split_data
 
@@ -454,4 +618,6 @@ __all__ = [
     "centiles_split",
     "centiles_split_coverage_data",
     "centiles_split_data",
+    "plot_centiles",
+    "plot_centiles_interactive",
 ]

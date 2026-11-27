@@ -10,10 +10,10 @@ R source reference:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from statistics import NormalDist
 from typing import Any
 
 import numpy as np
+from scipy.special import ndtr, ndtri
 
 from .model import GAMLSSModel
 from .operations import fitted, is_gamlss, residuals
@@ -88,11 +88,52 @@ def _require_gamlss(object: GAMLSSModel) -> None:
         raise TypeError("This is not an gamlss object")
 
 
-def _ordered_res(object: GAMLSSModel) -> np.ndarray:
+def _extract_finite_residuals(
+    object: GAMLSSModel,
+    *,
+    randomized: bool = False,
+    seed: int | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    if randomized:
+        from .diagnostics import quantile_residuals
+
+        qres = quantile_residuals(object, randomized=True, seed=seed)
+        raw = np.asarray(qres.residuals, dtype=np.float64).ravel()
+        return raw, np.isfinite(raw)
     values = np.asarray(residuals(object, what="z-scores"), dtype=np.float64).ravel()
     if values.size == 0:
-        return values
-    return values[np.isfinite(values)]
+        return values, np.zeros(0, dtype=bool)
+    mask = np.isfinite(values)
+    return values[mask], mask
+
+
+def _ordered_res(
+    object: GAMLSSModel,
+    *,
+    randomized: bool = False,
+    seed: int | None = None,
+) -> np.ndarray:
+    values, _ = _extract_finite_residuals(object, randomized=randomized, seed=seed)
+    return values
+
+
+def _resolve_xvar_values(
+    object: GAMLSSModel,
+    xvar: Any | None,
+) -> tuple[np.ndarray | None, str]:
+    if xvar is None:
+        return None, "Index"
+    if isinstance(xvar, str):
+        call = getattr(object, "call", None) or {}
+        for key in ("data", "frame"):
+            container = call.get(key)
+            if container is not None and (
+                (isinstance(container, dict) and xvar in container)
+                or (hasattr(container, "columns") and xvar in container.columns)
+            ):
+                return np.asarray(container[xvar]), xvar
+        raise KeyError(f"Variable '{xvar}' not found in fitted model data")
+    return np.asarray(xvar), "xvar"
 
 
 def _kernel_density(
@@ -122,6 +163,9 @@ def _kernel_density(
 
 def qq_stats(
     object: GAMLSSModel,
+    *,
+    randomized: bool = False,
+    seed: int | None = None,
 ) -> QQStatsResult:
     """R references:
     - `gamlss/R/plot.R::plot.gamlss`
@@ -132,14 +176,12 @@ def qq_stats(
     """
 
     _require_gamlss(object)
-    z = np.sort(_ordered_res(object))
+    z = np.sort(_ordered_res(object, randomized=randomized, seed=seed))
     n = z.size
     if n == 0:
         raise ValueError("need at least one residual for QQ diagnostics")
     probs = (np.arange(1, n + 1, dtype=np.float64) - 0.5) / n
-    theoretical = np.array(
-        [NormalDist().inv_cdf(float(p)) for p in probs], dtype=np.float64
-    )
+    theoretical = np.asarray(ndtri(probs), dtype=np.float64)
     mean = float(np.mean(z))
     centered = z - mean
     variance = float(np.mean(np.square(centered)))
@@ -239,18 +281,26 @@ def _expand_rqres_inputs(obj: GAMLSSModel) -> tuple[np.ndarray, dict[str, np.nda
             np.repeat(vals, rep_counts) if rep_counts is not None else vals
         )
 
-    # Binomial / fixed parameter (bd) if present in call data
+    # Binomial / fixed parameter (bd) if present in call data or family
     fixed_names = tuple(getattr(obj.family, "fixed_parameters", ()) or ())
     call_data = None if obj.call is None else obj.call.get("data")
-    if call_data is not None:
-        for fname in fixed_names:
-            if fname in call_data and fname not in params:
-                fvals = np.asarray(call_data[fname], dtype=np.float64).ravel()
-                if fvals.size == 1 and y.size > 1:
-                    fvals = np.full(y.shape, fvals.item(), dtype=np.float64)
-                params[fname] = (
-                    np.repeat(fvals, rep_counts) if rep_counts is not None else fvals
-                )
+    for fname in fixed_names:
+        if fname in params:
+            continue
+        raw_val = None
+        if isinstance(call_data, dict) and fname in call_data:
+            raw_val = call_data[fname]
+        elif call_data is not None and hasattr(call_data, "columns") and fname in call_data.columns:
+            raw_val = call_data[fname]
+        elif hasattr(obj.family, fname) and getattr(obj.family, fname) is not None:
+            raw_val = getattr(obj.family, fname)
+        if raw_val is not None:
+            fvals = np.asarray(raw_val, dtype=np.float64).ravel()
+            if fvals.size == 1 and y.size > 1:
+                fvals = np.full(y.shape, fvals.item(), dtype=np.float64)
+            params[fname] = (
+                np.repeat(fvals, rep_counts) if rep_counts is not None else fvals
+            )
     return y_out, params
 
 
@@ -265,6 +315,17 @@ def _draw_one_rqres(
     fam_type = str(getattr(family, "type", "")).lower()
     cdf_fn = getattr(family, "p", None)
 
+    if fam_type in {"discrete", "mixed"}:
+        from ._fitting_residuals import _build_rqres_callable
+
+        rqres_fn = _build_rqres_callable(family)
+        if rqres_fn is not None:
+            draw_seed = int(rng.integers(0, 2**31 - 1))
+            return np.asarray(
+                rqres_fn(y=y, **params, randomized=True, seed=draw_seed),
+                dtype=np.float64,
+            ).ravel()
+
     if fam_type == "discrete" and callable(cdf_fn):
         cdf_hi = np.asarray(cdf_fn(y, **params), dtype=np.float64)
         y_prev = y - 1.0
@@ -278,8 +339,7 @@ def _draw_one_rqres(
         u = rng.uniform(cdf_lo, cdf_hi)
         eps = 1e-12
         u = np.clip(u, eps, 1.0 - eps)
-        norm = NormalDist()
-        return np.array([norm.inv_cdf(float(p)) for p in u], dtype=np.float64)
+        return np.asarray(ndtri(u), dtype=np.float64)
 
     if fam_type == "mixed" and callable(cdf_fn):
         cdf_hi = np.asarray(cdf_fn(y, **params), dtype=np.float64)
@@ -287,8 +347,7 @@ def _draw_one_rqres(
         u = np.where(at_zero, rng.uniform(0.0, np.clip(cdf_hi, 0.0, 1.0)), cdf_hi)
         eps = 1e-12
         u = np.clip(u, eps, 1.0 - eps)
-        norm = NormalDist()
-        return np.array([norm.inv_cdf(float(p)) for p in u], dtype=np.float64)
+        return np.asarray(ndtri(u), dtype=np.float64)
 
     if obj.rqres is not None:
         return np.asarray(obj.rqres(y=y, **params), dtype=np.float64).ravel()
@@ -297,8 +356,7 @@ def _draw_one_rqres(
         u = np.clip(
             np.asarray(cdf_fn(y, **params), dtype=np.float64), 1e-12, 1.0 - 1e-12
         )
-        norm = NormalDist()
-        return np.array([norm.inv_cdf(float(p)) for p in u], dtype=np.float64)
+        return np.asarray(ndtri(u), dtype=np.float64)
 
     raise ValueError("object does not provide rqres or family.p for quantile residuals")
 
@@ -362,10 +420,7 @@ def rqres_plot(
         raise ValueError("need at least one observation for rqres_plot")
 
     rmedian = np.median(rs, axis=1)
-    norm = NormalDist()
-    theoretical = np.array(
-        [norm.inv_cdf(float(p)) for p in _r_ppoints(n)], dtype=np.float64
-    )
+    theoretical = np.asarray(ndtri(_r_ppoints(n)), dtype=np.float64)
     sample_deviations = rs - theoretical[:, None]
     median_deviation = rmedian - theoretical
 
@@ -483,9 +538,7 @@ def worm_plot_data(
 
     n = theoretical.size
     level = 0.95
-    probs = np.array(
-        [NormalDist().cdf(float(value)) for value in theoretical], dtype=np.float64
-    )
+    probs = np.asarray(ndtr(theoretical), dtype=np.float64)
     se = (
         1.0
         / np.maximum(
@@ -493,7 +546,7 @@ def worm_plot_data(
             np.finfo(np.float64).eps,
         )
     ) * np.sqrt(probs * (1.0 - probs) / max(n, 1))
-    z_alpha = NormalDist().inv_cdf(1.0 - (1.0 - level) / 2.0)
+    z_alpha = float(ndtri(1.0 - (1.0 - level) / 2.0))
     lower = -z_alpha * se
     upper = z_alpha * se
     return WormPlotResult(
@@ -508,16 +561,22 @@ def worm_plot_data(
 def plot_diagnostics(
     object: GAMLSSModel,
     xvar: Any | None = None,
+    *,
+    randomized: bool = False,
+    seed: int | None = None,
 ) -> PlotDiagnosticsResult:
     """R reference: `gamlss/R/plot.R::plot.gamlss`.
 
-    Staged behavior:
-    - Returns the data needed for the four standard panels.
-    - Does not perform plotting directly.
+    Computes the data bundle needed for the four standard GAMLSS diagnostic
+    panels (Residuals vs Fitted, Residuals vs Index/xvar, Density KDE, and
+    Normal Q-Q). Supports string column names for ``xvar`` and randomized
+    quantile residuals for discrete/mixed families.
     """
 
     _require_gamlss(object)
-    residx = _ordered_res(object)
+    residx, finite_mask = _extract_finite_residuals(
+        object, randomized=randomized, seed=seed
+    )
     if residx.size == 0:
         raise ValueError("there are no quantile residuals in the object")
 
@@ -526,27 +585,39 @@ def plot_diagnostics(
         weights = np.ones(object.n, dtype=np.float64)
     weights = np.asarray(weights, dtype=np.float64)
 
-    base_fitted = np.asarray(fitted(object, "mu"), dtype=np.float64)
-    if residx.size == base_fitted.size:
-        fittedvalues = base_fitted
-        index_x = (
-            np.arange(1, residx.size + 1, dtype=np.float64)
-            if xvar is None
-            else np.asarray(xvar, dtype=np.float64)
-        )
+    base_fitted = np.asarray(fitted(object, "mu"), dtype=np.float64).ravel()
+    resolved_x, _ = _resolve_xvar_values(object, xvar)
+    if resolved_x is not None:
+        try:
+            x_numeric = np.asarray(resolved_x, dtype=np.float64).ravel()
+        except (TypeError, ValueError):
+            _, x_numeric = np.unique(resolved_x.astype(str), return_inverse=True)
+            x_numeric = x_numeric.astype(np.float64)
     else:
-        fittedvalues = np.repeat(base_fitted, weights.astype(int))
-        index_x = (
-            np.arange(1, residx.size + 1, dtype=np.float64)
-            if xvar is None
-            else np.repeat(np.asarray(xvar, dtype=np.float64), weights.astype(int))
-        )
+        x_numeric = None
+
+    n_full = finite_mask.size
+    if n_full == base_fitted.size:
+        fittedvalues = base_fitted[finite_mask] if not np.all(finite_mask) else base_fitted
+        if x_numeric is None:
+            index_x = np.arange(1, residx.size + 1, dtype=np.float64)
+        else:
+            index_x = x_numeric[finite_mask] if not np.all(finite_mask) else x_numeric
+    else:
+        rep = weights.astype(int)
+        rep_fitted = np.repeat(base_fitted, rep)
+        fittedvalues = rep_fitted[finite_mask] if rep_fitted.size == n_full else rep_fitted[: residx.size]
+        if x_numeric is None:
+            index_x = np.arange(1, residx.size + 1, dtype=np.float64)
+        else:
+            rep_x = np.repeat(x_numeric, rep)
+            index_x = rep_x[finite_mask] if rep_x.size == n_full else rep_x[: residx.size]
 
     density_x, density_y = _kernel_density(residx)
-    qq = qq_stats(object)
+    qq = qq_stats(object, randomized=randomized, seed=seed)
     filliben = (
         float(np.corrcoef(qq.ordered, qq.theoretical)[0, 1])
-        if qq.ordered.size > 1
+        if qq.ordered.size > 1 and np.std(qq.ordered) > 0
         else float("nan")
     )
 
@@ -569,6 +640,140 @@ def plot_diagnostics(
     )
 
 
+def plot(
+    object: GAMLSSModel,
+    xvar: Any | None = None,
+    *,
+    ts: bool = False,
+    summaries: bool = True,
+    randomized: bool = False,
+    seed: int | None = None,
+    figsize: tuple[float, float] | None = None,
+    title: str | None = None,
+    show: bool = True,
+) -> Any:
+    """Create the classic 4-in-1 GAMLSS residual diagnostic plot panel.
+
+    R reference: ``gamlss::plot.gamlss()``.
+
+    Panels:
+    1. Top-left: Quantile Residuals vs Fitted Values (mu)
+    2. Top-right: Quantile Residuals vs Observation Index (or ``xvar``)
+    3. Bottom-left: Kernel Density Estimate vs N(0, 1) reference curve
+    4. Bottom-right: Normal Q-Q Plot with 45-degree reference & Filliben correlation
+    """
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError as exc:  # pragma: no cover - optional extra
+        raise ImportError(
+            "matplotlib is required for plot(). Install with: pip install matplotlib"
+        ) from exc
+
+    diag = plot_diagnostics(object, xvar=xvar, randomized=randomized, seed=seed)
+    x_label = xvar if isinstance(xvar, str) else ("xvar" if xvar is not None else "Index")
+
+    fig, axes = plt.subplots(2, 2, figsize=figsize or (10.0, 8.0))
+    ax_fit, ax_idx = axes[0, 0], axes[0, 1]
+    ax_kde, ax_qq = axes[1, 0], axes[1, 1]
+
+    # 1. Residuals vs Fitted
+    ax_fit.scatter(
+        diag.fitted_x,
+        diag.residual_y,
+        alpha=0.65,
+        s=18,
+        color="#2563EB",
+        edgecolors="none",
+    )
+    ax_fit.axhline(0.0, color="#DC2626", linestyle="--", linewidth=1.2)
+    ax_fit.set_title("Residuals vs Fitted Values", fontsize=10, fontweight="bold")
+    ax_fit.set_xlabel("Fitted Values (mu)")
+    ax_fit.set_ylabel("Quantile Residuals")
+    ax_fit.grid(True, linestyle=":", alpha=0.4)
+
+    # 2. Residuals vs Index / xvar
+    ax_idx.scatter(
+        diag.index_x,
+        diag.residual_y,
+        alpha=0.65,
+        s=18,
+        color="#2563EB",
+        edgecolors="none",
+    )
+    if ts and diag.index_x.size > 1:
+        ax_idx.plot(diag.index_x, diag.residual_y, color="#93C5FD", linewidth=0.8, alpha=0.7)
+    ax_idx.axhline(0.0, color="#DC2626", linestyle="--", linewidth=1.2)
+    ax_idx.set_title(f"Residuals vs {x_label}", fontsize=10, fontweight="bold")
+    ax_idx.set_xlabel(x_label)
+    ax_idx.set_ylabel("Quantile Residuals")
+    ax_idx.grid(True, linestyle=":", alpha=0.4)
+
+    # 3. Kernel Density vs N(0, 1)
+    ax_kde.plot(diag.density_x, diag.density_y, color="#2563EB", linewidth=1.8, label="Residuals KDE")
+    ref_x = np.linspace(
+        min(float(diag.density_x.min()), -3.5),
+        max(float(diag.density_x.max()), 3.5),
+        200,
+    )
+    ref_y = np.exp(-0.5 * ref_x**2) / np.sqrt(2.0 * np.pi)
+    ax_kde.plot(ref_x, ref_y, color="#DC2626", linestyle="--", linewidth=1.2, label="N(0, 1)")
+    ax_kde.plot(
+        diag.residual_y,
+        np.zeros_like(diag.residual_y),
+        "|",
+        color="#64748B",
+        alpha=0.45,
+        markersize=6,
+    )
+    ax_kde.set_title("Density Estimate", fontsize=10, fontweight="bold")
+    ax_kde.set_xlabel("Quantile Residuals")
+    ax_kde.set_ylabel("Density")
+    ax_kde.legend(fontsize=8, frameon=True)
+    ax_kde.grid(True, linestyle=":", alpha=0.4)
+
+    # 4. Normal Q-Q Plot
+    ax_qq.scatter(
+        diag.qq_theoretical,
+        diag.qq_ordered,
+        alpha=0.7,
+        s=18,
+        color="#2563EB",
+        edgecolors="none",
+    )
+    q_min = float(min(diag.qq_theoretical.min(), diag.qq_ordered.min()))
+    q_max = float(max(diag.qq_theoretical.max(), diag.qq_ordered.max()))
+    ax_qq.plot([q_min, q_max], [q_min, q_max], color="#DC2626", linestyle="--", linewidth=1.3)
+    ax_qq.set_title("Normal Q-Q Plot", fontsize=10, fontweight="bold")
+    ax_qq.set_xlabel("Theoretical Quantiles")
+    ax_qq.set_ylabel("Sample Quantiles")
+    ax_qq.grid(True, linestyle=":", alpha=0.4)
+    if summaries:
+        s = diag.summary_stats
+        summary_txt = (
+            f"mean = {s['mean']:.3f}\n"
+            f"var = {s['variance']:.3f}\n"
+            f"skew = {s['skewness']:.3f}\n"
+            f"kurt = {s['kurtosis']:.3f}\n"
+            f"Filliben r = {s['filliben']:.4f}"
+        )
+        ax_qq.text(
+            0.04,
+            0.96,
+            summary_txt,
+            transform=ax_qq.transAxes,
+            fontsize=8,
+            verticalalignment="top",
+            bbox={"boxstyle": "round,pad=0.35", "facecolor": "white", "alpha": 0.85, "edgecolor": "#CBD5E1"},
+        )
+
+    fam_name = getattr(object.family, "name", str(object.family))
+    fig.suptitle(title or f"Residual Diagnostics ({fam_name})", fontsize=12, fontweight="bold")
+    fig.tight_layout()
+    if show:
+        plt.show()
+    return fig
+
+
 # R-style exact-name alias
 plot_gamlss = plot_diagnostics
 
@@ -580,6 +785,7 @@ __all__ = [
     "WormPlotResult",
     "get_rqres",
     "get_rqres_samples",
+    "plot",
     "plot_diagnostics",
     "plot_gamlss",
     "qq_stats",

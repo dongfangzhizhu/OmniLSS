@@ -509,3 +509,21 @@ class GAMLSSModel:
         return _rich_predict(
             self, what=what, type=type, terms=terms, se_fit=se_fit, newdata=newdata
         )
+
+    def plot(self, xvar: Any | None = None, **kwargs: Any) -> Any:
+        """Render the 4-in-1 GAMLSS residual diagnostic plot panel."""
+        from .plot import plot as _plot_fn
+
+        return _plot_fn(self, xvar=xvar, **kwargs)
+
+    def worm_plot(self, xvar: Any | None = None, **kwargs: Any) -> Any:
+        """Render a detrended Q-Q worm plot for model diagnostics."""
+        from .worm_plot import wp as _wp_fn
+
+        return _wp_fn(self, xvar=xvar, **kwargs)
+
+    def plot_centiles(self, xvar: str, **kwargs: Any) -> Any:
+        """Render fitted centile curves against covariate ``xvar``."""
+        from .centilesPLOT import plot_centiles as _plot_centiles_fn
+
+        return _plot_centiles_fn(self, xvar=xvar, **kwargs)
