@@ -17,5 +17,7 @@ R `gamlss` 核心生态（11 个范围内 R 包 1,036/1,036 符号 100% 表面�
 - [自定义分布与平滑器开发指南](tutorials/tutorial-custom-extensions_cn.md)：15 行 `JAXDistribution` 扩展与 `register_smoother`。
 - [用户级 API 参考](api/user-api_cn.md)：Formula DSL、`OmniLSSRegressor`、4 合 1 诊断图、`LR_test`/`compare_models` 与 JAX 扩展。
 - [WP-1.4 R vs OmniLSS 实测性能与精度对比报告](benchmarks/wp14-r-vs-omnilss-benchmark.md)：Live R 4.6.0 单模型与 `vmap` 批量拟合对比。
+- [WP-2.1 万级面板与分桶/惩罚基准报告](benchmarks/wp21-panel-scale-benchmark.md)：`K=10,000` `vmap`/`scan` 吞吐与 GCV $\lambda$ 网格性能测试。
+- [垂直行业实战样板](tutorials/tutorial-industry-showcases_cn.md)：非寿险精算定价/尾部风险、儿科 `BCT`/`BCPE` 生长曲线与风电面板概率预测。
 - [R 一致性与 Golden 工件体系](tutorials/tutorial-r-consistency_cn.md)
 - [gRPC 与 HTTP 托管服务](tutorials/tutorial-grpc-serving_cn.md)

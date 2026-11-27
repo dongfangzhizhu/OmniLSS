@@ -25,6 +25,10 @@ architecture decisions, and development environment setup.
   records the current cross-derivative implementation status and release gates.
 - [WP-1.4 R vs OmniLSS Benchmark Report](benchmarks/wp14-r-vs-omnilss-benchmark.md)
   records live R 4.6.0 vs OmniLSS (`RS`, `RS_JAX`, and `batch_jax_rs_fit` `vmap`) accuracy and latency.
+- [WP-2.1 10K Panel Scale Benchmark Report](benchmarks/wp21-panel-scale-benchmark.md)
+  records bucketed compilation, 10,000-group `vmap`/`scan` throughput, and GCV lambda-path scaling.
+- [Vertical Industry Showcases](tutorials/tutorial-industry-showcases.md)
+  documents end-to-end actuarial pricing/tail risk, pediatric `BCT`/`BCPE` growth curves, and wind-power panel pipelines.
 
 ## Documentation maintenance policy
 

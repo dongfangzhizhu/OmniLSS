@@ -79,6 +79,7 @@ nav:
       - Prediction & Serialization: tutorials/tutorial-prediction.md
       - Model Selection & Diagnostics: tutorials/tutorial-model-selection.md
       - Custom Distributions & Smoothers: tutorials/tutorial-custom-extensions.md
+      - Industry Showcases: tutorials/tutorial-industry-showcases.md
       - R Consistency & Golden Artifacts: tutorials/tutorial-r-consistency.md
       - gRPC & HTTP Serving: tutorials/tutorial-grpc-serving.md
   - API Reference:
@@ -90,6 +91,7 @@ nav:
       - Monitoring Runtime Prototype: api/monitoring-runtime-prototype.md
   - Validation and Testing:
       - WP-1.4 R vs OmniLSS Benchmark: benchmarks/wp14-r-vs-omnilss-benchmark.md
+      - WP-2.1 10K Panel Scale Benchmark: benchmarks/wp21-panel-scale-benchmark.md
       - CG Algorithm Integrity: validation/cg-algorithm-integrity.md
       - Hessian Audit: reports/hessian_audit.md
       - Test Matrix: testing/test-matrix.md

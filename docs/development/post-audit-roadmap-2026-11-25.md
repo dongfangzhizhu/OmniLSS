@@ -184,7 +184,7 @@
 | **WP-2.1** | Phase 2 | `[x]` 已完成 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎（惩罚 IRLS / 固定形状分桶 / 分块 `scan` / `vmap(scan)` 暖启动路径与 `fit_panel_gamlss`） |
 | **WP-2.2** | Phase 2 | `[x]` 已完成 | 可解释平滑器 + 神经网络混合 Deep GAMLSS（`TabularResNet`、`WideDeepGAMLSS` 两阶段热启动、正交正则与多家族验证） |
 | **WP-2.3** | Phase 2 | `[x]` 已完成 | NumPyro / BlackJAX Laplace 热启动贝叶斯桥接（平滑 GMRF 先验、纯 JAX 预条件 HMC 与双引擎导出接口） |
-| **WP-2.4** | Phase 2 | `[ ]` 规划中 | 精算定价与医疗生长曲线/能源预测行业方案 & JOSS 论文草稿 |
+| **WP-2.4** | Phase 2 | `[x]` 已完成 | 精算定价与医疗生长曲线/能源预测行业方案 & JOSS 论文草稿（2 个端到端行业样板、双语指南、Open-Core 路线与完整 JOSS 手稿/文献库） |
 
 ---
 
@@ -351,6 +351,23 @@
    - 联跑 `test_wp02_residuals_vcov.py`、`test_wp04_import_perf_and_precision.py`、`test_p3_contracts.py` 与 `test_wp14_benchmark_and_release.py`：**`28 passed, 0 failed`**；
    - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
    - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6023`**（`omnilss=5977`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
+
+---
+
+## 十二、 Phase 2（WP-2.4）实测与验收记录
+
+> **全路线图收官**：随着 **WP-2.4** 完成，`post-audit-roadmap-2026-11-25.md` 规划的 **Phase 0（WP-0.1~0.5）、Phase 1（WP-1.1~1.4）、Phase 2（WP-2.1~2.4）共计 13 个工作包已 100% 闭环落地**。
+
+1. **高价值垂直行业实战样板与实测指标**：
+   - **样板一 — 非寿险精算定价、再保尾部测算与车联网混合费率（[examples/showcase_actuarial_pricing.py](file:///D:/AI/my/githubprojs/OmniLSS/examples/showcase_actuarial_pricing.py)）**：`n=600` 保单实测 `NBI` 含偏置频率（`g_dev=677.28, df=4.00`）、异方差 `GA` 严重度（`g_dev=7160.75, df=8.11`）、`ZAGA` vs `ZAIG` 优选（`ZAGA AIC=1811.82`, weight `1.000`）、5,000 模拟年复合分布偿付能力尾部测算（`mean=273,047.8`, `VaR95=321,972.7`, `VaR99=345,727.3`, `ES99=358,490.0`, `XL_PurePrem=733.87`）、贝叶斯 HMC 置信区间（`accept=0.921`, `veh_power=0.3139 [0.2743, 0.3553]`）与 `WideDeepGAMLSS` 车联网增强（Stage 1 `val_nll=8.1311` -> Stage 2 `best_val_nll=8.0768`）；
+   - **样板二 — 儿科生长曲线（`BCT`/`BCPE`）与多风场新能源面板预测（[examples/showcase_growth_and_energy.py](file:///D:/AI/my/githubprojs/OmniLSS/examples/showcase_growth_and_energy.py)）**：`n=500` 儿童队列 `BCT`/`BCPE` 曲线单调无交叉，80%/94% 实证覆盖率分别为 `0.796` / `0.944`，`worm_outside=0.000`；`K=200` 异构风电场站 `fit_panel_gamlss` 达成 `100.0%` 收敛（桶 `[64, 128, 256]`，填充效率 `0.694`，样本外 80% 区间覆盖率 `0.752`）。
+2. **JOSS 投稿级学术手稿、文献库与 Open-Core 路线同步**：
+   - 升级 [paper/paper.md](file:///D:/AI/my/githubprojs/OmniLSS/paper/paper.md)、[paper/paper_cn.md](file:///D:/AI/my/githubprojs/OmniLSS/paper/paper_cn.md) 与 [paper/paper.bib](file:///D:/AI/my/githubprojs/OmniLSS/paper/paper.bib)（完整 YAML Frontmatter、方法学与 WP-1.4/2.1/2.2/2.3/2.4 实测佐证、12 篇规范 BibTeX 引用一一校核）；
+   - 新增双语实战教程 [docs/tutorials/tutorial-industry-showcases.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/tutorials/tutorial-industry-showcases.md) 与 [docs/tutorials/tutorial-industry-showcases_cn.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/tutorials/tutorial-industry-showcases_cn.md)，同步更新 [docs/commercialization-assessment.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/commercialization-assessment.md) 第 3.1 节 Open-Core 分层与 [mkdocs.yml](file:///D:/AI/my/githubprojs/OmniLSS/mkdocs.yml)、[docs/index.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/index.md)、[docs/index_cn.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/index_cn.md)。
+3. **测试与门禁结果**：
+   - 新增 [omnilss/tests/test_wp24_showcases_and_paper.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp24_showcases_and_paper.py)（3 项：双行业实战脚本、JOSS YAML/章节/文献零遗漏校验）联跑 `test_wp14_benchmark_and_release.py`、`test_wp04_import_perf_and_precision.py` 与 `test_p3_contracts.py`：**`21 passed, 0 failed`**；
+   - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
+   - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6026`**（`omnilss=5980`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
 
 
 

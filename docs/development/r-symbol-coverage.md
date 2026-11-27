@@ -183,7 +183,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | histSmoP | gamlss | histSmoP | public_api | implemented | tested | exported_api | 1 |
 | is.gamlss | gamlss | is_gamlss | public_api | implemented | tested | exported_api | 2 |
 | lms | gamlss | lms | public_api | implemented | tested | exported_api | 1 |
-| lo | gamlss | lo | public_api | implemented | r_consistency_test | exported_api | 17 |
+| lo | gamlss | lo | public_api | implemented | r_consistency_test | exported_api | 18 |
 | logSurv | gamlss | logSurv | public_api | implemented | tested | exported_api | 2 |
 | logSurv0 | gamlss | logSurv0 | public_api | implemented | tested | exported_api | 1 |
 | loglogSurv | gamlss | loglogSurv | public_api | implemented | tested | exported_api | 2 |
@@ -222,7 +222,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | quantSheets | gamlss | quantSheets | public_api | implemented | tested | exported_api | 1 |
 | quantSheets.control | gamlss | quantSheets_control | public_api | implemented | tested | exported_api | 1 |
 | random | gamlss | random | public_api | implemented | r_consistency_test | exported_api | 40 |
-| re | gamlss | re | public_api | implemented | r_consistency_test | exported_api | 42 |
+| re | gamlss | re | public_api | implemented | r_consistency_test | exported_api | 43 |
 | refit | gamlss | refit | public_api | implemented | tested | exported_api | 4 |
 | ri | gamlss | ri | public_api | implemented | tested | exported_api | 4 |
 | rqres.plot | gamlss | rqres_plot | public_api | implemented | r_consistency_test | exported_api | 1 |
@@ -254,7 +254,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | gamlss.tr | gamlss.add | gamlss_tr | public_api | implemented | r_consistency_test | exported_api | 8 |
 | nn | gamlss.add | nn | public_api | implemented | tested | exported_api | 4 |
 | nn.control | gamlss.add | nn_control | public_api | implemented | tested | exported_api | 2 |
-| tr | gamlss.add | tr | public_api | implemented | r_consistency_test | exported_api | 6 |
+| tr | gamlss.add | tr | public_api | implemented | r_consistency_test | exported_api | 7 |
 | cens | gamlss.cens | cens | public_api | implemented | tested | exported_api | 6 |
 | cens.d | gamlss.cens | cens_d | public_api | implemented | r_consistency_test | exported_api | 2 |
 | cens.p | gamlss.cens | cens_p | public_api | implemented | r_consistency_test | exported_api | 2 |
@@ -264,10 +264,10 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | BCCG | gamlss.dist | BCCG | public_api | experimental | r_consistency_test | blocked | 14 |
 | BCCGo | gamlss.dist | BCCGo | public_api | implemented | r_consistency_test | exported_api | 7 |
 | BCCGuntr | gamlss.dist | BCCGuntr | public_api | implemented | r_consistency_test | exported_api | 3 |
-| BCPE | gamlss.dist | BCPE | public_api | experimental | r_consistency_test | blocked | 16 |
+| BCPE | gamlss.dist | BCPE | public_api | experimental | r_consistency_test | blocked | 17 |
 | BCPEo | gamlss.dist | BCPEo | public_api | implemented | r_consistency_test | exported_api | 8 |
 | BCPEuntr | gamlss.dist | BCPEuntr | public_api | implemented | r_consistency_test | exported_api | 4 |
-| BCT | gamlss.dist | BCT | public_api | experimental | r_consistency_test | blocked | 18 |
+| BCT | gamlss.dist | BCT | public_api | experimental | r_consistency_test | blocked | 19 |
 | BCTo | gamlss.dist | BCTo | public_api | implemented | r_consistency_test | exported_api | 9 |
 | BCTuntr | gamlss.dist | BCTuntr | public_api | implemented | r_consistency_test | exported_api | 3 |
 | BE | gamlss.dist | BE | public_api | implemented | r_consistency_test | production_safe | 23 |
@@ -370,8 +370,8 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | ZABB | gamlss.dist | ZABB | public_api | experimental | r_consistency_test | blocked | 11 |
 | ZABI | gamlss.dist | ZABI | public_api | experimental | capability:validated | blocked | 11 |
 | ZABNB | gamlss.dist | ZABNB | public_api | experimental | r_consistency_test | blocked | 10 |
-| ZAGA | gamlss.dist | ZAGA | public_api | implemented | r_consistency_test | production_safe | 25 |
-| ZAIG | gamlss.dist | ZAIG | public_api | experimental | r_consistency_test | blocked | 14 |
+| ZAGA | gamlss.dist | ZAGA | public_api | implemented | r_consistency_test | production_safe | 26 |
+| ZAIG | gamlss.dist | ZAIG | public_api | experimental | r_consistency_test | blocked | 15 |
 | ZALG | gamlss.dist | ZALG | public_api | experimental | r_consistency_test | blocked | 6 |
 | ZANBI | gamlss.dist | ZANBI | public_api | experimental | capability:unsupported | blocked | 9 |
 | ZAP | gamlss.dist | ZAP | public_api | experimental | r_consistency_test | blocked | 13 |

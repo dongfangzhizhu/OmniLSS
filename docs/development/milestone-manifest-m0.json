@@ -5,7 +5,7 @@
     "current_counts": {
       "compat_alias": 1,
       "evidence_gap": 0,
-      "extra": 459,
+      "extra": 470,
       "missing": 41,
       "placeholder": 0
     },
@@ -14,7 +14,7 @@
       "golden_manifest_sha256": "b4bdaebe5a7a62d687ff42469d6e56ee1297bc5685c4345aec88b956d2700365",
       "python_surface_sha256": "cba8612cb3910913234484e2020b7bdb1d61fd0d42ae3ef5171877f82af2fac8",
       "r_namespace_sha256": "b51a29f54229ba5860387759ddf95f670613e80c1c86ccd16e2ed564bfbe1c2f",
-      "test_suite_sha256": "408d10aa240cdb5a4432607941aea891800193ef346c115b24a7ae5e6aa99378"
+      "test_suite_sha256": "f2a8c069c0a0860f436b0110da77cda7ca6ba8878ce56a1dd0293e5043c78904"
     },
     "ratchet_ok": true,
     "stats": {
@@ -73,7 +73,7 @@
       "command": "python tools/tiered_collection.py --mode collect --strict-skips --json",
       "ok": true,
       "totals": {
-        "collected": 6023,
+        "collected": 6026,
         "errors": 0,
         "failed": 0,
         "skipped": 0,
@@ -81,7 +81,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-11-27T22:36:46Z",
+  "generated_at_utc": "2026-11-27T22:56:25Z",
   "milestone": "M0",
   "notes": "M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.",
   "pinned_expected": {
@@ -125,7 +125,7 @@
   },
   "source": {
     "branch": "main",
-    "commit": "263d9e23bfdfe3eeaa4626e7946aa231ba2c20bc",
+    "commit": "f3f767c4d7af2d08d28db6681ad1909e6216e5f4",
     "dirty": true
   },
   "tolerances": {
