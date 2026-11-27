@@ -182,7 +182,7 @@
 | **WP-1.3** | Phase 1 | `[x]` 已完成 | JAX-First `CustomFamily`/`JAXDistribution`/`make_custom_family`（`RS`/`CG`/`MIXED`/`RS_JAX`/`JOINT`/`vmap` 全通）、`register_smoother` 扩展协议与双语教程（11 套 `156 passed, 0 failed`） |
 | **WP-1.4** | Phase 1 | `[x]` 已完成 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包（实测基准报告、双语文档/README/API 指南重构与 0.4.0 离线构包验收） |
 | **WP-2.1** | Phase 2 | `[x]` 已完成 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎（惩罚 IRLS / 固定形状分桶 / 分块 `scan` / `vmap(scan)` 暖启动路径与 `fit_panel_gamlss`） |
-| **WP-2.2** | Phase 2 | `[ ]` 规划中 | 可解释平滑器 + 神经网络混合 Deep GAMLSS |
+| **WP-2.2** | Phase 2 | `[x]` 已完成 | 可解释平滑器 + 神经网络混合 Deep GAMLSS（`TabularResNet`、`WideDeepGAMLSS` 两阶段热启动、正交正则与多家族验证） |
 | **WP-2.3** | Phase 2 | `[ ]` 规划中 | NumPyro / BlackJAX Laplace 热启动贝叶斯桥接 |
 | **WP-2.4** | Phase 2 | `[ ]` 规划中 | 精算定价与医疗生长曲线/能源预测行业方案 & JOSS 论文草稿 |
 
@@ -313,6 +313,26 @@
    - 新增 [omnilss/tests/test_wp21_batch_panel_engine.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp21_batch_panel_engine.py)（9 项，含 10,000 模型分块测试、变长分桶、异构惩罚、`vmap(scan)` $\lambda$ 路径、长表 `fit_panel_gamlss` + 自定义族及懒加载子进程校验）联跑 `test_wp03` / `test_jax_rs_core` / `test_jax_rs_batch` / `test_wp04` / `test_wp13` / `test_p3_contracts`：**`90 passed, 5 skipped, 0 failed`**（5 个跳测为 `test_jax_rs_core.py` 既定条件跳过）；
    - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
    - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6010`**（`omnilss=5964`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
+
+---
+
+## 十、 Phase 2（WP-2.2）实测与验收记录
+
+1. **生产级 Deep GAMLSS 主干与优化器加固（[omnilss/src/omnilss/deep/deep_gamlss.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/deep/deep_gamlss.py)）**：
+   - 新增基于预归一化残差结构的 `TabularResNetBlock` 与 `TabularResNet`（支持 `zero_init_output`、`include_output_head` 与 `LayerNorm`/`Dropout`）；抽取共享链接边界裁剪 `_safe_clip_eta_for_family` 与激活函数解析 `_resolve_activation`；
+   - 在保持 100% 向后兼容的前提下，扩展 `DeepGAMLSS(backbone="mlp"|"resnet")` 与 `fit_deep_gamlss`（支持加权负对数似然 `weights`、AdamW `weight_decay`、余弦学习率调度，以及在早停验证集上自动恢复真实最优检查点 `restore_best_weights`）。
+2. **结构化加性混合神经网络 Wide & Deep GAMLSS（[omnilss/src/omnilss/deep/wide_deep.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/deep/wide_deep.py)）**：
+   - 新增 Flax 模块 `WideDeepGAMLSS`：宽分支承担线性可解释项与 penalized `pb()`/`ps()`/`s()` B 样条平滑项（由 `wide_{param}` 参数向量与平滑二次惩罚矩阵显式控制），深分支采用独立或共享主干的 `TabularResNet`/`MLP` 并支持输出头零初始化；
+   - 新增 `fit_wide_deep_gamlss`、`predict_wide_deep_gamlss` 与 `WideDeepGAMLSSResult`（提供 `predict_components()`、`predict_params()`、`predict_mean()`、`predict_quantiles()`、`score_nll()`、`variance_decomposition()`、`summary()`、`to_dict()`）：
+     - **两阶段热启动与无泄漏预处理**：仅在训练集切分内拟合 Stage 1 结构化 `gamlss`（必要时自动降级至边际分布初始化）并将混合 $\lambda$ 与线性预测器精准投影至宽分支初值；零初始化深分支确保 epoch 0 NLL 与 Stage 1 对齐；
+     - **多速率 Optax + 冻结调度 + 正交化正则**：通过 `optax.multi_transform` 分离宽分支（Adam）与深分支（AdamW + Warmup Cosine），支持 `freeze_wide_epochs` 无重编译渐变与宽深相关性正交惩罚（`orthogonalize_deep=True`）。
+3. **可选依赖与懒导出接线（[deep/__init__.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/deep/__init__.py)、[omnilss/__init__.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/__init__.py)）**：
+   - 在 `omnilss.deep` 与 `omnilss.__init__.__getattr__`（`_OPTIONAL_EXPORTS`）注册 `WideDeepGAMLSS`、`WideDeepGAMLSSResult`、`TabularResNet`、`TabularResNetBlock`、`fit_wide_deep_gamlss`、`predict_wide_deep_gamlss` 等 9 项导出，保持 `import omnilss` 零预加载 `jax`/`flax`/`optax`。
+4. **测试与门禁结果**：
+   - 新增 [omnilss/tests/test_wp22_wide_deep_gamlss.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp22_wide_deep_gamlss.py)（7 项：验证 `TabularResNet`、Stage 1 epoch 0 精确对齐、交互非线性+异方差场景下验证集 NLL 显著优于 Stage 1 且线性斜率准确恢复、正交低相关分解、`GA`/`TF`/`SHASH` 与自定义 `JAXDistribution` 跨族端到端训练、子集 `deep_params`、`freeze_wide_epochs`、共享主干/MLP/external `X_deep` 及懒导入门禁）；
+   - 联跑 `test_deep_gamlss.py`、`test_deep_optional_dependency.py`、`test_wp03_stability_and_jax_cache.py`、`test_wp04_import_perf_and_precision.py` 与 `test_p3_contracts.py`：**`38 passed, 0 failed`**；
+   - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
+   - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6017`**（`omnilss=5971`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
 
 
 

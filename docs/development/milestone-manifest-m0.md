@@ -1,7 +1,7 @@
 # Milestone M0 manifest (v0.4.0)
 
-- generated: 2026-11-27T12:53:52Z
-- source commit: 94f91ffbb86f51f02d3ea4771436c6bf11056de3 (branch main)
+- generated: 2026-11-27T13:38:01Z
+- source commit: 251c17bd57c6e857280f2071b7f781c60c826338 (branch main)
 - environment pinned: True
 - python 3.10.19 / jax 0.6.2 (x64=True) / numpy 2.2.6 / scipy 1.15.3
 - R: R version 4.6.0 (2026-04-24 ucrt) / gamlss 5.5.0 / gamlss.dist 6.1.1

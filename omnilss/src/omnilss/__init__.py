@@ -2113,6 +2113,15 @@ _OPTIONAL_EXPORTS = {
     "coverage": ("omnilss.scoring", "coverage", "scoring"),
     "pit_histogram": ("omnilss.scoring", "pit_histogram", "scoring"),
     "scoring_summary": ("omnilss.scoring", "scoring_summary", "scoring"),
+    "DeepGAMLSS": ("omnilss.deep", "DeepGAMLSS", "deep"),
+    "TabularResNet": ("omnilss.deep", "TabularResNet", "deep"),
+    "TabularResNetBlock": ("omnilss.deep", "TabularResNetBlock", "deep"),
+    "WideDeepGAMLSS": ("omnilss.deep", "WideDeepGAMLSS", "deep"),
+    "WideDeepGAMLSSResult": ("omnilss.deep", "WideDeepGAMLSSResult", "deep"),
+    "fit_deep_gamlss": ("omnilss.deep", "fit_deep_gamlss", "deep"),
+    "predict_deep_gamlss": ("omnilss.deep", "predict_deep_gamlss", "deep"),
+    "fit_wide_deep_gamlss": ("omnilss.deep", "fit_wide_deep_gamlss", "deep"),
+    "predict_wide_deep_gamlss": ("omnilss.deep", "predict_wide_deep_gamlss", "deep"),
     "GAMLSSRegressor": ("omnilss.sklearn_compat", "GAMLSSRegressor", "sklearn"),
 }
 
