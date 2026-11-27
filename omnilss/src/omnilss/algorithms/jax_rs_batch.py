@@ -18,7 +18,7 @@ from typing import Any
 import jax
 import jax.numpy as jnp
 
-from .jax_family_specs import FamilyJAXSpec
+from .jax_family_specs import FamilyJAXSpec, family_to_jax_spec
 from .jax_rs_core import (
     JaxRSResult,
     _default_init_etas,
@@ -61,17 +61,28 @@ def _normalize_designs(
     return designs
 
 
+def _coerce_family_spec(spec: Any) -> FamilyJAXSpec:
+    if isinstance(spec, FamilyJAXSpec):
+        return spec
+    if hasattr(spec, "g_dev_inc") and hasattr(spec, "parameters"):
+        return family_to_jax_spec(spec)
+    raise TypeError(f"Expected FamilyJAXSpec or FamilyDefinition, got {type(spec).__name__}")
+
+
 def _normalize_family_specs(
-    family_specs: FamilyJAXSpec | Sequence[FamilyJAXSpec], k_models: int
+    family_specs: Any, k_models: int
 ) -> list[FamilyJAXSpec]:
-    """Normalize one family spec or one spec per model."""
-    if isinstance(family_specs, FamilyJAXSpec):
-        return [family_specs for _ in range(k_models)]
+    """Normalize one family spec / FamilyDefinition or one per model."""
+    if isinstance(family_specs, FamilyJAXSpec) or (
+        hasattr(family_specs, "g_dev_inc") and hasattr(family_specs, "parameters")
+    ):
+        coerced = _coerce_family_spec(family_specs)
+        return [coerced for _ in range(k_models)]
     if not isinstance(family_specs, Sequence) or len(family_specs) != k_models:
         raise ValueError(
-            "family_specs must be a FamilyJAXSpec or a sequence of one spec per model."
+            "family_specs must be a FamilyJAXSpec/FamilyDefinition or a sequence of one per model."
         )
-    return list(family_specs)
+    return [_coerce_family_spec(s) for s in family_specs]
 
 
 def _normalize_weights(obs_weights: jnp.ndarray | None, ys: jnp.ndarray) -> jnp.ndarray:

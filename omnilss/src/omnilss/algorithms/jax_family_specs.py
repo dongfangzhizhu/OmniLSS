@@ -21,7 +21,8 @@ Supported families (Phase 1):
 from __future__ import annotations
 
 import math
-from typing import Callable, NamedTuple
+from collections.abc import Mapping, Sequence
+from typing import Any, Callable, NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -38,6 +39,251 @@ from ..links import (
     logit_inverse,
     logit_derivative,
 )
+from ..links import get_link as _get_link
+
+_DEFAULT_ETA_BOUNDS_BY_LINK: dict[str, tuple[float, float]] = {
+    "identity": (-1e6, 1e6),
+    "log": (-8.0, 8.0),
+    "logshiftto2": (-8.0, 8.0),
+    "logit": (-10.0, 10.0),
+    "probit": (-6.0, 6.0),
+    "cloglog": (-10.0, 4.0),
+    "sqrt": (1e-4, 1e3),
+    "inverse": (-1e4, 1e4),
+    "1/mu^2": (1e-4, 1e4),
+}
+
+
+def _resolve_eta_bounds_for_family(
+    family: Any,
+    estimable: tuple[str, ...],
+    override: Sequence[tuple[float, float]] | Mapping[str, tuple[float, float]] | None,
+) -> tuple[tuple[float, float], ...]:
+    if isinstance(override, Sequence) and not isinstance(override, (str, bytes)):
+        return tuple((float(lo), float(hi)) for lo, hi in override)
+    fam_bounds = getattr(family, "eta_bounds", None) or {}
+    bound_map = dict(fam_bounds)
+    if isinstance(override, Mapping):
+        bound_map.update(override)
+    link_names = getattr(family, "links", None) or {}
+    resolved: list[tuple[float, float]] = []
+    for pname in estimable:
+        if pname in bound_map:
+            lo, hi = bound_map[pname]
+            resolved.append((float(lo), float(hi)))
+        else:
+            lname = str(link_names.get(pname, "identity")).lower().strip()
+            resolved.append(_DEFAULT_ETA_BOUNDS_BY_LINK.get(lname, (-10.0, 10.0)))
+    return tuple(resolved)
+
+
+def family_to_jax_spec(
+    family: Any,
+    *,
+    eta_bounds: Sequence[tuple[float, float]] | Mapping[str, tuple[float, float]] | None = None,
+    init_etas: Sequence[float] | None = None,
+) -> FamilyJAXSpec:
+    """Convert any ``CustomFamily`` or ``FamilyDefinition`` into a ``FamilyJAXSpec``."""
+    all_params = tuple(family.parameters)
+    fixed_set = set(getattr(family, "fixed_parameters", None) or ())
+    estimable = tuple(p for p in all_params if p not in fixed_set)
+    fixed_defaults = dict(getattr(family, "fixed_parameter_defaults", None) or {})
+
+    link_fns_list = []
+    link_inv_list = []
+    link_deriv_list = []
+    link_names = getattr(family, "links", None) or {}
+    link_fn_map = getattr(family, "link_functions", None) or {}
+    link_inv_map = getattr(family, "link_inverses", None) or {}
+    link_deriv_map = getattr(family, "link_derivatives", None) or {}
+
+    for pname in estimable:
+        if pname in link_fn_map and pname in link_inv_map and pname in link_deriv_map:
+            link_fns_list.append(link_fn_map[pname])
+            link_inv_list.append(link_inv_map[pname])
+            link_deriv_list.append(link_deriv_map[pname])
+        else:
+            lname = str(link_names.get(pname, "identity"))
+            lf, li, ld = _get_link(lname)
+            link_fns_list.append(lf)
+            link_inv_list.append(li)
+            link_deriv_list.append(ld)
+
+    n_est = len(estimable)
+    log_prob_scalar = getattr(family, "log_prob_fn", None)
+
+    if callable(log_prob_scalar):
+        if len(fixed_set) == 0:
+            est_scalar_logprob = log_prob_scalar
+        else:
+            est_indices_lp = {p: i for i, p in enumerate(estimable)}
+
+            def est_scalar_logprob(y_i, *est_vals):
+                full = [
+                    est_vals[est_indices_lp[p]]
+                    if p in est_indices_lp
+                    else jnp.asarray(fixed_defaults.get(p, 1.0), dtype=jnp.float64)
+                    for p in all_params
+                ]
+                return log_prob_scalar(y_i, *full)
+
+        _vmap_lp = jax.vmap(est_scalar_logprob, in_axes=(0,) + (0,) * n_est)
+
+        def loglik_fn(y, *est_params):
+            return _vmap_lp(y, *est_params)
+
+        score_overrides = getattr(family, "score_override_map", None) or {}
+        hess_overrides = getattr(family, "hessian_override_map", None) or {}
+        hessian_mode = str(getattr(family, "hessian_mode", "clamped"))
+
+        score_fns_list = []
+        hess_fns_list = []
+        est_indices = {p: i for i, p in enumerate(estimable)}
+
+        def _with_full_params(fn):
+            if len(fixed_set) == 0:
+                return fn
+
+            def wrapped(y_arr, *est_params):
+                full = [
+                    est_params[est_indices[p]]
+                    if p in est_indices
+                    else jnp.full_like(y_arr, fixed_defaults.get(p, 1.0))
+                    for p in all_params
+                ]
+                return fn(y_arr, *full)
+
+            return wrapped
+
+        for k, pname in enumerate(estimable):
+            argnum = k + 1
+            grad_k = jax.grad(est_scalar_logprob, argnums=argnum)
+            hess_k = jax.grad(grad_k, argnums=argnum)
+            vmap_grad_k = jax.vmap(grad_k, in_axes=(0,) + (0,) * n_est)
+            vmap_hess_k = jax.vmap(hess_k, in_axes=(0,) + (0,) * n_est)
+
+            if pname in score_overrides:
+                s_fn = _with_full_params(score_overrides[pname])
+            else:
+                def s_fn(y_arr, *est_params, _vg=vmap_grad_k):
+                    return _vg(y_arr, *est_params)
+
+            if pname in hess_overrides:
+                h_fn = _with_full_params(hess_overrides[pname])
+            elif hessian_mode == "observed":
+                def h_fn(y_arr, *est_params, _vh=vmap_hess_k):
+                    return _vh(y_arr, *est_params)
+            elif hessian_mode == "scoring":
+                def h_fn(y_arr, *est_params, _s=s_fn):
+                    sv = _s(y_arr, *est_params)
+                    return -jnp.maximum(sv * sv, 1e-12)
+            else:
+                def h_fn(y_arr, *est_params, _s=s_fn, _vh=vmap_hess_k):
+                    hv = _vh(y_arr, *est_params)
+                    sv = _s(y_arr, *est_params)
+                    fallback = -jnp.maximum(sv * sv, 1e-6)
+                    return jnp.where(jnp.isfinite(hv) & (hv < -1e-10), hv, fallback)
+
+            score_fns_list.append(s_fn)
+            hess_fns_list.append(h_fn)
+    else:
+        g_dev_inc = family.g_dev_inc
+        est_indices = {p: i for i, p in enumerate(estimable)}
+
+        def loglik_fn(y, *est_params):
+            kw = {"y": y}
+            for p in all_params:
+                kw[p] = (
+                    est_params[est_indices[p]]
+                    if p in est_indices
+                    else jnp.full_like(y, fixed_defaults.get(p, 1.0))
+                )
+            return -0.5 * g_dev_inc(**kw)
+
+        s_map = getattr(family, "score_functions", None) or {}
+        h_map = getattr(family, "hessian_functions", None) or {}
+        score_fns_list = []
+        hess_fns_list = []
+        for k, pname in enumerate(estimable):
+            if pname in s_map:
+                fn = s_map[pname]
+
+                def _s(y_arr, *est_params, _fn=fn):
+                    kw = {"y": y_arr}
+                    for p in all_params:
+                        kw[p] = (
+                            est_params[est_indices[p]]
+                            if p in est_indices
+                            else jnp.full_like(y_arr, fixed_defaults.get(p, 1.0))
+                        )
+                    return _fn(**kw)
+
+                score_fns_list.append(_s)
+            if pname in h_map:
+                fn = h_map[pname]
+
+                def _h(y_arr, *est_params, _fn=fn):
+                    kw = {"y": y_arr}
+                    for p in all_params:
+                        kw[p] = (
+                            est_params[est_indices[p]]
+                            if p in est_indices
+                            else jnp.full_like(y_arr, fixed_defaults.get(p, 1.0))
+                        )
+                    return _fn(**kw)
+
+                hess_fns_list.append(_h)
+            if pname not in s_map or pname not in h_map:
+                def _scalar_ll(y_s, *est_vals):
+                    kw = {"y": y_s}
+                    for p in all_params:
+                        kw[p] = (
+                            est_vals[est_indices[p]]
+                            if p in est_indices
+                            else jnp.asarray(fixed_defaults.get(p, 1.0), dtype=jnp.float64)
+                        )
+                    return -0.5 * jnp.reshape(jnp.asarray(g_dev_inc(**kw), dtype=jnp.float64), ())
+
+                s_ad, h_ad = _make_ad_score_hessian(_scalar_ll, k, n_est)
+                if pname not in s_map:
+                    score_fns_list.append(s_ad)
+                if pname not in h_map:
+                    hess_fns_list.append(h_ad)
+
+    resolved_bounds = _resolve_eta_bounds_for_family(family, estimable, eta_bounds)
+    resolved_init_etas = (
+        tuple(float(v) for v in init_etas)
+        if init_etas is not None
+        else tuple(math.nan for _ in estimable)
+    )
+    return FamilyJAXSpec(
+        name=str(family.name),
+        param_names=estimable,
+        link_fns=tuple(link_fns_list),
+        link_inv_fns=tuple(link_inv_list),
+        link_deriv_fns=tuple(link_deriv_list),
+        score_fns=tuple(score_fns_list),
+        hessian_fns=tuple(hess_fns_list),
+        loglik_fn=loglik_fn,
+        eta_bounds=resolved_bounds,
+        init_etas=resolved_init_etas,
+    )
+
+
+def register_jax_spec(name: str, builder: Callable[..., FamilyJAXSpec]) -> None:
+    """Register a dynamic ``FamilyJAXSpec`` builder under ``name``."""
+    key = str(name).upper()
+    _SPEC_BUILDERS[key] = builder
+    for cache_key in [k for k in _SPEC_CACHE if k == key or k.startswith(f"{key}_")]:
+        _SPEC_CACHE.pop(cache_key, None)
+
+
+def unregister_jax_spec(name: str) -> None:
+    """Remove a registered ``FamilyJAXSpec`` builder."""
+    key = str(name).upper()
+    _SPEC_BUILDERS.pop(key, None)
+    for cache_key in [k for k in _SPEC_CACHE if k == key or k.startswith(f"{key}_")]:
+        _SPEC_CACHE.pop(cache_key, None)
 
 # ---------------------------------------------------------------------------
 # Data structure
@@ -571,29 +817,17 @@ _SPEC_CACHE: dict[str, FamilyJAXSpec] = {}
 
 
 def get_jax_spec(family_name: str, **kwargs) -> FamilyJAXSpec:
-    """Return a cached ``FamilyJAXSpec`` for the given family name.
-
-    Parameters
-    ----------
-    family_name : str
-        One of ``"NO"``, ``"GA"``, ``"PO"``, ``"BI"``, ``"WEI"``, ``"TF"``.
-    **kwargs
-        Passed to the spec builder (e.g. ``bd=5`` for ``"BI"``).
-
-    Raises
-    ------
-    KeyError
-        If the family is not supported by the JAX RS core.
-    """
-    key = family_name if not kwargs else f"{family_name}_{kwargs}"
+    """Return a cached ``FamilyJAXSpec`` for the given family name."""
+    lookup = str(family_name).upper() if str(family_name).upper() in _SPEC_BUILDERS else family_name
+    key = lookup if not kwargs else f"{lookup}_{kwargs}"
     if key not in _SPEC_CACHE:
-        if family_name not in _SPEC_BUILDERS:
+        if lookup not in _SPEC_BUILDERS:
             supported = ", ".join(sorted(_SPEC_BUILDERS))
             raise KeyError(
                 f"Family '{family_name}' is not supported by the JAX RS core. "
                 f"Supported: {supported}. Use method='RS' for other families."
             )
-        builder = _SPEC_BUILDERS[family_name]
+        builder = _SPEC_BUILDERS[lookup]
         _SPEC_CACHE[key] = builder(**kwargs) if kwargs else builder()
     return _SPEC_CACHE[key]
 
@@ -605,6 +839,7 @@ def supported_families() -> list[str]:
 
 __all__ = [
     "FamilyJAXSpec",
+    "family_to_jax_spec",
     "get_jax_spec",
     "make_no_spec",
     "make_ga_spec",
@@ -612,5 +847,7 @@ __all__ = [
     "make_bi_spec",
     "make_wei_spec",
     "make_tf_spec",
+    "register_jax_spec",
     "supported_families",
+    "unregister_jax_spec",
 ]

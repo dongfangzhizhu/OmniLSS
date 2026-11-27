@@ -186,19 +186,33 @@ def _build_builtin(name: str) -> FamilyDefinition:
     return factory()
 
 
-def register(name: str, factory: Resolver) -> None:
-    """Register a distribution family factory.
+def register(name: str, factory: Resolver | FamilyDefinition) -> None:
+    """Register a distribution family factory or ``FamilyDefinition`` instance.
 
     Parameters
     ----------
     name : str
         Family name.  Names are normalized to uppercase, e.g. ``"NO"``.
-    factory : Callable[[], FamilyDefinition]
-        Zero-argument factory returning a ``FamilyDefinition``.
+    factory : Callable[[], FamilyDefinition] or FamilyDefinition
+        Zero-argument factory returning a ``FamilyDefinition`` or an instance.
     """
-    if not callable(factory):
-        raise TypeError("factory must be callable")
+    if isinstance(factory, FamilyDefinition):
+        instance = factory
+        factory = lambda inst=instance: inst
+    elif not callable(factory):
+        raise TypeError("factory must be callable or a FamilyDefinition instance")
     _REGISTRY[str(name).upper()] = factory
+
+
+def unregister(name: str) -> None:
+    """Remove a registered distribution family entry by name."""
+    _REGISTRY.pop(str(name).upper(), None)
+
+
+def is_registered(name: str) -> bool:
+    """Return True if ``name`` resolves in the distribution registry."""
+    _ensure_bootstrapped()
+    return str(name).upper() in _REGISTRY
 
 
 def _ensure_bootstrapped() -> None:
@@ -280,7 +294,9 @@ __all__ = [
     "_REGISTERED_FAMILIES",
     "create_default_registry",
     "get_default_registry",
+    "is_registered",
     "list_families",
     "register",
     "resolve",
+    "unregister",
 ]

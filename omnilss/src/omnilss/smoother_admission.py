@@ -61,11 +61,16 @@ class UnsupportedSmootherError(ValueError):
 def check_smoother_admission(smoother: str) -> None:
     """Admit a smoother to Release 1 fitting routes or raise fail-closed.
 
-    Only ``pb``, ``ps`` and ``cs`` have completed the full capability chain.
-    All other smoothers — including staged implementations (lo/random/re/ri/
+    Only ``pb``, ``ps``, ``cs`` and ``re`` have completed the built-in capability
+    chain, plus user-registered custom smoothers via :func:`register_smoother`.
+    All other smoothers — including staged implementations (lo/random/ri/
     pcat) and unimplemented ones (fp/bfp/cy/pvc/pbm/pbz/pbo/pbc/pbp/scs/te/ti)
     — are rejected until validated.
     """
     if smoother in ADMITTED_SMOOTHERS:
+        return
+    from .custom_smoother import is_custom_smoother_registered
+
+    if is_custom_smoother_registered(smoother):
         return
     raise UnsupportedSmootherError(smoother, missing_capabilities=RELEASE1_CAPABILITIES)

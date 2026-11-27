@@ -34,7 +34,17 @@ def has_smooth_terms(formula: str | None) -> bool:
     Detection is not admission: unsupported smoothers must still reach the
     normal design/admission gate rather than being treated as linear terms.
     """
-    return formula is not None and bool(_SMOOTH_CALL_PATTERN.search(formula))
+    if formula is None:
+        return False
+    if bool(_SMOOTH_CALL_PATTERN.search(formula)):
+        return True
+    from .custom_smoother import list_custom_smoothers
+
+    custom = list_custom_smoothers()
+    if not custom:
+        return False
+    pattern = r"\b(?:" + "|".join(re.escape(name) for name in custom) + r")\s*\("
+    return bool(re.search(pattern, formula))
 
 
 @dataclass
@@ -324,8 +334,14 @@ def parse_formula(formula: str) -> ParsedFormula:
                 smooth = _parse_smooth_term(smoother, args_str)
                 smooth_terms.append(smooth)
             else:
-                # Not a smooth term, treat as linear (e.g., log(x))
-                linear_terms.append(LinearTerm(variable=term))
+                from .custom_smoother import is_custom_smoother_registered
+
+                if is_custom_smoother_registered(smoother):
+                    smooth = _parse_smooth_term(smoother, args_str)
+                    smooth_terms.append(smooth)
+                else:
+                    # Not a smooth term, treat as linear (e.g., log(x))
+                    linear_terms.append(LinearTerm(variable=term))
         else:
             # Linear term
             linear_terms.append(LinearTerm(variable=term))
@@ -1002,10 +1018,32 @@ def _build_smooth_basis(term: SmoothTerm, x: np.ndarray) -> dict[str, Any]:
         }
 
     else:
-        # Phase 3.7: fail closed with the admission error (smoother name +
-        # missing capabilities) instead of a bare NotImplementedError.
+        from .custom_smoother import get_custom_smoother
         from .smoother_admission import check_smoother_admission
 
+        custom_spec = get_custom_smoother(actual_smoother)
+        if custom_spec is not None:
+            basis_raw, custom_state = custom_spec.build_basis(
+                np.asarray(x, dtype=np.float64), dict(term.kwargs)
+            )
+            basis = np.asarray(basis_raw, dtype=np.float64)
+            penalty = np.asarray(
+                custom_spec.build_penalty(int(basis.shape[1]), custom_state),
+                dtype=np.float64,
+            )
+            return {
+                "basis": basis,
+                "penalty": penalty,
+                "custom_state": custom_state,
+                "smoother": actual_smoother,
+                "variable": term.variable,
+                "df": term.df,
+                "lambda_": term.lambda_,
+                "staged_compat": False,
+            }
+
+        # Phase 3.7: fail closed with the admission error (smoother name +
+        # missing capabilities) instead of a bare NotImplementedError.
         check_smoother_admission(actual_smoother)
         raise NotImplementedError(f"Smoother '{actual_smoother}' not yet implemented")
 

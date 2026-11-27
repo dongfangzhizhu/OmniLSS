@@ -1005,6 +1005,16 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     'l1_penalty': ('.regularization', 'l1_penalty'),
     'l2_penalty': ('.regularization', 'l2_penalty'),
     'soft_threshold': ('.regularization', 'soft_threshold'),
+    'CustomFamily': ('.custom_family', 'CustomFamily'),
+    'JAXDistribution': ('.custom_family', 'JAXDistribution'),
+    'make_custom_family': ('.custom_family', 'make_custom_family'),
+    'register_family': ('.custom_family', 'register_family'),
+    'unregister_family': ('.custom_family', 'unregister_family'),
+    'family_to_jax_spec': ('.algorithms.jax_family_specs', 'family_to_jax_spec'),
+    'CustomSmootherSpec': ('.custom_smoother', 'CustomSmootherSpec'),
+    'register_smoother': ('.custom_smoother', 'register_smoother'),
+    'unregister_smoother': ('.custom_smoother', 'unregister_smoother'),
+    'list_custom_smoothers': ('.custom_smoother', 'list_custom_smoothers'),
     'PACKAGE_VERSION': ('._version', 'PACKAGE_VERSION'),
 }
 
@@ -1050,6 +1060,16 @@ _SOFT_OPTIONAL_EXPORTS: dict[str, tuple[str, str, str]] = {
 
 __all__ = [
     "FamilyDefinition",
+    "CustomFamily",
+    "JAXDistribution",
+    "make_custom_family",
+    "register_family",
+    "unregister_family",
+    "family_to_jax_spec",
+    "CustomSmootherSpec",
+    "register_smoother",
+    "unregister_smoother",
+    "list_custom_smoothers",
     "GAMLSSControl",
     "GAMLSSModel",
     "GAMLSSRegressor",

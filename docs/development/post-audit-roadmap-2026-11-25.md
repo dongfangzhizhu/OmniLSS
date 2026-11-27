@@ -179,7 +179,7 @@
 | **WP-0.5** | Phase 0 | `[x]` 已完成 | 补齐端到端 `offset(...)` 拟合/预测与检验，构建 16 分布 + `weights`/`vcov`/`rvcov`/`offset`/`pb,ps,cs` Live R 4.6.0 对齐矩阵（`test_wp05_r_alignment_matrix.py` 29/29 全过） |
 | **WP-1.1** | Phase 1 | `[x]` 已完成 | 统一 `gamlss` 多参数/字典公式与 DataFrame 预测、`ps`/`cs` EDF 对齐、`re(group)` 7 项能力准入、`OmniLSSRegressor` sklearn 全套契约与 `SummaryResult` 对齐排版（18 套测试 `367 passed, 0 skipped`） |
 | **WP-1.2** | Phase 1 | `[x]` 已完成 | 4 合 1 `plot()` 诊断面板、`Mixed`/`BI(bd>1)` 随机分位残差、多分组/因子与三次趋势 `worm_plot`、`plot_centiles` 生长曲线、`LR_test` & `compare_models`（9 套 `253 passed, 0 failed`） |
-| **WP-1.3** | Phase 1 | `[ ]` 规划中 | 基于 JAX AD 的自定义分布协议与极简扩展教程 |
+| **WP-1.3** | Phase 1 | `[x]` 已完成 | JAX-First `CustomFamily`/`JAXDistribution`/`make_custom_family`（`RS`/`CG`/`MIXED`/`RS_JAX`/`JOINT`/`vmap` 全通）、`register_smoother` 扩展协议与双语教程（11 套 `156 passed, 0 failed`） |
 | **WP-1.4** | Phase 1 | `[ ]` 规划中 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包 |
 | **WP-2.1** | Phase 2 | `[ ]` 规划中 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎 |
 | **WP-2.2** | Phase 2 | `[ ]` 规划中 | 可解释平滑器 + 神经网络混合 Deep GAMLSS |
@@ -250,6 +250,25 @@
 4. **测试与门禁结果**：
    - `test_wp12_diagnostics_and_viz.py`（6/6 全过，含 Live R 4.6.0 `LR.test` 数值对齐与子进程懒导入校验）、`test_r_consistency_gamlss_diagnostics_b1.py` + `test_wp02_residuals_vcov.py` + `test_wp04_import_perf_and_precision.py`（15 passed）、`test_worm_plot.py` + `test_diagnostics.py` + `test_diagnostics_simple.py`（`MPLBACKEND=Agg`，35 passed，3 optional `plotly` skipped）、`test_operations.py`（188 passed）、`test_p3_contracts.py`（9 passed）：合计 **`253 passed, 0 failed`**（`3 skipped` 为可选依赖 `plotly`）；
    - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=5992`**（`omnilss=5946`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check` 与 `contract_freeze.py --check` 全部通过（exit code `0`）。
+
+---
+
+## 七、 Phase 1（WP-1.3）实测与验收记录
+
+1. **JAX-First 自定义分布协议与全求解器打通**：
+   - 新增 [omnilss/src/omnilss/custom_family.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/custom_family.py)：提供不改写冻结 `FamilyDefinition` 17 字段的 `CustomFamily(FamilyDefinition)`、极简声明式基类 `JAXDistribution`、函数式工厂 `make_custom_family` 与双注册协同函数 `register_family` / `unregister_family`；支持 `hessian_mode`（`clamped` / `scoring` / `observed`）、解析 `score_overrides` / `hessian_overrides`、可选 `cdf`/`quantile`/`sample` 与 `init_fn(y)`，并通过 `jax.jit(jax.vmap(...))` + 0D 标量直通同时兼顾 NumPy IRLS 速度与 `cg_derivatives` 嵌套 AD 微分；
+   - 在 `distribution_registry.py`、`algorithms/jax_family_specs.py`（`family_to_jax_spec` / `register_jax_spec`）、`algorithms/jax_rs_integration.py`（允许自定义 JAX 分布走 `RS_JAX`）、`algorithms/jax_rs_batch.py`（`batch_jax_rs_fit` 原生接纳 `FamilyDefinition` / `CustomFamily`）、`_fitting_init.py`（接入 `init_fn(y)`、identity/log/logit 初值护栏及修复自定义族 `_initial_sigma` 零残差坍缩），以及修复 `core/lbfgs_optimizer.py` 中 `LBFGSOptimizer.optimize` 遗留的 `value_fn` 误引用。
+2. **自定义惩罚平滑器协议（`register_smoother`）**：
+   - 新增 [omnilss/src/omnilss/custom_smoother.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/custom_smoother.py)（`CustomSmootherSpec`、`register_smoother`、`unregister_smoother`、`list_custom_smoothers`，禁止覆盖内置保留名）；
+   - 在不改写冻结 `ADMITTED_SMOOTHERS` 的前提下打通 `smoother_admission.py`、`formula_parser.py`、`smooth_fitting.py`（支持 `df_target`、GCV、REML 与固定 `lambda_`）及 `prediction.py`（基于已保存状态重建预测基函数），同时保持未准入内置平滑器（如 `lo`、`te`）继续 fail-closed。
+3. **顶层懒导出与中英文开发者指南**：
+   - `omnilss/__init__.py` 新增 10 个扩展 API 懒导出项（`CustomFamily`、`JAXDistribution`、`make_custom_family`、`register_family`、`unregister_family`、`family_to_jax_spec`、`CustomSmootherSpec`、`register_smoother`、`unregister_smoother`、`list_custom_smoothers`），保持 `import omnilss` 零预加载 `jax`/`scipy.stats`/`pandas`/`matplotlib`/`sklearn`；
+   - 新增 [docs/tutorials/tutorial-custom-extensions.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/tutorials/tutorial-custom-extensions.md) 与 [docs/tutorials/tutorial-custom-extensions_cn.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/tutorials/tutorial-custom-extensions_cn.md)。
+4. **测试与门禁结果**：
+   - 新增 [omnilss/tests/test_wp13_custom_extensions.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp13_custom_extensions.py) + `test_wp03_stability_and_jax_cache.py`：**`10 passed, 0 failed`**（验证 2 参 `CustomNormal` 在 `RS` / `CG(full_hessian)` / `CG(irls_cross)` / `MIXED` / `RS_JAX` / `JOINT` 均精确对齐 `NO()` `g_dev=223.5242` 且 `LBFGS` 正常输出、`CustomLaplace` `batch_jax_rs_fit` `K=12` `jax.vmap` 批量拟合、3 参 Student-t 与 4 参 SHASH 自定义族、自定义 Fourier 平滑器 `df`/`GCV` + `newdata` 预测及子进程懒导入）；
+   - 其余 9 套回归与契约测试（`test_ad_family_closure.py`、`test_jax_rs_core.py`、`test_jax_rs_batch.py`、`test_smoother_admission.py`、`test_smooth_fitting.py`、`test_prediction.py`、`test_wp04_import_perf_and_precision.py`、`test_p3_contracts.py`、`test_wp11_unified_api.py`）：**`146 passed, 5 skipped, 0 failed`**（共 11 套 **`156 passed, 0 failed`**，5 个跳测为原 JAX/batch 套件中的预设条件跳测）；
+   - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=5997`**（`omnilss=5951`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check` 与 `contract_freeze.py --check` 全部通过（exit code `0`）。
+
 
 
 

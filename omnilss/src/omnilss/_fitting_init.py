@@ -102,6 +102,15 @@ def _start_family(family: FamilyDefinition) -> Any:
     return _BaseNameView(family, str(base))
 
 
+def _custom_init_map(family: Any, y: np.ndarray) -> Mapping[str, Any] | None:
+    """Evaluate optional user-supplied ``family.init_fn(y)`` if present."""
+    init_fn = getattr(family, "init_fn", None)
+    if not callable(init_fn):
+        return None
+    out = init_fn(y)
+    return out if isinstance(out, Mapping) else None
+
+
 def _initial_parameter_value(
     family: FamilyDefinition,
     parameter: str,
@@ -110,6 +119,10 @@ def _initial_parameter_value(
     w: np.ndarray,
 ) -> float:
     """Construct staged starting values for non-mu parameters."""
+
+    custom_map = _custom_init_map(family, y)
+    if custom_map is not None and parameter in custom_map:
+        return float(np.mean(np.asarray(custom_map[parameter], dtype=np.float64)))
 
     family = _start_family(family)
     if parameter == "sigma":
@@ -293,6 +306,8 @@ def _initial_parameter_value(
             # nu.link is log.  Not in installed gamlss.dist 6.1.1;
             # provenance is the vendored development source.
             return 0.5
+        if (getattr(family, "links", None) or {}).get("nu") == "logit":
+            return 0.2
         return 1.0
     if parameter == "tau":
         if family.name == "ZABNB":
@@ -367,7 +382,11 @@ def _initial_parameter_value(
             # tau.link is log.  Not in installed gamlss.dist 6.1.1;
             # provenance is the vendored development source.
             return 0.5
+        if (getattr(family, "links", None) or {}).get("tau") == "logit":
+            return 0.2
         return 1.0
+    if (getattr(family, "links", None) or {}).get(parameter) == "logit":
+        return 0.2
     return 1.0
 
 
@@ -392,6 +411,16 @@ def _initial_mu_target(
     per-observation values).  ``_initial_mu_beta`` is its coefficient-space
     (WLS) compression, kept for callers that need starting coefficients.
     """
+
+    custom_map = _custom_init_map(family, y)
+    if custom_map is not None and "mu" in custom_map:
+        mu_vals = np.broadcast_to(
+            np.asarray(custom_map["mu"], dtype=np.float64), np.asarray(y).shape
+        )
+        link_fn = (getattr(family, "link_functions", None) or {}).get("mu")
+        if callable(link_fn):
+            return np.asarray(link_fn(mu_vals), dtype=np.float64)
+        return mu_vals.copy()
 
     family = _start_family(family)
     if family.name == "NO":
@@ -755,7 +784,18 @@ def _initial_mu_target(
         log_y = np.log(np.maximum(y, eps))
         target = (log_y + np.mean(log_y)) / 2.0
     else:
-        target = y
+        if getattr(family, "log_prob_fn", None) is not None:
+            mu_link = (getattr(family, "links", None) or {}).get("mu", "identity")
+            eps = np.finfo(np.float64).eps
+            if mu_link == "log":
+                target = np.log(np.maximum(y, eps))
+            elif mu_link == "logit":
+                y_c = np.clip(y, 1e-3, 1.0 - 1e-3)
+                target = np.log(y_c / (1.0 - y_c))
+            else:
+                target = (y + np.mean(y)) / 2.0
+        else:
+            target = y
     return target
 
 
@@ -792,8 +832,18 @@ def _initial_sigma(
 ) -> float:
     """Construct a family-aware starting point for the sigma parameter."""
 
-    family = _start_family(family)
+    custom_map = _custom_init_map(family, y)
     eps = np.finfo(np.float64).eps
+    if custom_map is not None and "sigma" in custom_map:
+        return max(float(np.mean(np.asarray(custom_map["sigma"], dtype=np.float64))), eps)
+    if getattr(family, "log_prob_fn", None) is not None:
+        rss = float(np.sqrt(np.sum(w * np.square(y - mu)) / np.sum(w)))
+        y_sd = float(np.std(y, ddof=1)) if y.size > 1 else rss
+        if rss < 1e-4 * max(y_sd, 1.0):
+            return max(y_sd, eps)
+        return max(rss, eps)
+
+    family = _start_family(family)
     if family.name == "NO":
         # R NO()$sigma.initial (live R 4.6.0 / gamlss.dist 6.1.1):
         #     sigma <- rep(sd(y), length(y))

@@ -383,7 +383,11 @@ def _build_design_matrix_for_prediction(
             terms.append(term)
         return terms
 
-    smooth_funcs = {"pb", "ps", "cs", "re", "s", "lo", "te", "ti"}
+    from .custom_smoother import get_custom_smoother, list_custom_smoothers
+
+    smooth_funcs = {"pb", "ps", "cs", "re", "s", "lo", "te", "ti"} | set(
+        list_custom_smoothers()
+    )
     schema_terms = list(design_schema.get("term_order") or [])
     prediction_terms = schema_terms or split_terms(rhs)
 
@@ -428,9 +432,10 @@ def _build_design_matrix_for_prediction(
             )
             if smoother_type == "s":
                 smoother_type = "pb"
+            custom_spec = get_custom_smoother(smoother_type)
             if smoother_type not in {"pb", "ps", "re"} and not (
                 smoother_type == "cs" and smooth_info_for_var.get("cs_state")
-            ):
+            ) and custom_spec is None:
                 raise _prediction_schema_error(
                     f"Prediction for smoother {smoother_type!r} is not schema-safe yet",
                     parameter=param,
@@ -439,7 +444,13 @@ def _build_design_matrix_for_prediction(
                     code="unsupported_smoother",
                 )
             try:
-                if smoother_type == "re":
+                if custom_spec is not None:
+                    x_new = np.asarray(newdata[var_name], dtype=np.float64)
+                    c_state = (smooth_info_for_var.get("cs_state") or {}).get("state") or {}
+                    basis_new = np.asarray(
+                        custom_spec.predict_basis(x_new, c_state), dtype=np.float64
+                    )
+                elif smoother_type == "re":
                     re_levels = smooth_info_for_var.get("re_levels")
                     if not re_levels:
                         raise _prediction_schema_error(

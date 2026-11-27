@@ -217,7 +217,7 @@ class LBFGSOptimizer:
 
         # Optimization loop
         best_params = params
-        best_loss = float(value_fn(params, data))
+        best_loss = float(loss_fn(params, data))
         grad_norm = jnp.array(0.0)
         for i in range(self.max_iter):
             params, opt_state, loss, grads = update_step(params, opt_state, data)
@@ -242,7 +242,7 @@ class LBFGSOptimizer:
                     grad_norms=grad_norms,
                 )
 
-            current_loss = float(value_fn(params, data))
+            current_loss = float(loss_fn(params, data))
             if jnp.isfinite(current_loss) and current_loss < best_loss:
                 best_loss = current_loss
                 best_params = params
@@ -286,7 +286,7 @@ class LBFGSOptimizer:
                         grad_norms=grad_norms,
                     )
 
-        final_loss = float(value_fn(params, data))
+        final_loss = float(loss_fn(params, data))
         # Did not converge
         if verbose:
             print("-" * 60)

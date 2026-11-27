@@ -31,7 +31,7 @@ import numpy as np
 from ..controls import GAMLSSControl, GLIMControl, gamlss_control, glim_control
 from ..distributions import resolve_family
 from ..model import GAMLSSModel
-from .jax_family_specs import get_jax_spec, supported_families
+from .jax_family_specs import family_to_jax_spec, get_jax_spec, supported_families
 from .jax_rs_core import jax_rs_fit_core
 
 # ---------------------------------------------------------------------------
@@ -111,7 +111,9 @@ def gamlss_rs_jax(
     family = resolve_family(family)
 
     # ── Check JAX support ───────────────────────────────────────────────────
-    if family.name not in supported_families():
+    supported_upper = {s.upper() for s in supported_families()}
+    has_custom_jax = getattr(family, "log_prob_fn", None) is not None
+    if family.name.upper() not in supported_upper and not has_custom_jax:
         raise ValueError(
             f"Family '{family.name}' is not supported by method='RS_JAX'. "
             f"Supported families: {supported_families()}. "
@@ -281,7 +283,12 @@ def gamlss_rs_jax(
         bd_arr = fixed_parameter_values["bd"]
         if np.all(bd_arr == bd_arr[0]):
             spec_kwargs["bd"] = float(bd_arr[0])
-    spec = get_jax_spec(family.name, **spec_kwargs)
+    if family.name.upper() in {s.upper() for s in supported_families()} and not getattr(family, "log_prob_fn", None):
+        spec = get_jax_spec(family.name, **spec_kwargs)
+    elif getattr(family, "log_prob_fn", None) is not None:
+        spec = family_to_jax_spec(family)
+    else:
+        spec = get_jax_spec(family.name, **spec_kwargs)
 
     # ── Cold-start only: do not run NumPy RS for initialization. ──────────────
 

@@ -407,8 +407,88 @@ def build_smooth_design(
             continue
 
         else:
-            # 未知的平滑器类型
-            raise NotImplementedError(f"Smoother '{smoother_type}' not implemented")
+            from .custom_smoother import get_custom_smoother
+
+            custom_spec = get_custom_smoother(smoother_type)
+            if custom_spec is None:
+                # 未知的平滑器类型
+                raise NotImplementedError(f"Smoother '{smoother_type}' not implemented")
+
+            from .smoothers.penalties import find_lambda_for_df
+            from .smoothing_selection import _fast_gcv, _fast_reml
+
+            Z = np.asarray(info["basis"], dtype=np.float64)
+            n_cols_c = int(Z.shape[1])
+            custom_state = dict(info.get("custom_state") or {})
+            P_custom = np.asarray(
+                info.get("penalty")
+                if info.get("penalty") is not None
+                else custom_spec.build_penalty(n_cols_c, custom_state),
+                dtype=np.float64,
+            )
+            target_df_c: Optional[float] = None
+            criterion_c: Optional[float] = None
+            if smooth_term.lambda_ is not None:
+                lambda_c = max(float(smooth_term.lambda_), 1e-8)
+                lambda_origin_c = "user_fixed"
+                sel_method_c = "fixed_lambda"
+            elif smooth_term.df is not None:
+                target_df_c = float(
+                    np.clip(float(smooth_term.df), 0.5, max(float(n_cols_c) - 1e-3, 0.5))
+                )
+                lambda_c = float(
+                    find_lambda_for_df(
+                        jnp.asarray(Z, dtype=jnp.float64),
+                        jnp.asarray(P_custom, dtype=jnp.float64),
+                        target_df_c,
+                        jnp.asarray(weights, dtype=jnp.float64),
+                    )
+                )
+                lambda_origin_c = "df_target"
+                sel_method_c = "fixed_df"
+            else:
+                lambda_origin_c = "method_selected"
+                req = fit_method if fit_method in {"GCV", "REML", "ML"} else custom_spec.default_method
+                sel_method_c = str(req).upper()
+                try:
+                    if sel_method_c == "GCV":
+                        sel_res = _fast_gcv(Z, y, P_custom, weights)
+                    else:
+                        sel_res = _fast_reml(Z, y, P_custom, weights)
+                    lambda_c = float(np.clip(sel_res.lambda_opt, 1e-6, 1e6))
+                    criterion_c = float(sel_res.criterion_value)
+                except Exception:
+                    lambda_c = 1.0
+
+            edf_c = float(
+                effective_df(
+                    jnp.asarray(Z, dtype=jnp.float64),
+                    jnp.asarray(P_custom, dtype=jnp.float64),
+                    lambda_c,
+                    jnp.asarray(weights, dtype=jnp.float64),
+                )
+            )
+            X_c_end = current_col + n_cols_c
+            smooth_fits.append(
+                SmoothFitInfo(
+                    term_index=i,
+                    variable=smooth_term.variable,
+                    smoother=smooth_term.smoother,
+                    lambda_=lambda_c,
+                    edf=edf_c,
+                    penalty=jnp.asarray(P_custom, dtype=jnp.float64),
+                    basis_columns=(current_col, X_c_end),
+                    basis_smoother=smoother_type,
+                    selection_method=sel_method_c,
+                    criterion_value=criterion_c,
+                    order=int(custom_spec.default_order),
+                    lambda_origin=lambda_origin_c,
+                    cs_state={"custom_smoother": smoother_type, "state": custom_state},
+                    target_df=target_df_c,
+                )
+            )
+            current_col = X_c_end
+            continue
 
         # Store smooth fit info (pb / ps path), including basis metadata
         # required for schema-safe prediction after JSON load.
@@ -673,7 +753,12 @@ def update_smooth_lambdas(
             continue
         if smooth.lambda_origin == "df_target":
             smoother_kind = smooth.basis_smoother or smooth.smoother
-            if smooth.target_df is not None and smoother_kind in {"ps", "pb", "re"}:
+            from .custom_smoother import is_custom_smoother_registered
+
+            if smooth.target_df is not None and (
+                smoother_kind in {"ps", "pb", "re"}
+                or is_custom_smoother_registered(str(smoother_kind))
+            ):
                 start, end = smooth.basis_columns
                 ncols = end - start
                 X_smooth = X[:, start:end]
