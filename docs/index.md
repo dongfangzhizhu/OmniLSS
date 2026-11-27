@@ -14,12 +14,17 @@ architecture decisions, and development environment setup.
   fitting, prediction, and the 22 admitted `production_safe` families.
 - [Algorithm API](api/algorithms.md) documents `method="RS"`, `method="RS_JAX"`,
   `method="CG"`, and `method="auto"` routing.
+- [User API Reference](api/user-api.md) summarizes Formula DSL (`nu_formula`/`tau_formula`/dict/`DataFrame`),
+  `OmniLSSRegressor`, diagnostics (`plot`, `worm_plot`, `plot_centiles`, `LR_test`, `compare_models`),
+  and JAX-first custom extensions.
+- [Custom Extensions Guide](tutorials/tutorial-custom-extensions.md) shows how to define
+  15-line `JAXDistribution` families and `register_smoother` penalized smoothers.
 - [Configuration API](api/config.md) documents device-aware routing thresholds
   and configuration-file overrides.
 - [CG algorithm integrity validation](validation/cg-algorithm-integrity.md)
   records the current cross-derivative implementation status and release gates.
-- [Device method selection](benchmarks/device-method-selection.md) explains how
-  benchmark evidence is used before enabling automatic JAX routing thresholds.
+- [WP-1.4 R vs OmniLSS Benchmark Report](benchmarks/wp14-r-vs-omnilss-benchmark.md)
+  records live R 4.6.0 vs OmniLSS (`RS`, `RS_JAX`, and `batch_jax_rs_fit` `vmap`) accuracy and latency.
 
 ## Documentation maintenance policy
 

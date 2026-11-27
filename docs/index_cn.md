@@ -14,5 +14,8 @@ R `gamlss` 核心生态（11 个范围内 R 包 1,036/1,036 符号 100% 表面�
 - [平滑器与随机效应](tutorials/tutorial-smoothers_cn.md)：`pb`、`ps`、`cs`、`cy`、`lo`、`re`。
 - [预测与序列化](tutorials/tutorial-prediction_cn.md)：`predict_params`、`predict_quantiles`、JSON 往返。
 - [模型选择与诊断](tutorials/tutorial-model-selection_cn.md)：GAIC、LR/VC 检验、分位残差与蠕虫图。
+- [自定义分布与平滑器开发指南](tutorials/tutorial-custom-extensions_cn.md)：15 行 `JAXDistribution` 扩展与 `register_smoother`。
+- [用户级 API 参考](api/user-api_cn.md)：Formula DSL、`OmniLSSRegressor`、4 合 1 诊断图、`LR_test`/`compare_models` 与 JAX 扩展。
+- [WP-1.4 R vs OmniLSS 实测性能与精度对比报告](benchmarks/wp14-r-vs-omnilss-benchmark.md)：Live R 4.6.0 单模型与 `vmap` 批量拟合对比。
 - [R 一致性与 Golden 工件体系](tutorials/tutorial-r-consistency_cn.md)
 - [gRPC 与 HTTP 托管服务](tutorials/tutorial-grpc-serving_cn.md)

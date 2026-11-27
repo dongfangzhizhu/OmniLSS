@@ -180,7 +180,7 @@
 | **WP-1.1** | Phase 1 | `[x]` 已完成 | 统一 `gamlss` 多参数/字典公式与 DataFrame 预测、`ps`/`cs` EDF 对齐、`re(group)` 7 项能力准入、`OmniLSSRegressor` sklearn 全套契约与 `SummaryResult` 对齐排版（18 套测试 `367 passed, 0 skipped`） |
 | **WP-1.2** | Phase 1 | `[x]` 已完成 | 4 合 1 `plot()` 诊断面板、`Mixed`/`BI(bd>1)` 随机分位残差、多分组/因子与三次趋势 `worm_plot`、`plot_centiles` 生长曲线、`LR_test` & `compare_models`（9 套 `253 passed, 0 failed`） |
 | **WP-1.3** | Phase 1 | `[x]` 已完成 | JAX-First `CustomFamily`/`JAXDistribution`/`make_custom_family`（`RS`/`CG`/`MIXED`/`RS_JAX`/`JOINT`/`vmap` 全通）、`register_smoother` 扩展协议与双语教程（11 套 `156 passed, 0 failed`） |
-| **WP-1.4** | Phase 1 | `[ ]` 规划中 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包 |
+| **WP-1.4** | Phase 1 | `[x]` 已完成 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包（实测基准报告、双语文档/README/API 指南重构与 0.4.0 离线构包验收） |
 | **WP-2.1** | Phase 2 | `[ ]` 规划中 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎 |
 | **WP-2.2** | Phase 2 | `[ ]` 规划中 | 可解释平滑器 + 神经网络混合 Deep GAMLSS |
 | **WP-2.3** | Phase 2 | `[ ]` 规划中 | NumPyro / BlackJAX Laplace 热启动贝叶斯桥接 |
@@ -268,6 +268,26 @@
    - 新增 [omnilss/tests/test_wp13_custom_extensions.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp13_custom_extensions.py) + `test_wp03_stability_and_jax_cache.py`：**`10 passed, 0 failed`**（验证 2 参 `CustomNormal` 在 `RS` / `CG(full_hessian)` / `CG(irls_cross)` / `MIXED` / `RS_JAX` / `JOINT` 均精确对齐 `NO()` `g_dev=223.5242` 且 `LBFGS` 正常输出、`CustomLaplace` `batch_jax_rs_fit` `K=12` `jax.vmap` 批量拟合、3 参 Student-t 与 4 参 SHASH 自定义族、自定义 Fourier 平滑器 `df`/`GCV` + `newdata` 预测及子进程懒导入）；
    - 其余 9 套回归与契约测试（`test_ad_family_closure.py`、`test_jax_rs_core.py`、`test_jax_rs_batch.py`、`test_smoother_admission.py`、`test_smooth_fitting.py`、`test_prediction.py`、`test_wp04_import_perf_and_precision.py`、`test_p3_contracts.py`、`test_wp11_unified_api.py`）：**`146 passed, 5 skipped, 0 failed`**（共 11 套 **`156 passed, 0 failed`**，5 个跳测为原 JAX/batch 套件中的预设条件跳测）；
    - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=5997`**（`omnilss=5951`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check` 与 `contract_freeze.py --check` 全部通过（exit code `0`）。
+
+---
+
+## 八、 Phase 1（WP-1.4）实测与验收记录
+
+1. **R `gamlss` vs OmniLSS 实测基准套件与报告**：
+   - 新增 [benchmarks/wp14_r_vs_omnilss_benchmark.py](file:///D:/AI/my/githubprojs/OmniLSS/benchmarks/wp14_r_vs_omnilss_benchmark.py)，产出 [docs/benchmarks/wp14-r-vs-omnilss-benchmark.json](file:///D:/AI/my/githubprojs/OmniLSS/docs/benchmarks/wp14-r-vs-omnilss-benchmark.json) 与 [docs/benchmarks/wp14-r-vs-omnilss-benchmark.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/benchmarks/wp14-r-vs-omnilss-benchmark.md)；
+   - 环境：`Windows-10-10.0.26300-SP0`，Intel 20 逻辑核，Python `3.10.19` / NumPy `2.2.6` / SciPy `1.15.3` / JAX `0.6.2`（CPU `TFRT_CPU_0`），`R version 4.6.0 (2026-04-24 ucrt)` / `gamlss 5.5.0`；
+   - Track A（单模型 `y ~ x1 + x2`）：在 `n=20000` 上，`NO`（RS `2.28x` / `RS_JAX` warm `6.37x`，`|dDev|=4.72e-05`）、`GA`（`RS_JAX` warm `6.93x`，`|dDev|=1.39e-05`）、`PO`（`RS_JAX` warm `1.29x`，RS `|dDev|=3.25e-05`）、`WEI`（RS `2.02x` / `RS_JAX` warm `17.93x`，RS `|dDev|=1.67e-05`）；`TF` 3 参族 RS 与 R 对齐（`|dDev|=2.16e-04 / 4.54e-05 / 1.38e-04`），同时如实标注实验性 `RS_JAX` 单内步默认配置在 `TF` 上的偏差；
+   - Track B（面板批量 `batch_jax_rs_fit` `jax.vmap` vs R `for`-loop，`panel_n=100`）：`NO` 在 `K=100/500/1000` 达 `1,803.8 / 2,022.3 / 1,960.9 models/s`（**`5.0x / 5.1x / 4.9x`** 加速，`mean |dDev| <= 2.48e-05`）；`GA` 在 `K=100/500/1000` 达 `1,500.0 / 1,821.7 / 1,837.8 models/s`（**`5.7x / 6.7x / 6.7x`** 加速，`mean |dDev| <= 2.49e-05`）。
+2. **双语 README / PyPI 首页 / API 文档与发布验收同步**：
+   - 新增 [docs/api/user-api.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/api/user-api.md) 与 [docs/api/user-api_cn.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/api/user-api_cn.md)；
+   - 重构根级 [README.md](file:///D:/AI/my/githubprojs/OmniLSS/README.md)、[README_cn.md](file:///D:/AI/my/githubprojs/OmniLSS/README_cn.md) 与包级 [omnilss/README.md](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/README.md)、[omnilss/README_cn.md](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/README_cn.md)（清除过时的 "80+ Distribution Families" 与 "30-day stabilization" 描述，统一 146/22 分布矩阵与 0.06s 懒启动）；
+   - 同步更新 `docs/index.md`、`docs/index_cn.md`（修复失效的 `benchmarks/device-method-selection.md` 链接）、`mkdocs.yml`、`CHANGELOG.md`、`CHANGELOG_cn.md` 与 `docs/release/v0.1-acceptance.md`（第 14–15 项）。
+3. **离线构包与元数据校验**：
+   - `python -m build --no-isolation` 产出 `omnilss-0.4.0.tar.gz` 与 `omnilss-0.4.0-py3-none-any.whl`（327 个条目，确认包含 `omnilss/py.typed`、`omnilss/custom_family.py`、`omnilss/custom_smoother.py`），`twine check` 均 `PASSED`，构包临时目录已清理。
+4. **测试与门禁结果**：
+   - 新增 [omnilss/tests/test_wp14_benchmark_and_release.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp14_benchmark_and_release.py) 联跑 `test_v01_public_api.py`、`test_wp04_import_perf_and_precision.py`、`test_p3_contracts.py`、`test_e02_release_blockers.py`：**`26 passed, 0 failed`**；
+   - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
+   - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6001`**（`omnilss=5955`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`（R exports 1080 / matched 1039 / missing 41）、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
 
 
 

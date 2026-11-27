@@ -14,7 +14,7 @@
       "golden_manifest_sha256": "b4bdaebe5a7a62d687ff42469d6e56ee1297bc5685c4345aec88b956d2700365",
       "python_surface_sha256": "28e1af5c1673ab095d096860689aa7d611e268a31806664f604508f2e98148a8",
       "r_namespace_sha256": "b51a29f54229ba5860387759ddf95f670613e80c1c86ccd16e2ed564bfbe1c2f",
-      "test_suite_sha256": "798bf3249e0b1b5c8fd56b7e434a5ce4fc413fe97c95f819445a3cd0b0df4238"
+      "test_suite_sha256": "5b6fb90368c0a6adbd218de271e73c105d0c8447f93c8721ba4f44f2889ff600"
     },
     "ratchet_ok": true,
     "stats": {
@@ -73,7 +73,7 @@
       "command": "python tools/tiered_collection.py --mode collect --strict-skips --json",
       "ok": true,
       "totals": {
-        "collected": 5997,
+        "collected": 6001,
         "errors": 0,
         "failed": 0,
         "skipped": 0,
@@ -81,7 +81,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-11-27T12:01:41Z",
+  "generated_at_utc": "2026-11-27T12:28:25Z",
   "milestone": "M0",
   "notes": "M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.",
   "pinned_expected": {
@@ -125,7 +125,7 @@
   },
   "source": {
     "branch": "main",
-    "commit": "96d0b5bb88b533066afd3574e813ec5900476bae",
+    "commit": "37452c7be9e9302af4177ee36aef3b8e241f4f8b",
     "dirty": true
   },
   "tolerances": {

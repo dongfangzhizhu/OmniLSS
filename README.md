@@ -23,6 +23,12 @@
   - Smoothers & random effects: `pb`, `ps`, `cs`, `cy`, `pbm`/`pbo`/`pbp`/`pbz`/`pbc`/`pvc`, `fp`/`bfp`, `pp`, `pcat`, `ri`, `random`, `lo`/`gamlss_lo` (weighted local polynomial LOESS), `re`/`gamlss_re` (exact marginal ML/REML mixed effects), `scs`, plus thin-plate (`tps`) and tensor-product splines with GCV/REML/UBRE selection.
 - **Surrounding R Package Capabilities**:
   - Censoring (`gamlss.cens`), truncation (`gamlss.tr`), finite mixtures & NPML (`gamlss.mx`), additive learners (`gamlss.add`), spatial MRF/GMRF (`gamlss.spatial`), bootstrap/rolling/QR (`gamlss.foreach`), data diagnostics (`gamlss.prepdata`), and ggplot-style diagnostic data layers (`gamlss.ggplots`).
+- **Unified User API & Scikit-Learn Integration (`WP-1.1`)**:
+  - `gamlss()` supports `nu_formula`, `tau_formula`, dictionary `formula={"mu": ..., "sigma": ...}`, `pandas.DataFrame` training & prediction, fixed `offset(...)`, weighted `df_target` (`pb`, `ps`, `cs`), and 7-capability admitted `re(group)`.
+  - `OmniLSSRegressor` (`GAMLSSRegressor` alias) passes `sklearn.base.clone`, `Pipeline`, `GridSearchCV`, `cross_val_score`, `sample_weight`, `predict_quantiles`, and pickle-free JSON serialization; formatted `SummaryResult` tables and `.coef()`/`.fitted()` accessors are built in.
+- **Diagnostics, Interactive Visualization & Custom Extensions (`WP-1.2`, `WP-1.3`)**:
+  - 4-in-1 `plot()` diagnostic panel (`model.plot()`), vectorized `scipy.special.ndtri` randomized quantile residuals for `Mixed`/`BI(bd>1)`, multi-panel continuous & categorical `worm_plot` with van Buuren–Fredriks cubic diagnostics, `plot_centiles`, `LR_test`, and `compare_models`.
+  - 15-line JAX-first `JAXDistribution` / `make_custom_family` protocol working across `RS`, `CG`, `MIXED`, `RS_JAX`, `JOINT`, `LBFGS`, and batched `jax.vmap`, plus `register_smoother` for custom penalized bases ([Custom Extensions Guide](docs/tutorials/tutorial-custom-extensions.md)).
 - **ML & Production Extensions**:
   - Neural GAMLSS (`omnilss.deep`), scikit-learn `GAMLSSRegressor`, probabilistic scoring (`CRPS`, `log_score`, `DSS`, `interval_score`, PIT), JSON/pickle model persistence, and REST (`omnilss-server/`) + gRPC (`omnilss.api.grpc`) serving boundaries with fail-closed capability admission.
 
@@ -120,11 +126,20 @@ The local directories `R/`, `ondil/`, and `gamlss-python/` are gitignored upstre
 Performance claims must be generated from reproducible benchmark runs after passing numerical parity gates, separating cold (JIT compile) and warm (steady-state) timings and never extrapolating CPU measurements to GPU:
 
 ```bash
+python benchmarks/wp14_r_vs_omnilss_benchmark.py --out-dir docs/benchmarks
 python benchmarks/run_local_validation.py --quick
-python benchmarks/comprehensive_performance_test.py --quick --no-r --n-repeats 10
 ```
 
-See [`benchmarks/README.md`](benchmarks/README.md) for methodology.
+**Latest Live R 4.6.0 (`gamlss` 5.5.0) vs OmniLSS CPU float64 Summary** ([`docs/benchmarks/wp14-r-vs-omnilss-benchmark.md`](docs/benchmarks/wp14-r-vs-omnilss-benchmark.md)):
+
+| Scenario | R `gamlss` | OmniLSS `RS` | OmniLSS `RS_JAX` / `vmap` Warm | Deviance \|dDev\| vs R | Speedup vs R |
+|---|---:|---:|---:|---:|---:|
+| Single-Model `NO` (`n=20,000`) | 0.0900s | 0.0394s | 0.0141s (`RS_JAX`) | 4.72e-05 | **2.28x** (`RS`) / **6.37x** (`RS_JAX`) |
+| Single-Model `WEI` (`n=20,000`) | 0.4400s | 0.2176s | 0.0245s (`RS_JAX`) | 1.67e-05 | **2.02x** (`RS`) / **17.93x** (`RS_JAX`) |
+| Batch `NO` (`K=1,000` panels, `n=100`) | 2.5200s (`for`-loop) | — | 0.5100s (`1,960.9/s`) | 2.46e-05 (mean) | **4.9x** (`batch_jax_rs_fit`) |
+| Batch `GA` (`K=1,000` panels, `n=100`) | 3.6300s (`for`-loop) | — | 0.5441s (`1,837.8/s`) | 2.47e-05 (mean) | **6.7x** (`batch_jax_rs_fit`) |
+
+See [`benchmarks/README.md`](benchmarks/README.md) and [`docs/benchmarks/wp14-r-vs-omnilss-benchmark.md`](docs/benchmarks/wp14-r-vs-omnilss-benchmark.md) for full methodology and hardware tables.
 
 ## Service APIs
 
@@ -145,6 +160,8 @@ See [`docs/development/offline-dev-bootstrap-2026-05-17.md`](docs/development/of
 
 ## Key Documents
 
+- [User API Reference](docs/api/user-api.md) | [Custom Extensions Guide](docs/tutorials/tutorial-custom-extensions.md)
+- [WP-1.4 R vs OmniLSS Benchmark Report](docs/benchmarks/wp14-r-vs-omnilss-benchmark.md)
 - [Comprehensive Audit (2026-11-21, D2.270+)](docs/development/full-project-audit-2026-11-21.md)
 - [Master Development Plan](DEVELOPMENT_PLAN.md)
 - [Symbol Coverage Matrix](docs/development/r-symbol-coverage.md)

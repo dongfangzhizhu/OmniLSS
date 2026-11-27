@@ -16,7 +16,7 @@
     "placeholder": 0,
     "compat_alias": 1,
     "evidence_gap": 0,
-    "extra": 433
+    "extra": 450
   },
   "category_meaning": {
     "missing": "R 导出符号在 Python 侧没有任何 surface（surface 层为 missing）",
@@ -51,9 +51,27 @@
       "baseline_count": 0
     },
     "extra": {
-      "new": [],
+      "new": [
+        "CustomFamily",
+        "CustomSmootherSpec",
+        "GAMLSSRegressor",
+        "JAXDistribution",
+        "OmniLSSRegressor",
+        "family_to_jax_spec",
+        "list_custom_smoothers",
+        "make_custom_family",
+        "plot",
+        "plot_centiles",
+        "plot_centiles_interactive",
+        "register_family",
+        "register_smoother",
+        "unregister_family",
+        "unregister_smoother",
+        "worm_plot",
+        "worm_plot_interactive"
+      ],
       "resolved": [],
-      "current_count": 433,
+      "current_count": 450,
       "baseline_count": 433
     }
   },

@@ -78,15 +78,18 @@ nav:
       - Smoothers & Random Effects: tutorials/tutorial-smoothers.md
       - Prediction & Serialization: tutorials/tutorial-prediction.md
       - Model Selection & Diagnostics: tutorials/tutorial-model-selection.md
+      - Custom Distributions & Smoothers: tutorials/tutorial-custom-extensions.md
       - R Consistency & Golden Artifacts: tutorials/tutorial-r-consistency.md
       - gRPC & HTTP Serving: tutorials/tutorial-grpc-serving.md
   - API Reference:
+      - User API Reference: api/user-api.md
       - Algorithms: api/algorithms.md
       - Configuration: api/config.md
       - gRPC Boundary: api/grpc-boundary-phase0.md
       - Serving Runtime Prototype: api/serving-runtime-prototype.md
       - Monitoring Runtime Prototype: api/monitoring-runtime-prototype.md
   - Validation and Testing:
+      - WP-1.4 R vs OmniLSS Benchmark: benchmarks/wp14-r-vs-omnilss-benchmark.md
       - CG Algorithm Integrity: validation/cg-algorithm-integrity.md
       - Hessian Audit: reports/hessian_audit.md
       - Test Matrix: testing/test-matrix.md

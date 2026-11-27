@@ -7,9 +7,17 @@ All notable changes to Omni GAMLSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-11-21 (M0–M3 Closed / 100% In-Scope R Surface Coverage)
+## [Unreleased] - 2026-11-27 (Phase 0 & Phase 1 WP-1.1..WP-1.4 Complete)
 
 ### Added
+- **Phase 1 User-Facing API, Diagnostics, Extensions & Benchmark (`WP-1.1` ~ `WP-1.4`)**:
+  - Unified `gamlss()` Formula DSL supporting `nu_formula`, `tau_formula`, dictionary `formula={"mu": ..., "sigma": ...}`, `offset(...)`, `pandas.DataFrame` training/prediction, weighted `df_target` EDF alignment (`ps`, `cs`), full 7-capability admission for `re(group)`, `OmniLSSRegressor` (`GAMLSSRegressor` alias) sklearn compatibility (`clone`, `Pipeline`, `GridSearchCV`), formatted `SummaryResult.__str__`, and `.coef()`/`.fitted()` accessors (`WP-1.1`).
+  - Classic 4-in-1 `plot()` diagnostic panel (and `model.plot()`), vectorized `scipy.special.ndtri`/`ndtr` quantile residuals supporting `Mixed`/`BI(bd>1)` and `randomized`/`seed`, multi-panel continuous & categorical `worm_plot` with van Buuren–Fredriks cubic diagnostics, `plot_centiles` / `plot_centiles_interactive`, enhanced `LR_test` (`scipy.special.gammaincc` + noise guard), and `compare_models` / `gaic_weights` (`WP-1.2`).
+  - JAX-first custom extension protocols: `CustomFamily`, `JAXDistribution`, `make_custom_family`, `register_family`, `family_to_jax_spec` (working across `RS`, `CG`, `MIXED`, `RS_JAX`, `JOINT`, `LBFGS`, and `batch_jax_rs_fit` `vmap`), plus `CustomSmootherSpec` / `register_smoother` and bilingual developer guides (`WP-1.3`).
+  - Standardized live-R vs OmniLSS benchmark runner (`benchmarks/wp14_r_vs_omnilss_benchmark.py`) and audited report (`docs/benchmarks/wp14-r-vs-omnilss-benchmark.md`), `docs/api/user-api{,_cn}.md`, overhauled PyPI/root READMEs, and verified offline sdist/wheel + `twine check` packaging (`WP-1.4`).
+- **Phase 0 Statistical Rigor & JAX Performance Foundation (`WP-0.1` ~ `WP-0.5`)**:
+  - Fixed GCV/REML/PB-ML/IRLS weight propagation and joint smooth EDF (`WP-0.1`), randomized/mixed/binomial quantile residuals and JAX Hessian `vcov`/`rvcov` (`WP-0.2`), numerical link/Poisson guardrails, top-level cached JIT kernels eliminating `jax_rs_fit_core` recompilation, and `DeepGAMLSS` PRNG/BatchNorm fixes (`WP-0.3`).
+  - PEP 562 lazy package exports & `import omnilss` cold-start reduction to `0.0594s` (`WP-0.4`), plus end-to-end `offset(...)` and 16-family live-R 4.6.0 alignment matrix (`WP-0.5`).
 - **100% In-Scope R Symbol Surface Coverage (1,036 / 1,036 across 11 R packages)**:
   - Completed all 8 surrounding R packages (`gamlss.cens`, `gamlss.tr`, `gamlss.mx`, `gamlss.add`, `gamlss.spatial`, `gamlss.foreach`, `gamlss.prepdata`, `gamlss.ggplots`) with dedicated evidence modules and live-R consistency tests (D2.246–D2.266).
   - Closed the final 11 core `gamlss` symbols with live-R parity tests: `get_rqres`, `rqres_plot`, `fittedPlot`, `bp`, `gamlssNews` (D2.276), weighted local polynomial `gamlss_lo` and exact marginal ML/REML `re`/`gamlss_re` (D2.277), plus `calibration`, `stepGAIC_CH`, and `stepTGDAll_A` (D2.278).
