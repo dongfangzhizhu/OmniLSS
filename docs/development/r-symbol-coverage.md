@@ -12,7 +12,7 @@ Layer values are decoded in the `layer_legend` object of `r-symbol-coverage.json
 - R exported symbols: 1080 (in scope: 1036)
 - Python surface matched: 1039 / missing: 41
 - Family-linked symbols: 531 (dpqr kernels: 424)
-- Python-only public exports: 450
+- Python-only public exports: 459
 
 - **surface**: `missing` 41, `module_def` 223, `module_export` 102, `public_api` 538, `registry` 176
 - **kernel**: `compat_alias` 1, `experimental` 420, `implemented` 618, `missing` 41
@@ -132,7 +132,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | drop1All | gamlss | drop1All | public_api | implemented | tested | exported_api | 1 |
 | drop1TGD | gamlss | drop1TGD | public_api | implemented | tested | exported_api | 1 |
 | dtop | gamlss | dtop | public_api | implemented | tested | exported_api | 1 |
-| edf | gamlss | edf | public_api | implemented | r_consistency_test | exported_api | 27 |
+| edf | gamlss | edf | public_api | implemented | r_consistency_test | exported_api | 28 |
 | edfAll | gamlss | edfAll | public_api | implemented | tested | exported_api | 1 |
 | find.hyper | gamlss | find_hyper | public_api | implemented | tested | exported_api | 1 |
 | findPower | gamlss | findPower | public_api | implemented | tested | exported_api | 1 |
@@ -141,7 +141,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | fittedPlot | gamlss | fittedPlot | public_api | implemented | r_consistency_test | exported_api | 1 |
 | fp | gamlss | fp | public_api | implemented | tested | exported_api | 6 |
 | fv | gamlss | fv | public_api | implemented | tested | exported_api | 18 |
-| gamlss | gamlss | gamlss | public_api | implemented | r_consistency_test | exported_api | 255 |
+| gamlss | gamlss | gamlss | public_api | implemented | r_consistency_test | exported_api | 256 |
 | gamlss.control | gamlss | gamlss_control | public_api | implemented | r_consistency_test | exported_api | 46 |
 | gamlss.cs | gamlss | gamlss_cs | public_api | implemented | tested | exported_api | 3 |
 | gamlss.cy | gamlss | gamlss_cy | public_api | implemented | tested | exported_api | 1 |
@@ -195,7 +195,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | lpred | gamlss | lpred | public_api | implemented | r_consistency_test | exported_api | 2 |
 | numeric.deriv | gamlss | numeric_deriv | public_api | implemented | r_consistency_test | exported_api | 7 |
 | par.plot | gamlss | par_plot | public_api | implemented | tested | exported_api | 1 |
-| pb | gamlss | pb | public_api | implemented | r_consistency_test | exported_api | 51 |
+| pb | gamlss | pb | public_api | implemented | r_consistency_test | exported_api | 52 |
 | pb.control | gamlss | pb_control | public_api | implemented | tested | exported_api | 2 |
 | pbc | gamlss | pbc | public_api | implemented | tested | exported_api | 5 |
 | pbc.control | gamlss | pbc_control | public_api | implemented | tested | exported_api | 1 |
@@ -290,9 +290,9 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | Family.p | gamlss.dist | Family_p | public_api | implemented | tested | exported_api | 1 |
 | Family.q | gamlss.dist | Family_q | public_api | implemented | tested | exported_api | 1 |
 | Family.r | gamlss.dist | Family_r | public_api | implemented | r_consistency_test | exported_api | 1 |
-| GA | gamlss.dist | GA | public_api | implemented | r_consistency_test | production_safe | 67 |
+| GA | gamlss.dist | GA | public_api | implemented | r_consistency_test | production_safe | 68 |
 | GAF | gamlss.dist | GAF | public_api | experimental | r_consistency_test | blocked | 7 |
-| GAMLSS | gamlss.dist | GAMLSS | public_api | implemented | r_consistency_test | exported_api | 38 |
+| GAMLSS | gamlss.dist | GAMLSS | public_api | implemented | r_consistency_test | exported_api | 39 |
 | GB1 | gamlss.dist | GB1 | public_api | experimental | r_consistency_test | blocked | 5 |
 | GB2 | gamlss.dist | GB2 | public_api | experimental | r_consistency_test | blocked | 13 |
 | GEOM | gamlss.dist | GEOM | public_api | implemented | r_consistency_test | production_safe | 6 |
@@ -324,7 +324,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | NBI | gamlss.dist | NBI | public_api | implemented | r_consistency_test | production_safe | 21 |
 | NBII | gamlss.dist | NBII | public_api | implemented | r_consistency_test | production_safe | 13 |
 | NET | gamlss.dist | NET | public_api | implemented | r_consistency_test | production_safe | 15 |
-| NO | gamlss.dist | NO | public_api | implemented | r_consistency_test | production_safe | 193 |
+| NO | gamlss.dist | NO | public_api | implemented | r_consistency_test | production_safe | 194 |
 | NO2 | gamlss.dist | NO2 | public_api | implemented | r_consistency_test | production_safe | 9 |
 | NOF | gamlss.dist | NOF | public_api | experimental | r_consistency_test | blocked | 5 |
 | PARETO | gamlss.dist | PARETO | public_api | experimental | r_consistency_test | blocked | 7 |
@@ -336,7 +336,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | PE2 | gamlss.dist | PE2 | public_api | experimental | r_consistency_test | blocked | 11 |
 | PIG | gamlss.dist | PIG | public_api | experimental | r_consistency_test | blocked | 15 |
 | PIG2 | gamlss.dist | PIG2 | public_api | experimental | r_consistency_test | blocked | 5 |
-| PO | gamlss.dist | PO | public_api | implemented | r_consistency_test | production_safe | 46 |
+| PO | gamlss.dist | PO | public_api | implemented | r_consistency_test | production_safe | 47 |
 | RG | gamlss.dist | RG | public_api | implemented | r_consistency_test | production_safe | 8 |
 | RGE | gamlss.dist | RGE | public_api | experimental | r_consistency_test | blocked | 7 |
 | SEP | gamlss.dist | SEP | public_api | experimental | r_consistency_test | blocked | 6 |
@@ -363,7 +363,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | TF2 | gamlss.dist | TF2 | public_api | experimental | r_consistency_test | blocked | 7 |
 | VSICHEL | gamlss.dist | VSICHEL | module_def | implemented | tested | internal | 1 |
 | WARING | gamlss.dist | WARING | public_api | experimental | r_consistency_test | blocked | 7 |
-| WEI | gamlss.dist | WEI | public_api | implemented | r_consistency_test | production_safe | 16 |
+| WEI | gamlss.dist | WEI | public_api | implemented | r_consistency_test | production_safe | 17 |
 | WEI2 | gamlss.dist | WEI2 | public_api | experimental | r_consistency_test | blocked | 11 |
 | WEI3 | gamlss.dist | WEI3 | public_api | experimental | r_consistency_test | blocked | 9 |
 | YULE | gamlss.dist | YULE | public_api | experimental | r_consistency_test | blocked | 7 |
@@ -1132,7 +1132,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | Kumaraswamy | gamlss2 | - | missing | missing | unverified | not_available | 0 |
 | MN | gamlss2 | - | missing | missing | unverified | not_available | 3 |
 | OL | gamlss2 | - | missing | missing | unverified | not_available | 0 |
-| RS | gamlss2 | - | missing | missing | unverified | not_available | 113 |
+| RS | gamlss2 | - | missing | missing | unverified | not_available | 114 |
 | Rsq | gamlss2 | Rsq | module_export | implemented | r_consistency_test | internal | 1 |
 | available_families | gamlss2 | - | missing | missing | unverified | not_available | 0 |
 | bamlss2 | gamlss2 | - | missing | missing | unverified | not_available | 0 |
@@ -1171,12 +1171,13 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 
 ## Python-only public exports
 
-450 names exported from `omnilss.__all__` have no R counterpart; they are Python-side additions (dataclasses, backends, utilities), not coverage gaps. The JSON artifact lists them all.
+459 names exported from `omnilss.__all__` have no R counterpart; they are Python-side additions (dataclasses, backends, utilities), not coverage gaps. The JSON artifact lists them all.
 
 - `AIC`
 - `AcfData`
 - `BINOMIAL`
 - `BI_LIST`
+- `BatchLambdaPathResult`
 - `BetaFamily`
 - `BinomialFamily`
 - `BivarGrid`
@@ -1186,6 +1187,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 - `BoxCoxPowerExponentialFamily`
 - `BoxCoxTFamily`
 - `BucketSpec`
+- `BucketedBatchStats`
 - `CAPABILITY_MATRIX_VERSION`
 - `COUNTS`
 - `CSSpline`
@@ -1211,6 +1213,4 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 - `CentilesFanResult`
 - `CentilesResult`
 - `CentilesSplitCoverageResult`
-- `CentilesSplitPanel`
-- `CentilesSplitResult`
-- ... 410 more in the JSON artifact
+- ... 419 more in the JSON artifact

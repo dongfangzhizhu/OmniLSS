@@ -5,16 +5,16 @@
     "current_counts": {
       "compat_alias": 1,
       "evidence_gap": 0,
-      "extra": 433,
+      "extra": 450,
       "missing": 41,
       "placeholder": 0
     },
     "diff_ok": true,
     "provenance": {
       "golden_manifest_sha256": "b4bdaebe5a7a62d687ff42469d6e56ee1297bc5685c4345aec88b956d2700365",
-      "python_surface_sha256": "28e1af5c1673ab095d096860689aa7d611e268a31806664f604508f2e98148a8",
+      "python_surface_sha256": "e22f813add2a1ca56735c77bd27a94c03bb4eab9fb198aa6a31351ce0a9df33d",
       "r_namespace_sha256": "b51a29f54229ba5860387759ddf95f670613e80c1c86ccd16e2ed564bfbe1c2f",
-      "test_suite_sha256": "5b6fb90368c0a6adbd218de271e73c105d0c8447f93c8721ba4f44f2889ff600"
+      "test_suite_sha256": "f6ae7eeab99bc75f671edec31787ed1992ec0f5f760ec9c188604c9a72a73e98"
     },
     "ratchet_ok": true,
     "stats": {
@@ -73,7 +73,7 @@
       "command": "python tools/tiered_collection.py --mode collect --strict-skips --json",
       "ok": true,
       "totals": {
-        "collected": 6001,
+        "collected": 6010,
         "errors": 0,
         "failed": 0,
         "skipped": 0,
@@ -81,7 +81,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-11-27T12:28:25Z",
+  "generated_at_utc": "2026-11-27T12:53:52Z",
   "milestone": "M0",
   "notes": "M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.",
   "pinned_expected": {
@@ -125,7 +125,7 @@
   },
   "source": {
     "branch": "main",
-    "commit": "37452c7be9e9302af4177ee36aef3b8e241f4f8b",
+    "commit": "94f91ffbb86f51f02d3ea4771436c6bf11056de3",
     "dirty": true
   },
   "tolerances": {

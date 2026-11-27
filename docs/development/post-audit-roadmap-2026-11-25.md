@@ -181,7 +181,7 @@
 | **WP-1.2** | Phase 1 | `[x]` 已完成 | 4 合 1 `plot()` 诊断面板、`Mixed`/`BI(bd>1)` 随机分位残差、多分组/因子与三次趋势 `worm_plot`、`plot_centiles` 生长曲线、`LR_test` & `compare_models`（9 套 `253 passed, 0 failed`） |
 | **WP-1.3** | Phase 1 | `[x]` 已完成 | JAX-First `CustomFamily`/`JAXDistribution`/`make_custom_family`（`RS`/`CG`/`MIXED`/`RS_JAX`/`JOINT`/`vmap` 全通）、`register_smoother` 扩展协议与双语教程（11 套 `156 passed, 0 failed`） |
 | **WP-1.4** | Phase 1 | `[x]` 已完成 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包（实测基准报告、双语文档/README/API 指南重构与 0.4.0 离线构包验收） |
-| **WP-2.1** | Phase 2 | `[ ]` 规划中 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎 |
+| **WP-2.1** | Phase 2 | `[x]` 已完成 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎（惩罚 IRLS / 固定形状分桶 / 分块 `scan` / `vmap(scan)` 暖启动路径与 `fit_panel_gamlss`） |
 | **WP-2.2** | Phase 2 | `[ ]` 规划中 | 可解释平滑器 + 神经网络混合 Deep GAMLSS |
 | **WP-2.3** | Phase 2 | `[ ]` 规划中 | NumPyro / BlackJAX Laplace 热启动贝叶斯桥接 |
 | **WP-2.4** | Phase 2 | `[ ]` 规划中 | 精算定价与医疗生长曲线/能源预测行业方案 & JOSS 论文草稿 |
@@ -288,6 +288,31 @@
    - 新增 [omnilss/tests/test_wp14_benchmark_and_release.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp14_benchmark_and_release.py) 联跑 `test_v01_public_api.py`、`test_wp04_import_perf_and_precision.py`、`test_p3_contracts.py`、`test_e02_release_blockers.py`：**`26 passed, 0 failed`**；
    - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
    - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6001`**（`omnilss=5955`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`（R exports 1080 / matched 1039 / missing 41）、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
+
+---
+
+## 九、 Phase 2（WP-2.1）实测与验收记录
+
+1. **惩罚 IRLS 内核与零权重填充掩码（[omnilss/src/omnilss/algorithms/jax_rs_core.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/jax_rs_core.py)）**：
+   - 保持现有 7 字段 `JaxRSResult` 与 `_COMPILED_RS_KERNELS` 6 元组缓存键不变的前提下，改造 `_default_init_etas(..., obs_weights=...)` 及最终 `betas`/`eta_clip_ratio` 按 `obs_weights > 0` 掩码归零尾部填充观测；
+   - 新增 `_irls_step_penalized_inline`（求解 $(X^\top W X + P_k + \text{ridge}\,I)\beta = X^\top W z$）、`_compute_penalized_edf`、`PenalizedJaxRSResult` 与 `jax_rs_fit_penalized_core`（支持惩罚偏差递减步长回溯，并同步通过可选 `penalties` 参数接入 `jax_rs_fit_core`）。
+2. **分桶编译、异构惩罚 `vmap`、分块 `lax.scan` 与暖启动平滑路径（[omnilss/src/omnilss/algorithms/jax_rs_batch.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/jax_rs_batch.py)）**：
+   - 将 `_get_compiled_batch_kernel` 升级为动态接收 `init_etas_batch`，确保冷/暖启动复用同一 XLA 编译条目；新增 `_get_compiled_penalized_batch_kernel` 支持同批 `jax.vmap` 内各模型独立异构平滑惩罚矩阵 $P_{i,k}$；
+   - 新增分块 `jax.lax.scan` 调度（`chunk_size` 控制显存/编译上限）；
+   - 新增 `batch_jax_rs_fit_bucketed`（`BucketedBatchStats`、默认 2 的幂次填充桶 `(16, 32, ..., 8192)`、`y_i[0]` 同支撑集安全填充 + 零权重屏蔽，并将完整观测切片返回）；
+   - 新增 `batch_jax_rs_lambda_path`（`BatchLambdaPathResult`），以单个 `jax.vmap(jax.lax.scan)` 图按降序 $\lambda$ 网格前向暖启动求整条正则化路径，支持 XLA 内置 `GCV` / `AIC` / `BIC` / `GAIC` 选择。
+3. **高层面板与分组公式引擎 & 顶层懒导出（[omnilss/src/omnilss/algorithms/panel_batch.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/panel_batch.py)、`jax_rs_integration.py`、`__init__.py`）**：
+   - 新增 `fit_panel_gamlss` 与 `PanelBatchResult`（`summary()`、`to_records()`、`to_dict()`、`get_group()`、`predict_params()`），原生支持长表 `group_col` 与分组字典列表、基于 `SciPy BSpline.design_matrix` 的高效 B 样条、`pb()`/`ps()`/`s()`、`warm_start="global"` 池化热启动，以及 WP-1.3 `JAXDistribution` 自定义分布族；
+   - 将 `gamlss_rs_jax_batch` 升级为通过共享冷启动准备与 `batch_jax_rs_fit_bucketed` 的真正批量 `vmap` 路径（`k_models > 1` 零逐模型回调）；
+   - 在 `omnilss/__init__.py` 新增 9 个 WP-2.1 懒导出符号并保持 `import omnilss` 零 `jax`/`pandas` 预加载。
+4. **万级面板基准（[benchmarks/wp21_panel_scale_benchmark.py](file:///D:/AI/my/githubprojs/OmniLSS/benchmarks/wp21_panel_scale_benchmark.py) -> [docs/benchmarks/wp21-panel-scale-benchmark.md](file:///D:/AI/my/githubprojs/OmniLSS/docs/benchmarks/wp21-panel-scale-benchmark.md)）**：
+   - **Scenario 1（定长分块 `vmap`，`chunk_size=512`, `n=50`, CPU）**：`NO`（`K=10,000`）稳态 **`3.3493s` / `2,985.7 models/s`**（`100.0%` 收敛）；`GA`（`K=10,000`）稳态 **`4.1020s` / `2,437.8 models/s`**（`100.0%` 收敛）；
+   - **Scenario 2（变长分桶编译，`K=2,000`, $n_g \sim \text{Uniform}(20, 220)$）**：4 个固定桶 `[32, 64, 128, 256]`，`NO` 填充效率 **`70.3%`**、稳态 **`0.8665s` / `2,308.2 models/s`**；`GA` 填充效率 **`70.6%`**、稳态 **`1.1001s` / `1,818.0 models/s`**（均为 `100.0%` 收敛）；
+   - **Scenario 3（惩罚 `pb(t)` 12 列基 + `vmap(scan)` 6 点 GCV 路径）**：`K=1,000` 组（合计 **`6,000`** 次惩罚 GAMLSS 拟合）稳态 **`1.3244s`**（**`755.0 groups/s` / `4,530.3 fits/s`**，`100.0%` 收敛）。
+5. **测试与门禁结果**：
+   - 新增 [omnilss/tests/test_wp21_batch_panel_engine.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp21_batch_panel_engine.py)（9 项，含 10,000 模型分块测试、变长分桶、异构惩罚、`vmap(scan)` $\lambda$ 路径、长表 `fit_panel_gamlss` + 自定义族及懒加载子进程校验）联跑 `test_wp03` / `test_jax_rs_core` / `test_jax_rs_batch` / `test_wp04` / `test_wp13` / `test_p3_contracts`：**`90 passed, 5 skipped, 0 failed`**（5 个跳测为 `test_jax_rs_core.py` 既定条件跳过）；
+   - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
+   - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6010`**（`omnilss=5964`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
 
 
 

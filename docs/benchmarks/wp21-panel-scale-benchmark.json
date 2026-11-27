@@ -1,0 +1,166 @@
+{
+  "benchmark": "wp21-panel-scale-benchmark",
+  "environment": {
+    "timestamp_utc": "2026-11-27T12:50:38.330635+00:00",
+    "os": "Windows-10-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",
+    "cpu_count": 20,
+    "python": "3.10.19",
+    "numpy": "2.2.6",
+    "scipy": "1.15.3",
+    "jax": "0.6.2",
+    "jax_backend": "cpu",
+    "jax_devices": [
+      "cpu:cpu"
+    ],
+    "jax_x64": true
+  },
+  "scenario1_fixed_chunked_vmap": [
+    {
+      "family": "NO",
+      "k_models": 100,
+      "n_obs": 50,
+      "chunk_size": 512,
+      "cold_s": 0.8009643000004871,
+      "warm_s": 0.03177830000004178,
+      "models_per_sec": 3146.801433678596,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "NO",
+      "k_models": 1000,
+      "n_obs": 50,
+      "chunk_size": 512,
+      "cold_s": 1.4157818999992742,
+      "warm_s": 0.33522199999970326,
+      "models_per_sec": 2983.0977680488904,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "NO",
+      "k_models": 5000,
+      "n_obs": 50,
+      "chunk_size": 512,
+      "cold_s": 2.7178530000001047,
+      "warm_s": 1.710260500000004,
+      "models_per_sec": 2923.531239831586,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "NO",
+      "k_models": 10000,
+      "n_obs": 50,
+      "chunk_size": 512,
+      "cold_s": 4.381777700000384,
+      "warm_s": 3.3493477000001803,
+      "models_per_sec": 2985.655983103654,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "GA",
+      "k_models": 100,
+      "n_obs": 50,
+      "chunk_size": 512,
+      "cold_s": 0.7634636000002502,
+      "warm_s": 0.04224839999915275,
+      "models_per_sec": 2366.9535414833554,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "GA",
+      "k_models": 1000,
+      "n_obs": 50,
+      "chunk_size": 512,
+      "cold_s": 1.1930059999995137,
+      "warm_s": 0.38359980000041105,
+      "models_per_sec": 2606.8835280908083,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "GA",
+      "k_models": 5000,
+      "n_obs": 50,
+      "chunk_size": 512,
+      "cold_s": 2.539415899999767,
+      "warm_s": 2.0183490999997957,
+      "models_per_sec": 2477.272142861959,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "GA",
+      "k_models": 10000,
+      "n_obs": 50,
+      "chunk_size": 512,
+      "cold_s": 4.681279700000232,
+      "warm_s": 4.1020010000002,
+      "models_per_sec": 2437.8346080363003,
+      "converged_pct": 100.0
+    }
+  ],
+  "scenario2_bucketed_heterogeneous": [
+    {
+      "family": "NO",
+      "k_models": 2000,
+      "min_n": 20,
+      "max_n": 220,
+      "buckets_used": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "n_kernel_groups": 4,
+      "padding_efficiency": 0.7034485348493252,
+      "cold_s": 7.59374680000019,
+      "warm_s": 0.8664849500005403,
+      "models_per_sec": 2308.176270111504,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "GA",
+      "k_models": 2000,
+      "min_n": 20,
+      "max_n": 220,
+      "buckets_used": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "n_kernel_groups": 4,
+      "padding_efficiency": 0.7064298002484947,
+      "cold_s": 5.219917399999758,
+      "warm_s": 1.1001046500000484,
+      "models_per_sec": 1818.0088594297933,
+      "converged_pct": 100.0
+    }
+  ],
+  "scenario3_penalized_lambda_path": [
+    {
+      "family": "NO",
+      "k_models": 100,
+      "n_obs": 80,
+      "n_basis_cols": 12,
+      "n_lambdas": 6,
+      "total_fits": 600,
+      "cold_s": 1.4741191999992225,
+      "warm_s": 0.1309062499999527,
+      "groups_per_sec": 763.905466698772,
+      "fits_per_sec": 4583.432800192632,
+      "converged_pct": 100.0
+    },
+    {
+      "family": "NO",
+      "k_models": 1000,
+      "n_obs": 80,
+      "n_basis_cols": 12,
+      "n_lambdas": 6,
+      "total_fits": 6000,
+      "cold_s": 3.505489999999554,
+      "warm_s": 1.3244273000000248,
+      "groups_per_sec": 755.0433308041756,
+      "fits_per_sec": 4530.259984825054,
+      "converged_pct": 100.0
+    }
+  ]
+}
