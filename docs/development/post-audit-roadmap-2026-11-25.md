@@ -183,7 +183,7 @@
 | **WP-1.4** | Phase 1 | `[x]` 已完成 | R vs OmniLSS CPU/GPU/Batch Benchmark 报告与 v0.1 发布包（实测基准报告、双语文档/README/API 指南重构与 0.4.0 离线构包验收） |
 | **WP-2.1** | Phase 2 | `[x]` 已完成 | 万级队列 `vmap` 批量平滑与加性 GAMLSS 引擎（惩罚 IRLS / 固定形状分桶 / 分块 `scan` / `vmap(scan)` 暖启动路径与 `fit_panel_gamlss`） |
 | **WP-2.2** | Phase 2 | `[x]` 已完成 | 可解释平滑器 + 神经网络混合 Deep GAMLSS（`TabularResNet`、`WideDeepGAMLSS` 两阶段热启动、正交正则与多家族验证） |
-| **WP-2.3** | Phase 2 | `[ ]` 规划中 | NumPyro / BlackJAX Laplace 热启动贝叶斯桥接 |
+| **WP-2.3** | Phase 2 | `[x]` 已完成 | NumPyro / BlackJAX Laplace 热启动贝叶斯桥接（平滑 GMRF 先验、纯 JAX 预条件 HMC 与双引擎导出接口） |
 | **WP-2.4** | Phase 2 | `[ ]` 规划中 | 精算定价与医疗生长曲线/能源预测行业方案 & JOSS 论文草稿 |
 
 ---
@@ -333,6 +333,24 @@
    - 联跑 `test_deep_gamlss.py`、`test_deep_optional_dependency.py`、`test_wp03_stability_and_jax_cache.py`、`test_wp04_import_perf_and_precision.py` 与 `test_p3_contracts.py`：**`38 passed, 0 failed`**；
    - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
    - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6017`**（`omnilss=5971`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
+
+---
+
+## 十一、 Phase 2（WP-2.3）实测与验收记录
+
+1. **贝叶斯对数后验规范与 Smooth GMRF 先验提取（[omnilss/src/omnilss/bayes.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/bayes.py)）**：
+   - 复用 `vcov_gamlss.py` 的 `_flatten_coefficients` 与 `_extract_vcov_context`，将设计矩阵、权重、偏置项 `offset(...)`、固定参数与平滑惩罚二次型 $\lambda P_k$ 无缝封装为 `BayesianModelSpec` 与可微分 `loglik_fn` / `log_prior_fn` / `log_posterior_fn`（支持自动探测归一化 `family.d(log=True)` 与 `-0.5 * g_dev_inc` 回退及边界 `-inf` 护栏）。
+2. **MAP 牛顿精化与 Laplace 高斯后验 + 纯 JAX 预条件 HMC**：
+   - 新增 `laplace_approximation()` 与 `LaplacePosterior`（从频率派 RS 解出发执行带线搜索的 `jax.hessian` 阻尼牛顿精化、计算对称协方差、Cholesky 因子及对数边际似然 `log_evidence`，提供 `sample()`、`credible_intervals()` 与 `predict_posterior_params()`）；
+   - 新增基于 Laplace Cholesky 白化的纯 JAX 多链 `sample_hmc()` 与 `PosteriorSamples`（`jax.vmap` 并行链 + `jax.lax.scan` 蛙跳积分 + 预热期 Robbins-Monro 步长自适应，内置 split-$\hat{R}$ 与 FFT Geyer ESS 诊断、`predict_posterior_quantiles()` 与 `to_arviz_dict()`）。
+3. **NumPyro / BlackJAX 一键桥接、模型方法与可选 extra 接线**：
+   - 新增 `to_blackjax_logdensity()`（`BlackJAXBridge`，支持原始/白化双空间 `logdensity_fn`、Laplace 逆质量矩阵与 `run_nuts()`）与 `to_numpyro_model()`（`NumPyroBridge`，含平滑 `numpyro.factor` 与 `init_to_value` MAP 初值、及 `sample_nuts()`）和统一入口 `sample_posterior(backend="auto"|"jax_hmc"|"laplace"|"numpyro"|"blackjax")`；
+   - 在 [model.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/model.py) 新增 `GAMLSSModel.{laplace_approximation, sample_posterior, to_numpyro_model, to_blackjax_logdensity}` 4 个懒调用方法，在 [omnilss/pyproject.toml](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/pyproject.toml) 新增 `bayes` extra，在 [omnilss/__init__.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/__init__.py) 新增 11 项懒导出且保持零 `jax`/`numpyro`/`blackjax` 预加载。
+4. **测试与门禁结果**：
+   - 新增 [omnilss/tests/test_wp23_bayesian_bridge.py](file:///D:/AI/my/githubprojs/OmniLSS/omnilss/tests/test_wp23_bayesian_bridge.py)（6 项：验证平直先验精确对齐 `vcov`/`coef`、共轭正态先验精确后验精度、平滑 `pb(x)` GMRF 先验、正态/偏态 `GA` 多链 HMC 收敛 `Rhat < 1.08` & `ESS > 30`、带偏置+权重 `PO` / 3 参 `TF` / WP-1.3 `JAXDistribution`、BlackJAX 白化梯度归零与依赖检查及 NumPyro 生成追踪桩与懒导入隔离）；
+   - 联跑 `test_wp02_residuals_vcov.py`、`test_wp04_import_perf_and_precision.py`、`test_p3_contracts.py` 与 `test_wp14_benchmark_and_release.py`：**`28 passed, 0 failed`**；
+   - 子项目实跑（`tools/tiered_collection.py --tier omnilss-server --tier omnilss-pro --mode run`）：`omnilss-server=11`、`omnilss-pro=25`（`errors=0, failed=0, skipped=1, result: OK`）；
+   - 4 层收集门禁（`tools/tiered_collection.py --mode collect --strict-skips`）：**`collected=6023`**（`omnilss=5977`, `omnilss-server=11`, `omnilss-pro=25`, `benchmarks=10`），`errors=0, skipped=0, failed=0`；`milestone_manifest.py --check`、`generate_symbol_coverage.py --check`、`coverage_diff_report.py`、`contract_freeze.py --check` 与 `highfreq_family_freeze.py --check` 全部 `result: OK`（exit code `0`）。
 
 
 

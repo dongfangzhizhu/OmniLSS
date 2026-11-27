@@ -16,7 +16,7 @@
     "placeholder": 0,
     "compat_alias": 1,
     "evidence_gap": 0,
-    "extra": 459
+    "extra": 470
   },
   "category_meaning": {
     "missing": "R 导出符号在 Python 侧没有任何 surface（surface 层为 missing）",
@@ -53,20 +53,27 @@
     "extra": {
       "new": [
         "BatchLambdaPathResult",
+        "BayesianModelSpec",
+        "BlackJAXBridge",
         "BucketedBatchStats",
         "CustomFamily",
         "CustomSmootherSpec",
         "GAMLSSRegressor",
         "JAXDistribution",
+        "LaplacePosterior",
+        "NumPyroBridge",
         "OmniLSSRegressor",
         "PanelBatchResult",
         "PenalizedJaxRSResult",
+        "PosteriorSamples",
         "batch_jax_rs_fit",
         "batch_jax_rs_fit_bucketed",
         "batch_jax_rs_lambda_path",
+        "build_bayesian_spec",
         "family_to_jax_spec",
         "fit_panel_gamlss",
         "gamlss_rs_jax_batch",
+        "laplace_approximation",
         "list_custom_smoothers",
         "make_custom_family",
         "plot",
@@ -74,13 +81,17 @@
         "plot_centiles_interactive",
         "register_family",
         "register_smoother",
+        "sample_hmc",
+        "sample_posterior",
+        "to_blackjax_logdensity",
+        "to_numpyro_model",
         "unregister_family",
         "unregister_smoother",
         "worm_plot",
         "worm_plot_interactive"
       ],
       "resolved": [],
-      "current_count": 459,
+      "current_count": 470,
       "baseline_count": 433
     }
   },

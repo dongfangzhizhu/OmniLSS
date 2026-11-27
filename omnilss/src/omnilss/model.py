@@ -527,3 +527,27 @@ class GAMLSSModel:
         from .centilesPLOT import plot_centiles as _plot_centiles_fn
 
         return _plot_centiles_fn(self, xvar=xvar, **kwargs)
+
+    def laplace_approximation(self, **kwargs: Any) -> Any:
+        """Compute a Newton-polished Laplace Gaussian posterior approximation."""
+        from .bayes import laplace_approximation as _laplace_fn
+
+        return _laplace_fn(self, **kwargs)
+
+    def sample_posterior(self, **kwargs: Any) -> Any:
+        """Draw Bayesian posterior samples via JAX HMC / Laplace / NumPyro / BlackJAX."""
+        from .bayes import sample_posterior as _sample_post_fn
+
+        return _sample_post_fn(self, **kwargs)
+
+    def to_numpyro_model(self, **kwargs: Any) -> Any:
+        """Export this fitted model into a NumPyro generative model with MAP init."""
+        from .bayes import to_numpyro_model as _to_numpyro_fn
+
+        return _to_numpyro_fn(self, **kwargs)
+
+    def to_blackjax_logdensity(self, **kwargs: Any) -> Any:
+        """Export this fitted model into a BlackJAX log-density and Laplace mass matrix."""
+        from .bayes import to_blackjax_logdensity as _to_blackjax_fn
+
+        return _to_blackjax_fn(self, **kwargs)
