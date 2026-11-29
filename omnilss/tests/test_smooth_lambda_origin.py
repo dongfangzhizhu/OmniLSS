@@ -51,18 +51,18 @@ def test_user_fixed_lambda_origin(smooth, smooth_data) -> None:
     assert fits[0].lambda_ is not None
 
 
-@pytest.mark.parametrize("smooth", ["pb(x, df=5)", "ps(x, df=5)"])
+@pytest.mark.parametrize("smooth", ["pb(x, df=5)", "ps(x, df=5)", "ps(x)"])
 def test_df_target_lambda_origin(smooth, smooth_data) -> None:
-    """Target df in the formula -> lambda_origin == df_target."""
+    """Target df (or bare R-compatible ps(x) default df=3) -> lambda_origin == df_target."""
     model = gamlss(f"y ~ {smooth}", family="NO", data=smooth_data)
     fits = _smooth_fits(model)
     assert len(fits) == 1
     assert fits[0].lambda_origin == "df_target"
 
 
-@pytest.mark.parametrize("smooth", ["pb(x)", "ps(x)"])
+@pytest.mark.parametrize("smooth", ["pb(x)", "s(x, bs='ps', method='ML')"])
 def test_method_selected_lambda_origin(smooth, smooth_data) -> None:
-    """No df/lambda given -> lambda_origin == method_selected."""
+    """Automatic pb(x) or s(..., bs='ps', method='ML') -> lambda_origin == method_selected."""
     model = gamlss(f"y ~ {smooth}", family="NO", data=smooth_data)
     fits = _smooth_fits(model)
     assert len(fits) == 1
@@ -123,8 +123,9 @@ def test_lambda_update_preserves_origin(smooth_data) -> None:
     [
         ("y ~ ps(x, df=5)", "df_target"),
         ("y ~ ps(x, df=10)", "df_target"),
+        ("y ~ ps(x)", "df_target"),
         ("y ~ ps(x, lambda=0.8)", "user_fixed"),
-        ("y ~ ps(x)", "method_selected"),
+        ("y ~ s(x, bs='ps', method='ML')", "method_selected"),
     ],
 )
 def test_ps_lambda_lifecycle_distinct(
@@ -132,17 +133,19 @@ def test_ps_lambda_lifecycle_distinct(
 ) -> None:
     """ps df/lambda inputs must produce distinct, preserved lambda values."""
     models = {
+        "df3": gamlss("y ~ ps(x)", family="NO", data=smooth_data),
         "df5": gamlss("y ~ ps(x, df=5)", family="NO", data=smooth_data),
         "df10": gamlss("y ~ ps(x, df=10)", family="NO", data=smooth_data),
         "lamb": gamlss("y ~ ps(x, lambda=0.8)", family="NO", data=smooth_data),
-        "auto": gamlss("y ~ ps(x)", family="NO", data=smooth_data),
+        "auto": gamlss("y ~ s(x, bs='ps', method='ML')", family="NO", data=smooth_data),
     }
     lambdas = {
         name: _smooth_fits(m)[0].lambda_ for name, m in models.items()
     }
     # Distinct inputs yield distinct managed lambdas (no silent GCV overwrite).
     assert len(set(lambdas.values())) == len(lambdas), lambdas
-    # df_target EDF tracks the requested df (R semantics: edf = df + 2).
+    # df_target EDF tracks the requested df (R semantics: edf = df + 2; default df=3 -> 5).
+    assert abs(_smooth_fits(models["df3"])[0].edf - 5.0) < 1e-3
     assert abs(_smooth_fits(models["df5"])[0].edf - 7.0) < 1e-3
     assert abs(_smooth_fits(models["df10"])[0].edf - 12.0) < 1e-3
     # user_fixed lambda is the exact value requested.

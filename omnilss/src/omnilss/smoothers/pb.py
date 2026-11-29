@@ -222,29 +222,29 @@ def fit_pspline(
         if len(weights) != n:
             raise ValueError(f"weights must have length {n}, got {len(weights)}")
 
-    # Create B-spline design matrix
-    # Use inter parameter to match R gamlss::pb() default (inter=20)
-    # If n_knots is explicitly provided, it takes precedence
+    # Create equidistant extended B-spline design matrix matching Eilers-Marx (1996) and R gamlss::pb()
+    from omnilss.smoothers.bsplines import bspline_basis_numpy, create_knots
+
     if n_knots is not None:
-        X, knots = bspline_design_matrix(x, n_knots=n_knots, degree=degree)
+        knots = create_knots(x, n_knots=n_knots, degree=degree, spacing="equidistant")
     else:
-        # Use R default: inter=20
-        X, knots = bspline_design_matrix(x, inter=20, degree=degree)
-    X = jnp.array(X)
-    p = X.shape[1]
+        knots = create_knots(x, inter=20, degree=degree, spacing="equidistant")
+    X_np = bspline_basis_numpy(np.asarray(x, dtype=np.float64), knots, degree=degree)
+    p = X_np.shape[1]
 
     # Create penalty matrix
     D = difference_penalty(p, order=order)
     P = penalty_matrix(p, order=order)
-
-    # Convert to JAX arrays
-    y_jax = jnp.array(y)
-    w_jax = jnp.array(weights)
+    y_np = np.asarray(y, dtype=np.float64)
+    w_np = np.asarray(weights, dtype=np.float64)
+    X = jnp.asarray(X_np, dtype=jnp.float64)
+    y_jax = jnp.asarray(y_np, dtype=jnp.float64)
+    w_jax = jnp.asarray(w_np, dtype=jnp.float64)
 
     # Case 1: lambda is fixed
     if lambda_ is not None and df is None:
-        beta, edf = _fit_penalized_ls(X, y_jax, w_jax, lambda_, D, P)
-        fv = X @ beta
+        beta, edf = _fit_penalized_ls(X_np, y_np, w_np, lambda_, D, P)
+        fv = jnp.asarray(X_np @ np.asarray(beta, dtype=np.float64), dtype=jnp.float64)
         lambda_opt = lambda_
         selection_info = {"method": "fixed_lambda", "criterion_value": None}
 
@@ -254,9 +254,9 @@ def fit_pspline(
             raise ValueError(f"df={df} exceeds maximum {p-2}")
         if df < 0:
             raise ValueError(f"df={df} must be non-negative")
-        lambda_opt = find_lambda_for_df(X, P, target_df=df, weights=w_jax)
-        beta, edf = _fit_penalized_ls(X, y_jax, w_jax, lambda_opt, D, P)
-        fv = X @ beta
+        lambda_opt = find_lambda_for_df(X_np, P, target_df=df, weights=w_np)
+        beta, edf = _fit_penalized_ls(X_np, y_np, w_np, lambda_opt, D, P)
+        fv = jnp.asarray(X_np @ np.asarray(beta, dtype=np.float64), dtype=jnp.float64)
         selection_info = {"method": "fixed_df", "criterion_value": None}
 
     # Case 3: estimate lambda

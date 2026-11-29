@@ -42,8 +42,14 @@ NON_TIER_DIRS = {
 }
 
 
-def test_four_tiers_cover_this_project_and_exclude_reference_projects() -> None:
-    assert set(TIERS) == {"omnilss", "omnilss-server", "omnilss-pro", "benchmarks"}
+def test_all_tiers_cover_this_project_and_exclude_reference_projects() -> None:
+    assert set(TIERS) == {
+        "omnilss",
+        "omnilss-server",
+        "omnilss-pro",
+        "omnilss-r-compat",
+        "benchmarks",
+    }
     assert set(REFERENCE_PROJECTS) == {"ondil", "gamlss-python"}
     assert set(TIERS).isdisjoint(REFERENCE_PROJECTS)
     for name in REFERENCE_PROJECTS:
@@ -72,8 +78,7 @@ def test_tier_roots_contain_at_least_one_test_file() -> None:
 def test_benchmarks_tier_excludes_only_known_broken_scripts() -> None:
     tier = TIERS["benchmarks"]
     assert tier.ignore == BENCHMARK_KNOWN_EXCLUSIONS
-    # 5 legacy data/R-bridge scripts + 2 that call Rscript at import time.
-    assert len(BENCHMARK_KNOWN_EXCLUSIONS) == 7
+    assert len(BENCHMARK_KNOWN_EXCLUSIONS) == 0
     for relative in BENCHMARK_KNOWN_EXCLUSIONS:
         assert (tier.root / relative).is_file(), f"stale exclusion: {relative}"
 
@@ -84,10 +89,10 @@ def test_omnilss_pro_pyproject_declares_src_pythonpath() -> None:
 
 
 def test_build_command_collect_vs_run() -> None:
-    tier = TIERS["benchmarks"]
+    tier = Tier("sample", "benchmarks", (), ("broken.py",))
     collect = build_command(tier, mode="collect", python="py")
     assert "--collect-only" in collect
-    assert f"--ignore={BENCHMARK_KNOWN_EXCLUSIONS[0]}" in collect
+    assert "--ignore=broken.py" in collect
     assert "--collect-only" not in build_command(tier, mode="run", python="py")
     run = build_command(tier, mode="run", python="py")
     assert run[0] == "py" and run[1:3] == ["-m", "pytest"]

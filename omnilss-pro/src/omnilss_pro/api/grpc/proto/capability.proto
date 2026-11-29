@@ -43,9 +43,31 @@ message HealthResponse {
   string error = 4;
 }
 
+message AuditModelsRequest {}
+message AuditModelsResponse {
+  string audit_json = 1;
+  bool success = 2;
+  string error = 3;
+}
+message CleanupUnhealthyModelsRequest {}
+message CleanupUnhealthyModelsResponse {
+  string result_json = 1;
+  bool success = 2;
+  string error = 3;
+}
+message MetricsRequest {}
+message MetricsResponse {
+  string metrics_json = 1;
+  bool success = 2;
+  string error = 3;
+}
+
 service CapabilityService {
   rpc CapabilityMatrix(CapabilityMatrixRequest) returns (CapabilityMatrixResponse);
   rpc RouteCapability(RouteCapabilityRequest) returns (RouteCapabilityResponse);
   rpc Version(VersionRequest) returns (VersionResponse);
   rpc Health(HealthRequest) returns (HealthResponse);
+  rpc AuditModels(AuditModelsRequest) returns (AuditModelsResponse);
+  rpc CleanupUnhealthyModels(CleanupUnhealthyModelsRequest) returns (CleanupUnhealthyModelsResponse);
+  rpc Metrics(MetricsRequest) returns (MetricsResponse);
 }

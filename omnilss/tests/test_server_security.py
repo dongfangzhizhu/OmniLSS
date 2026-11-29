@@ -55,16 +55,43 @@ def test_docker_compose_sets_token() -> None:
 
 
 def test_fastapi_endpoints_require_auth() -> None:
-    """Every omnilss-server endpoint declares the auth dependency."""
-    text = (Path(__file__).resolve().parents[2] / "omnilss-server" / "main.py").read_text(
-        encoding="utf-8"
-    )
+    """Every non-ops endpoint of the consolidated service declares auth.
+
+    ``omnilss-server/main.py`` is a thin delegator since the Stage-3A service
+    consolidation, so the routes live in
+    ``omnilss.api.http.fastapi_server.create_app``.  ``/health`` and ``/metrics``
+    are deliberately public (liveness probe / Prometheus scrape); everything
+    else must carry ``Depends(auth_dep)``.
+    """
+    text = (
+        Path(__file__).resolve().parents[2]
+        / "omnilss"
+        / "src"
+        / "omnilss"
+        / "api"
+        / "http"
+        / "fastapi_server.py"
+    ).read_text(encoding="utf-8")
     import re
 
-    endpoints = re.findall(r"^@app\.(?:get|post|delete|put|patch)\(", text, re.MULTILINE)
-    assert endpoints, "no @app routes found in omnilss-server/main.py"
-    auth_deps = text.count("Depends(_check_auth)")
-    assert auth_deps == len(endpoints), (
-        f"{len(endpoints)} routes but {auth_deps} auth dependencies "
-        "(every endpoint must require Depends(_check_auth))"
-    )
+    routes = re.split(r"^    @app\.", text, flags=re.MULTILINE)[1:]
+    assert routes, "no @app routes found in fastapi_server.create_app"
+
+    public_routes = set()
+    missing: list[str] = []
+    for block in routes:
+        # ``@app.get("/health")`` -> the quoted literal is the route path; any
+        # trailing ``status_code=...`` lives outside the quotes.
+        head = block.split("\n", 1)[0]
+        signature = block.split("\n\n", 1)[0]
+        literal = re.search(r'"([^"]*)"', head)
+        assert literal is not None, f"unparsable route decorator: @app.{head!r}"
+        name = literal.group(1)
+        if name in {"/health", "/metrics"}:
+            public_routes.add(name)
+        elif "Depends(auth_dep)" not in signature:
+            missing.append(name)
+
+    assert not missing, f"routes without the auth dependency: {missing}"
+    assert public_routes == {"/health", "/metrics"}
+

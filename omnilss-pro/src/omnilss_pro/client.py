@@ -43,10 +43,24 @@ class OmniLSSCoreClient:
         tls: bool = False,
         root_cert: bytes | None = None,
         api_token: str | None = None,
+        client_cert: bytes | None = None,
+        client_key: bytes | None = None,
     ) -> None:
-        # Phase 5.2: TLS + token injection.
+        if (client_cert is None) != (client_key is None):
+            raise ValueError("client_cert and client_key must be provided together")
+        if (client_cert is not None or client_key is not None) and not tls:
+            raise ValueError("client_cert and client_key require tls=True")
+
+        # Phase 5.2 / Stage 3B: TLS + optional mTLS + token injection.
         if tls:
-            creds = grpc.ssl_channel_credentials(root_certificates=root_cert)
+            if client_cert is not None and client_key is not None:
+                creds = grpc.ssl_channel_credentials(
+                    root_certificates=root_cert,
+                    private_key=client_key,
+                    certificate_chain=client_cert,
+                )
+            else:
+                creds = grpc.ssl_channel_credentials(root_certificates=root_cert)
             self._channel = grpc.secure_channel(f"{host}:{port}", creds)
         else:
             self._channel = grpc.insecure_channel(f"{host}:{port}")

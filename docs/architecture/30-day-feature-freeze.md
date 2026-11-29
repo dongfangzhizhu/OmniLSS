@@ -60,3 +60,15 @@ omnilss.api.grpc
 ```
 
 Legacy modules remain importable until migration tests prove parity.
+
+> **Status (2026-11-30):** this section is historical. The Stage-0 cleanup
+> deleted the transitional shells (`omnilss/smooth/`, `omnilss/runtime/`,
+> `omnilss/inference/`, `omnilss/validation/`, `omnilss/core/laplace.py`,
+> `omnilss/core/mixture.py`, `omnilss/api/public/`, `omnilss/fitting_jit.py`,
+> `omnilss/memory_optimization.py`). What remains is `omnilss.algorithms.*`,
+> `omnilss.smoothers.*`, `omnilss.api.{formula,grpc,http,sklearn}` and
+> `omnilss.core.{distributions,optimization,params,links,constraints}`. Read the
+> list above as the design intent of the freeze, not as an import contract —
+> `test_package_import_surface.py` is the current authority on what is
+> importable.
+

@@ -90,6 +90,7 @@ def test_jax_rs_core_zero_recompilation_on_repeated_same_shape_calls() -> None:
     res_list = []
     cache_sizes = []
     key = (spec.name, tuple(spec.param_names), id(spec.loglik_fn), 2, 20, 1)
+    before = int(_COMPILED_RS_KERNELS[key]._cache_size()) if key in _COMPILED_RS_KERNELS else 0
     for k in range(4):
         y = jnp.asarray(1.5 + 4.5 * x + rng.normal(0.0, 0.4, size=n))
         res = jax_rs_fit_core(y=y, Xs=Xs, spec=spec, max_outer=20, max_inner=1, tol=1e-4)
@@ -97,17 +98,27 @@ def test_jax_rs_core_zero_recompilation_on_repeated_same_shape_calls() -> None:
         kernel = _COMPILED_RS_KERNELS[key]
         cache_sizes.append(int(kernel._cache_size()))
 
-    # Only 1 compiled XLA entry for (n=200, p=(2,1)), zero recompilations on calls 2..4
-    assert cache_sizes == [1, 1, 1, 1]
+    # At most 1 new compiled XLA entry for (n=200, p=(2,1)), zero recompilations on calls 2..4
+    assert cache_sizes[0] >= 1
+    assert cache_sizes[0] - before <= 1
+    assert all(size == cache_sizes[0] for size in cache_sizes)
     # Unclipped true large slope beta_mu[1] ~ 4.5 should be recovered cleanly
     assert float(res_list[0].betas[0][1]) == pytest.approx(4.5, abs=0.25)
 
     # Batch vmap also caches cleanly across repeated calls
     ys = jnp.stack([jnp.asarray(1.0 + 2.0 * x + rng.normal(0.0, 0.3, n)) for _ in range(5)])
-    batch_jax_rs_fit(ys, Xs, spec, max_outer=15, max_inner=1)
-    batch_jax_rs_fit(ys, Xs, spec, max_outer=15, max_inner=1)
     b_key = (spec.name, tuple(spec.param_names), id(spec.loglik_fn), 2, 15, 1)
-    assert int(_COMPILED_BATCH_RS_KERNELS[b_key]._cache_size()) == 1
+    b_before = (
+        int(_COMPILED_BATCH_RS_KERNELS[b_key]._cache_size())
+        if b_key in _COMPILED_BATCH_RS_KERNELS
+        else 0
+    )
+    batch_jax_rs_fit(ys, Xs, spec, max_outer=15, max_inner=1)
+    b_after_first = int(_COMPILED_BATCH_RS_KERNELS[b_key]._cache_size())
+    batch_jax_rs_fit(ys, Xs, spec, max_outer=15, max_inner=1)
+    assert b_after_first >= 1
+    assert b_after_first - b_before <= 1
+    assert int(_COMPILED_BATCH_RS_KERNELS[b_key]._cache_size()) == b_after_first
 
 
 def test_deep_gamlss_dropout_and_batch_norm_both_architectures() -> None:

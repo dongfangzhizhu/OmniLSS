@@ -21,6 +21,10 @@ Run a smoke benchmark while developing the script::
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("JAX_ENABLE_X64", "true")
+
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -111,13 +115,25 @@ def make_dataset(family: str, n: int, p: int, seed: int) -> tuple[str, dict[str,
     return f"y ~ {rhs}", data
 
 
-def _block_until_ready(value: Any) -> None:
+def _classify_hardware_tier(backend: str, devices: list[str]) -> str:
+    b = backend.lower()
+    if b == "cpu":
+        return "cpu"
+    joined = " ".join(devices).upper()
+    if any(tok in joined for tok in ("A100", "H100", "H200", "B100", "B200", "V100", "P100", "MI250", "MI300", "TPU")):
+        return "datacenter_gpu_fp64_1_2"
+    return "consumer_gpu_fp64_1_64"
+
+
+def _block_until_ready(model: Any) -> None:
     if jax is None:
         return
-    try:
-        jax.block_until_ready(value)
-    except Exception:
-        pass
+    for coll in ("fitted_values", "coefficients", "linear_predictors"):
+        mapping = getattr(model, coll, None)
+        if isinstance(mapping, dict):
+            for val in mapping.values():
+                if isinstance(val, jax.Array):
+                    jax.block_until_ready(val)
 
 
 def _fit_once(family: str, formula: str, data: dict[str, np.ndarray], method: str, max_iter: int) -> Any:
@@ -130,7 +146,7 @@ def _fit_once(family: str, formula: str, data: dict[str, np.ndarray], method: st
         control=control,
         verbose=False,
     )
-    _block_until_ready(getattr(model, "g_dev", None))
+    _block_until_ready(model)
     return model
 
 
@@ -143,21 +159,22 @@ def time_method(
     repeats: int,
     warmups: int,
     max_iter: int,
-) -> TimingResult:
+) -> tuple[TimingResult, Any]:
+    last_model = None
     for _ in range(warmups):
-        _fit_once(family, formula, data, method, max_iter)
+        last_model = _fit_once(family, formula, data, method, max_iter)
 
     values_ms: list[float] = []
     for _ in range(repeats):
         start = time.perf_counter()
-        _fit_once(family, formula, data, method, max_iter)
+        last_model = _fit_once(family, formula, data, method, max_iter)
         values_ms.append((time.perf_counter() - start) * 1_000.0)
 
     if len(values_ms) == 1:
         p95 = values_ms[0]
     else:
         p95 = statistics.quantiles(values_ms, n=20, method="inclusive")[18]
-    return TimingResult(values_ms=values_ms, p50_ms=statistics.median(values_ms), p95_ms=p95)
+    return TimingResult(values_ms=values_ms, p50_ms=statistics.median(values_ms), p95_ms=p95), last_model
 
 
 def nvidia_smi_snapshot() -> dict[str, Any]:
@@ -205,6 +222,10 @@ def infer_thresholds(rows: list[dict[str, Any]]) -> dict[str, Any]:
             sorted_group = sorted(group, key=lambda item: item["n"])
             threshold = math.inf
             for row in sorted_group:
+                if not row.get("rs_jax_converged", True):
+                    continue
+                if row.get("abs_deviance_diff", 0.0) > 1e-2:
+                    continue
                 if row["rs_jax_p50_ms"] < row["rs_p50_ms"]:
                     threshold = float(row["n"])
                     break
@@ -241,6 +262,8 @@ def write_report(payload: dict[str, Any], report_path: Path) -> None:
         f"- Python: `{payload['environment']['python']}`",
         f"- Platform: `{payload['environment']['platform']}`",
         f"- JAX backend: `{payload['environment']['jax_backend']}`",
+        f"- JAX x64 enabled: `{payload['environment'].get('jax_enable_x64', 'unknown')}`",
+        f"- Hardware tier: `{payload['environment'].get('hardware_tier', 'unknown')}`",
         f"- JAX version: `{payload['environment']['jax_version']}`",
         f"- Devices: `{payload['environment']['jax_devices']}`",
         f"- NVIDIA SMI: `{payload['environment']['nvidia_smi']}`",
@@ -301,12 +324,16 @@ def main(argv: list[str] | None = None) -> int:
     args.report_dir.mkdir(parents=True, exist_ok=True)
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backend = jax.default_backend() if jax is not None else "not-installed"
+    devices = [str(device) for device in jax.devices()] if jax is not None else []
     environment = {
         "python": sys.version.replace("\n", " "),
         "platform": platform.platform(),
         "jax_version": getattr(jax, "__version__", "not-installed"),
-        "jax_backend": jax.default_backend() if jax is not None else "not-installed",
-        "jax_devices": [str(device) for device in jax.devices()] if jax is not None else [],
+        "jax_backend": backend,
+        "jax_enable_x64": bool(jax.config.jax_enable_x64) if jax is not None else False,
+        "jax_devices": devices,
+        "hardware_tier": _classify_hardware_tier(backend, devices),
         "nvidia_smi": nvidia_smi_snapshot(),
     }
 
@@ -328,16 +355,16 @@ def main(argv: list[str] | None = None) -> int:
                 }
                 print(f"[gpu-crossover] family={family} n={n} p={p}", flush=True)
                 try:
-                    rs = time_method(
+                    rs, rs_model = time_method(
                         family,
                         formula,
                         data,
                         "RS",
                         repeats=args.repeats,
-                        warmups=0,
+                        warmups=min(args.warmups, 1),
                         max_iter=args.max_iter,
                     )
-                    rs_jax = time_method(
+                    rs_jax, rs_jax_model = time_method(
                         family,
                         formula,
                         data,
@@ -346,15 +373,22 @@ def main(argv: list[str] | None = None) -> int:
                         warmups=args.warmups,
                         max_iter=args.max_iter,
                     )
+                    rs_dev = float(getattr(rs_model, "g_dev", float("nan")))
+                    jx_dev = float(getattr(rs_jax_model, "g_dev", float("nan")))
                     row.update(
                         {
                             "status": "ok",
                             "rs_values_ms": rs.values_ms,
                             "rs_p50_ms": rs.p50_ms,
                             "rs_p95_ms": rs.p95_ms,
+                            "rs_deviance": rs_dev,
+                            "rs_converged": bool(getattr(rs_model, "converged", False)),
                             "rs_jax_values_ms": rs_jax.values_ms,
                             "rs_jax_p50_ms": rs_jax.p50_ms,
                             "rs_jax_p95_ms": rs_jax.p95_ms,
+                            "rs_jax_deviance": jx_dev,
+                            "rs_jax_converged": bool(getattr(rs_jax_model, "converged", False)),
+                            "abs_deviance_diff": abs(rs_dev - jx_dev) if (np.isfinite(rs_dev) and np.isfinite(jx_dev)) else float("inf"),
                             "gpu_memory_after": nvidia_smi_snapshot(),
                         }
                     )

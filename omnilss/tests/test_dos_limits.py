@@ -76,11 +76,26 @@ def test_sample_caps_n():
 
 
 def test_rest_body_guard_and_rate_limit():
-    """omnilss-server/main.py guards body size and rate-limits clients."""
-    text = (Path(__file__).resolve().parents[2] / "omnilss-server" / "main.py").read_text(
+    """omnilss-server/main.py wires the body-size guard and client rate limit.
+
+    ``main.py`` is a thin delegator over
+    ``omnilss.api.http.fastapi_server`` since the Stage-3A service
+    consolidation, so the guards themselves live there.  Assert the wiring in
+    ``main.py`` **and** the concrete 413/429 responses in the implementation;
+    the old version of this test pinned two literal constant names
+    (``413_REQUEST_ENTITY_TOO_LARGE`` / ``429_TOO_MANY_REQUESTS``) that no
+    longer exist anywhere, which made it fail while the protection was intact.
+    """
+
+    root = Path(__file__).resolve().parents[2]
+    text = (root / "omnilss-server" / "main.py").read_text(encoding="utf-8")
+    assert "MAX_JSON_BODY_BYTES" in text
+    assert "RATE_LIMIT_MAX_REQUESTS" in text
+    assert "max_body_bytes=MAX_JSON_BODY_BYTES" in text
+
+    impl = (SRC / "omnilss" / "api" / "http" / "fastapi_server.py").read_text(
         encoding="utf-8"
     )
-    assert "MAX_JSON_BODY_BYTES" in text
-    assert "413_REQUEST_ENTITY_TOO_LARGE" in text
-    assert "RATE_LIMIT_MAX_REQUESTS" in text
-    assert "429_TOO_MANY_REQUESTS" in text
+    assert "_send_json_error(send, 413" in impl
+    assert "_send_json_error(send, 429" in impl
+

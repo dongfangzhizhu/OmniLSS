@@ -20,9 +20,10 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
+from .._fitting_utils import _eval_linear_term
 from ..algorithms.panel_batch import _build_fast_bspline_basis, _make_safe_knots
 from ..distributions import resolve_family
-from ..formula_parser import parse_formula
+from ..formula_parser import evaluate_formula_offset, parse_formula
 from ..smoother_admission import check_smoother_admission
 from ..smoothers.penalties import penalty_matrix
 from .deep_gamlss import (
@@ -180,6 +181,10 @@ class WideDeepGAMLSS(nn.Module):
         X_deep: Optional[jnp.ndarray] = None,
         training: bool = False,
         return_components: bool = False,
+        offsets: Optional[Mapping[str, jnp.ndarray]] = None,
+        orth_proj_betas: Optional[Mapping[str, jnp.ndarray]] = None,
+        project_orthogonal: bool = False,
+        sample_weights: Optional[jnp.ndarray] = None,
     ):
         params: dict[str, jnp.ndarray] = {}
         components: dict[str, dict[str, jnp.ndarray]] = {}
@@ -190,25 +195,44 @@ class WideDeepGAMLSS(nn.Module):
 
         for p in self.param_names:
             w_p = self.wide_weights[p]
-            eta_wide = jnp.asarray(X_wide[p], dtype=jnp.float64) @ w_p
+            X_w_p = jnp.asarray(X_wide[p], dtype=jnp.float64)
+            eta_wide = X_w_p @ w_p
             if p in self.deep_params and X_deep is not None:
                 if self.shared_deep_trunk:
-                    eta_deep = jnp.asarray(
+                    eta_deep_raw = jnp.asarray(
                         self.deep_heads[p](shared_h).squeeze(-1), dtype=jnp.float64
                     )
                 else:
-                    eta_deep = jnp.asarray(
+                    eta_deep_raw = jnp.asarray(
                         self.deep_nets[p](X_deep, training=training), dtype=jnp.float64
                     )
+                if project_orthogonal:
+                    eta_deep = _orthogonal_project_deep(X_w_p, eta_deep_raw, sample_weights)
+                elif orth_proj_betas is not None and p in orth_proj_betas and X_w_p.shape[1] > 0:
+                    eta_deep = eta_deep_raw - X_w_p @ jnp.asarray(
+                        orth_proj_betas[p], dtype=jnp.float64
+                    )
+                else:
+                    eta_deep = eta_deep_raw
             else:
-                eta_deep = jnp.zeros_like(eta_wide)
+                eta_deep_raw = jnp.zeros_like(eta_wide)
+                eta_deep = eta_deep_raw
 
-            eta_total = _safe_clip_eta_for_family(self.family, p, eta_wide + eta_deep)
+            if offsets is not None and p in offsets:
+                eta_offset = jnp.asarray(offsets[p], dtype=jnp.float64)
+            else:
+                eta_offset = jnp.zeros_like(eta_wide)
+
+            eta_total = _safe_clip_eta_for_family(
+                self.family, p, eta_wide + eta_deep + eta_offset
+            )
             theta = self.family.link_inverses[p](eta_total)
             params[p] = theta
             components[p] = {
                 "wide": eta_wide,
                 "deep": eta_deep,
+                "deep_raw": eta_deep_raw,
+                "offset": eta_offset,
                 "total_eta": eta_total,
                 "fitted": theta,
             }
@@ -218,9 +242,56 @@ class WideDeepGAMLSS(nn.Module):
         return params
 
 
-# ---------------------------------------------------------------------------
-# Structured wide design & smooth penalty builders
-# ---------------------------------------------------------------------------
+def _orthogonal_project_deep(
+    X_w: jnp.ndarray,
+    f_raw: jnp.ndarray,
+    w_mask: Optional[jnp.ndarray] = None,
+) -> jnp.ndarray:
+    """Project raw deep residual ``f_raw`` onto orthogonal complement of ``X_w``."""
+    X_mat = jnp.asarray(X_w, dtype=jnp.float64)
+    f_vec = jnp.asarray(f_raw, dtype=jnp.float64)
+    if X_mat.ndim != 2 or X_mat.shape[1] == 0:
+        return f_vec
+
+    if w_mask is None:
+        m = jnp.ones((X_mat.shape[0],), dtype=jnp.float64)
+    else:
+        m = jnp.maximum(jnp.asarray(w_mask, dtype=jnp.float64), 0.0)
+
+    Xw = X_mat * m[:, None]
+    G = 0.5 * ((Xw.T @ X_mat) + (Xw.T @ X_mat).T)
+    rhs = Xw.T @ f_vec
+    evals, evecs = jnp.linalg.eigh(G)
+    tol = jnp.maximum(jnp.max(evals), 1.0) * 1e-10
+    safe_e = jnp.where(evals > tol, evals, 1.0)
+    inv_e = jnp.where(evals > tol, 1.0 / safe_e, 0.0)
+    gamma = evecs @ (inv_e * (evecs.T @ rhs))
+    return f_vec - X_mat @ gamma
+
+
+def _solve_weighted_proj_np(
+    X_w: np.ndarray, f_raw: np.ndarray, w: np.ndarray
+) -> np.ndarray:
+    """Exact training-set weighted least-squares projection via eigendecomposition."""
+    if X_w.ndim != 2 or X_w.shape[1] == 0:
+        return np.zeros((0,), dtype=np.float64)
+    w_pos = np.maximum(np.asarray(w, dtype=np.float64), 0.0)
+    Xw = X_w * w_pos[:, None]
+    G = 0.5 * ((Xw.T @ X_w) + (Xw.T @ X_w).T)
+    rhs = Xw.T @ np.asarray(f_raw, dtype=np.float64)
+    evals, evecs = np.linalg.eigh(G)
+    tol = max(float(np.max(evals)) if evals.size else 0.0, 1.0) * 1e-10
+    inv_e = np.where(evals > tol, 1.0 / np.where(evals > tol, evals, 1.0), 0.0)
+    return evecs @ (inv_e * (evecs.T @ rhs))
+
+
+@dataclass
+class _WideLinearTerm:
+    expr: str
+    is_factor: bool
+    base_var: str | None
+    levels: tuple[Any, ...]
+    col_names: tuple[str, ...]
 
 
 @dataclass
@@ -244,25 +315,28 @@ class _WideParamSpec:
     smooth_terms: tuple[_WideSmoothTerm, ...]
     n_cols: int
     col_names: tuple[str, ...]
+    linear_terms: tuple[_WideLinearTerm, ...] = ()
+    offset_terms: tuple[str, ...] = ()
 
 
 def _parse_wide_specs(
     response_name: str,
     formulas: Mapping[str, str],
-    train_data: Mapping[str, np.ndarray],
+    train_data: Mapping[str, Any],
     *,
     smooth_inter: int,
 ) -> dict[str, _WideParamSpec]:
     specs: dict[str, _WideParamSpec] = {}
+    n_rows = int(len(train_data[response_name]))
     for pname, raw_fml in formulas.items():
         stripped = raw_fml.strip()
         lhs_fml = f"{response_name} {stripped}" if stripped.startswith("~") else stripped
         parsed = parse_formula(lhs_fml)
 
-        if getattr(parsed, "offset_terms", None):
-            raise ValueError(
-                f"fit_wide_deep_gamlss does not support offset() terms (found in '{pname}')."
-            )
+        offset_terms = tuple(getattr(parsed, "offset_terms", None) or ())
+        if offset_terms:
+            evaluate_formula_offset(parsed, train_data, n_rows)
+
         if getattr(parsed, "tensor_terms", None):
             for t_term in parsed.tensor_terms:
                 check_smoother_admission(getattr(t_term, "smoother", "te"))
@@ -274,14 +348,57 @@ def _parse_wide_specs(
             cursor += 1
 
         lin_vars: list[str] = []
+        lin_terms: list[_WideLinearTerm] = []
         for l_term in parsed.linear_terms:
-            if l_term.variable not in train_data:
-                raise KeyError(
-                    f"Predictor '{l_term.variable}' for '{pname}' missing from data."
+            expr = l_term.variable.strip()
+            m_fac = re.fullmatch(r"factor\s*\(([^)]+)\)", expr)
+            is_categorical = False
+            base_var: str | None = None
+            if m_fac:
+                base_var = m_fac.group(1).strip()
+                if base_var not in train_data:
+                    raise KeyError(
+                        f"Predictor '{base_var}' for '{pname}' missing from data."
+                    )
+                is_categorical = True
+            elif expr in train_data and not np.issubdtype(
+                np.asarray(train_data[expr]).dtype, np.number
+            ):
+                base_var = expr
+                is_categorical = True
+
+            if is_categorical and base_var is not None:
+                arr = np.asarray(train_data[base_var])
+                if len(arr) != n_rows:
+                    raise ValueError(f"Variable '{base_var}' has wrong length")
+                levels = tuple(np.unique(arr).tolist())
+                c_names = tuple(f"factor({base_var})[{lvl}]" for lvl in levels[1:])
+                lin_terms.append(
+                    _WideLinearTerm(
+                        expr=expr,
+                        is_factor=True,
+                        base_var=base_var,
+                        levels=levels,
+                        col_names=c_names,
+                    )
                 )
-            lin_vars.append(l_term.variable)
-            col_names.append(l_term.variable)
-            cursor += 1
+                lin_vars.append(base_var)
+                col_names.extend(c_names)
+                cursor += len(c_names)
+            else:
+                _eval_linear_term(expr, train_data, n_rows)
+                lin_terms.append(
+                    _WideLinearTerm(
+                        expr=expr,
+                        is_factor=False,
+                        base_var=expr if expr in train_data else None,
+                        levels=(),
+                        col_names=(expr,),
+                    )
+                )
+                lin_vars.append(expr)
+                col_names.append(expr)
+                cursor += 1
 
         smooth_plans: list[_WideSmoothTerm] = []
         for s_term in parsed.smooth_terms:
@@ -329,27 +446,60 @@ def _parse_wide_specs(
             smooth_terms=tuple(smooth_plans),
             n_cols=cursor,
             col_names=tuple(col_names),
+            linear_terms=tuple(lin_terms),
+            offset_terms=offset_terms,
         )
     return specs
+
+
+def _infer_wide_n_rows(data: Mapping[str, Any], spec: _WideParamSpec) -> int:
+    for lt in spec.linear_terms:
+        if lt.base_var is not None and lt.base_var in data:
+            return len(data[lt.base_var])
+        if lt.expr in data:
+            return len(data[lt.expr])
+    for v in spec.linear_vars:
+        if v in data:
+            return len(data[v])
+    if spec.smooth_terms:
+        return len(data[spec.smooth_terms[0].variable])
+    first_key = next(iter(data))
+    return len(data[first_key])
 
 
 def _assemble_wide_matrix(
     data: Mapping[str, Any], spec: _WideParamSpec, n_rows: int | None = None
 ) -> np.ndarray:
     if n_rows is None:
-        if spec.linear_vars:
-            n_rows = len(data[spec.linear_vars[0]])
-        elif spec.smooth_terms:
-            n_rows = len(data[spec.smooth_terms[0].variable])
-        else:
-            first_key = next(iter(data))
-            n_rows = len(data[first_key])
+        n_rows = _infer_wide_n_rows(data, spec)
 
     cols: list[np.ndarray] = []
     if spec.has_intercept:
         cols.append(np.ones((n_rows, 1), dtype=np.float64))
-    for var in spec.linear_vars:
-        cols.append(np.asarray(data[var], dtype=np.float64).reshape(n_rows, 1))
+
+    if spec.linear_terms:
+        for lt in spec.linear_terms:
+            if lt.is_factor and lt.base_var is not None:
+                if lt.base_var not in data:
+                    raise KeyError(f"Factor predictor '{lt.base_var}' missing from data.")
+                arr = np.asarray(data[lt.base_var])
+                if len(arr) != n_rows:
+                    raise ValueError(f"Variable '{lt.base_var}' has length {len(arr)}, expected {n_rows}.")
+                unknown = sorted(set(arr.tolist()) - set(lt.levels))
+                if unknown:
+                    raise ValueError(
+                        f"Unseen factor levels {unknown!r} for '{lt.base_var}' (known: {list(lt.levels)!r})."
+                    )
+                for lvl in lt.levels[1:]:
+                    cols.append((arr == lvl).astype(np.float64).reshape(n_rows, 1))
+            else:
+                cols.append(
+                    np.asarray(_eval_linear_term(lt.expr, data, n_rows), dtype=np.float64).reshape(n_rows, 1)
+                )
+    else:
+        for var in spec.linear_vars:
+            cols.append(np.asarray(data[var], dtype=np.float64).reshape(n_rows, 1))
+
     for sm in spec.smooth_terms:
         basis = _build_fast_bspline_basis(
             np.asarray(data[sm.variable], dtype=np.float64), sm.knots, degree=sm.degree
@@ -359,6 +509,20 @@ def _assemble_wide_matrix(
     if not cols:
         return np.zeros((n_rows, 0), dtype=np.float64)
     return np.hstack(cols)
+
+
+def _assemble_wide_offset(
+    data: Mapping[str, Any], spec: _WideParamSpec, n_rows: int
+) -> np.ndarray:
+    if not spec.offset_terms:
+        return np.zeros(n_rows, dtype=np.float64)
+    offset = np.zeros(n_rows, dtype=np.float64)
+    for expr in spec.offset_terms:
+        term_val = np.asarray(_eval_linear_term(expr, data, n_rows), dtype=np.float64)
+        if term_val.shape != (n_rows,) or not np.all(np.isfinite(term_val)):
+            raise ValueError(f"offset({expr}) evaluated to invalid values.")
+        offset = offset + term_val
+    return offset
 
 
 def _assemble_wide_penalty(
@@ -498,27 +662,32 @@ class WideDeepGAMLSSResult:
     _fixed_defaults: dict[str, Any] = field(repr=False, default_factory=dict)
     _uses_data_deep_cols: bool = field(repr=False, default=True)
     _response_name: str = field(repr=False, default="y")
+    _orth_proj_betas: dict[str, np.ndarray] = field(repr=False, default_factory=dict)
 
-    def _prepare_predict_inputs(
-        self, newdata: Mapping[str, Any], X_deep: Any | None = None
-    ) -> tuple[dict[str, jnp.ndarray], jnp.ndarray | None]:
-        n_rows: int | None = None
+    def _infer_n_rows(self, newdata: Mapping[str, Any], X_deep: Any | None = None) -> int:
         if self._response_name in newdata:
-            n_rows = len(newdata[self._response_name])
-        else:
-            for spec in self._param_specs.values():
-                if spec.linear_vars:
-                    n_rows = len(newdata[spec.linear_vars[0]])
-                    break
-                if spec.smooth_terms:
-                    n_rows = len(newdata[spec.smooth_terms[0].variable])
-                    break
-        if n_rows is None and X_deep is not None:
-            n_rows = int(np.asarray(X_deep).shape[0])
-        if n_rows is None:
-            first_key = next(iter(newdata))
-            n_rows = len(newdata[first_key])
+            return len(newdata[self._response_name])
+        for spec in self._param_specs.values():
+            for lt in getattr(spec, "linear_terms", ()) or ():
+                if lt.base_var is not None and lt.base_var in newdata:
+                    return len(newdata[lt.base_var])
+                if lt.expr in newdata:
+                    return len(newdata[lt.expr])
+            if spec.linear_vars:
+                for lv in spec.linear_vars:
+                    if lv in newdata:
+                        return len(newdata[lv])
+            if spec.smooth_terms:
+                return len(newdata[spec.smooth_terms[0].variable])
+        if X_deep is not None:
+            return int(np.asarray(X_deep).shape[0])
+        first_key = next(iter(newdata))
+        return len(newdata[first_key])
 
+    def _prepare_predict_inputs_with_offsets(
+        self, newdata: Mapping[str, Any], X_deep: Any | None = None
+    ) -> tuple[dict[str, jnp.ndarray], jnp.ndarray | None, dict[str, jnp.ndarray]]:
+        n_rows = self._infer_n_rows(newdata, X_deep=X_deep)
         X_wide_jnp = {
             p: jnp.asarray(
                 _assemble_wide_matrix(newdata, self._param_specs[p], n_rows=n_rows),
@@ -526,9 +695,16 @@ class WideDeepGAMLSSResult:
             )
             for p in self.param_names
         }
+        offsets_jnp = {
+            p: jnp.asarray(
+                _assemble_wide_offset(newdata, self._param_specs[p], n_rows),
+                dtype=jnp.float64,
+            )
+            for p in self.param_names
+        }
 
         if not self.deep_params or self.deep_mean is None or self.deep_std is None:
-            return X_wide_jnp, None
+            return X_wide_jnp, None, offsets_jnp
 
         if X_deep is not None:
             deep_raw = np.asarray(X_deep, dtype=np.float64)
@@ -547,15 +723,38 @@ class WideDeepGAMLSSResult:
             )
 
         deep_norm = (deep_raw - self.deep_mean) / self.deep_std
-        return X_wide_jnp, jnp.asarray(deep_norm, dtype=jnp.float64)
+        return X_wide_jnp, jnp.asarray(deep_norm, dtype=jnp.float64), offsets_jnp
+
+    def _prepare_predict_inputs(
+        self, newdata: Mapping[str, Any], X_deep: Any | None = None
+    ) -> tuple[dict[str, jnp.ndarray], jnp.ndarray | None]:
+        X_wide_jnp, X_deep_jnp, _ = self._prepare_predict_inputs_with_offsets(
+            newdata, X_deep=X_deep
+        )
+        return X_wide_jnp, X_deep_jnp
+
+    def _orth_proj_jnp(self) -> dict[str, jnp.ndarray] | None:
+        if not self._orth_proj_betas:
+            return None
+        return {
+            p: jnp.asarray(v, dtype=jnp.float64)
+            for p, v in self._orth_proj_betas.items()
+        }
 
     def predict_components(
         self, newdata: Mapping[str, Any], X_deep: Any | None = None
     ) -> dict[str, dict[str, np.ndarray]]:
-        """Predict additive decomposition ``wide``, ``deep``, ``total_eta``, ``fitted`` per parameter."""
-        X_w, X_d = self._prepare_predict_inputs(newdata, X_deep=X_deep)
+        """Predict additive decomposition ``wide``, ``deep``, ``offset``, ``total_eta``, ``fitted`` per parameter."""
+        X_w, X_d, offs = self._prepare_predict_inputs_with_offsets(newdata, X_deep=X_deep)
         _, comps = self.model.apply(
-            self.variables, X_w, X_d, training=False, return_components=True
+            self.variables,
+            X_w,
+            X_d,
+            training=False,
+            return_components=True,
+            offsets=offs,
+            orth_proj_betas=self._orth_proj_jnp(),
+            project_orthogonal=False,
         )
         return {
             p: {k: np.asarray(v, dtype=np.float64) for k, v in p_dict.items()}
@@ -566,9 +765,16 @@ class WideDeepGAMLSSResult:
         self, newdata: Mapping[str, Any], X_deep: Any | None = None
     ) -> dict[str, np.ndarray]:
         """Predict fitted distribution parameters on response scale."""
-        X_w, X_d = self._prepare_predict_inputs(newdata, X_deep=X_deep)
+        X_w, X_d, offs = self._prepare_predict_inputs_with_offsets(newdata, X_deep=X_deep)
         preds = self.model.apply(
-            self.variables, X_w, X_d, training=False, return_components=False
+            self.variables,
+            X_w,
+            X_d,
+            training=False,
+            return_components=False,
+            offsets=offs,
+            orth_proj_betas=self._orth_proj_jnp(),
+            project_orthogonal=False,
         )
         return {p: np.asarray(val, dtype=np.float64) for p, val in preds.items()}
 
@@ -813,9 +1019,21 @@ def fit_wide_deep_gamlss(
         p: _assemble_wide_matrix(train_data_np, wide_specs[p], n_rows=n_train)
         for p in param_names
     }
+    offset_train = {
+        p: _assemble_wide_offset(train_data_np, wide_specs[p], n_train)
+        for p in param_names
+    }
     X_wide_val = (
         {
             p: _assemble_wide_matrix(val_data_np, wide_specs[p], n_rows=int(val_idx.size))
+            for p in param_names
+        }
+        if val_idx.size > 0
+        else None
+    )
+    offset_val = (
+        {
+            p: _assemble_wide_offset(val_data_np, wide_specs[p], int(val_idx.size))
             for p in param_names
         }
         if val_idx.size > 0
@@ -900,7 +1118,7 @@ def fit_wide_deep_gamlss(
             P_p = P_dict_np[p]
             Xw = X_p * w_tr_pos[:, None]
             A = Xw.T @ X_p + P_p + 1e-8 * np.eye(X_p.shape[1], dtype=np.float64)
-            rhs = Xw.T @ eta_s1
+            rhs = Xw.T @ (eta_s1 - offset_train[p])
             try:
                 stage1_betas[p] = np.linalg.solve(A, rhs)
             except np.linalg.LinAlgError:
@@ -937,6 +1155,9 @@ def fit_wide_deep_gamlss(
     X_wide_train_jnp = {
         p: jnp.asarray(X_wide_train[p], dtype=jnp.float64) for p in param_names
     }
+    offsets_train_jnp = {
+        p: jnp.asarray(offset_train[p], dtype=jnp.float64) for p in param_names
+    }
     X_orth_train_jnp = {
         p: jnp.asarray(_normalize_orth_columns(X_wide_train[p]), dtype=jnp.float64)
         for p in param_names
@@ -952,6 +1173,11 @@ def fit_wide_deep_gamlss(
         if X_wide_val is not None
         else None
     )
+    offsets_val_jnp = (
+        {p: jnp.asarray(offset_val[p], dtype=jnp.float64) for p in param_names}
+        if offset_val is not None
+        else None
+    )
     y_val_jnp = jnp.asarray(y_val, dtype=jnp.float64) if y_val is not None else None
     w_val_jnp = jnp.asarray(w_val, dtype=jnp.float64) if w_val is not None else None
 
@@ -959,14 +1185,19 @@ def fit_wide_deep_gamlss(
     init_key, loop_key = jax.random.split(key)
     X_w_sample = {p: X_wide_train_jnp[p][:2] for p in param_names}
     X_d_sample = X_deep_train_jnp[:2] if X_deep_train_jnp is not None else None
+    off_sample = {p: offsets_train_jnp[p][:2] for p in param_names}
     if dropout_rate > 0 and eff_deep_params:
         init_rngs: Any = {
             "params": init_key,
             "dropout": jax.random.fold_in(init_key, 1),
         }
-        variables = wd_model.init(init_rngs, X_w_sample, X_d_sample, training=True)
+        variables = wd_model.init(
+            init_rngs, X_w_sample, X_d_sample, training=True, offsets=off_sample
+        )
     else:
-        variables = wd_model.init(init_key, X_w_sample, X_d_sample, training=False)
+        variables = wd_model.init(
+            init_key, X_w_sample, X_d_sample, training=False, offsets=off_sample
+        )
 
     # Inject Stage 1 warm-start wide betas
     params_init = dict(variables["params"])
@@ -975,15 +1206,58 @@ def fit_wide_deep_gamlss(
     variables = {**variables, "params": params_init}
 
     smooth_scale = 0.5 / max(float(n_train), 1.0)
-    eff_orth_weight = float(orth_reg_weight) if (orthogonalize_deep and eff_deep_params) else 0.0
+    use_exact_orth = bool(orthogonalize_deep and eff_deep_params)
+    eff_orth_weight = float(orth_reg_weight) if use_exact_orth else 0.0
+
+    def _compute_train_proj_gammas(vars_in) -> dict[str, jnp.ndarray]:
+        _, comps_tr = wd_model.apply(
+            vars_in,
+            X_wide_train_jnp,
+            X_deep_train_jnp,
+            training=False,
+            return_components=True,
+            offsets=offsets_train_jnp,
+            project_orthogonal=False,
+        )
+        w_pos_tr = jnp.maximum(w_train_jnp, 0.0)
+        gammas: dict[str, jnp.ndarray] = {}
+        for p in eff_deep_params:
+            X_w_p = X_wide_train_jnp[p]
+            if X_w_p.shape[1] == 0:
+                gammas[p] = jnp.zeros((0,), dtype=jnp.float64)
+                continue
+            Xw = X_w_p * w_pos_tr[:, None]
+            G = 0.5 * ((Xw.T @ X_w_p) + (Xw.T @ X_w_p).T)
+            rhs = Xw.T @ comps_tr[p]["deep_raw"]
+            evals, evecs = jnp.linalg.eigh(G)
+            tol = jnp.maximum(jnp.max(evals), 1.0) * 1e-10
+            safe_e = jnp.where(evals > tol, evals, 1.0)
+            inv_e = jnp.where(evals > tol, 1.0 / safe_e, 0.0)
+            gammas[p] = evecs @ (inv_e * (evecs.T @ rhs))
+        return gammas
 
     def _compute_loss(
-        param_weights, X_w_b, X_orth_b, X_d_b, y_b, w_b, dropout_key, is_training: bool
+        param_weights,
+        X_w_b,
+        X_orth_b,
+        X_d_b,
+        off_b,
+        y_b,
+        w_b,
+        dropout_key,
+        is_training: bool,
+        *,
+        project_orth: bool = False,
+        orth_gammas: Optional[Mapping[str, jnp.ndarray]] = None,
     ):
         vars_in = {"params": param_weights}
         apply_kwargs: dict[str, Any] = {
             "training": is_training,
             "return_components": True,
+            "offsets": off_b,
+            "project_orthogonal": project_orth,
+            "sample_weights": w_b,
+            "orth_proj_betas": orth_gammas,
         }
         if is_training and dropout_rate > 0 and eff_deep_params and dropout_key is not None:
             apply_kwargs["rngs"] = {"dropout": dropout_key}
@@ -992,28 +1266,30 @@ def fit_wide_deep_gamlss(
         nll_kwargs = {**fixed_defaults_jnp, **pred_params}
         log_lik = jnp.asarray(fam.d(x=y_b, log=True, **nll_kwargs), dtype=jnp.float64)
         w_pos = jnp.maximum(w_b, 0.0)
-        nll = -jnp.sum(w_pos * log_lik) / jnp.maximum(jnp.sum(w_pos), 1e-12)
+        w_sum = jnp.maximum(jnp.sum(w_pos), 1e-12)
+        nll = -jnp.sum(w_pos * log_lik) / w_sum
 
         pen_quad = jnp.zeros((), dtype=jnp.float64)
         for p in param_names:
             w_vec = param_weights[f"wide_{p}"]
             pen_quad = pen_quad + smooth_scale * (w_vec @ (P_dict_jnp[p] @ w_vec))
 
-        orth_pen = jnp.zeros((), dtype=jnp.float64)
+        orth_metric = jnp.zeros((), dtype=jnp.float64)
         if eff_orth_weight > 0.0 and X_orth_b is not None:
-            b_n = jnp.maximum(jnp.asarray(y_b.shape[0], dtype=jnp.float64), 1.0)
             for p in eff_deep_params:
-                cross = (X_orth_b[p].T @ comps[p]["deep"]) / b_n
-                orth_pen = orth_pen + jnp.mean(jnp.square(cross))
-            orth_pen = eff_orth_weight * orth_pen
+                cross = (X_orth_b[p].T @ (w_pos * comps[p]["deep"])) / w_sum
+                orth_metric = orth_metric + jnp.mean(jnp.square(cross))
+            orth_metric = eff_orth_weight * orth_metric
 
-        total_loss = nll + pen_quad + orth_pen
-        return total_loss, (nll, pen_quad, orth_pen)
+        # Exact orthogonal projection enforces zero wide-deep inner product structurally;
+        # no soft correlation penalty needed when project_orth=True.
+        total_loss = nll + pen_quad + (jnp.zeros((), dtype=jnp.float64) if project_orth else orth_metric)
+        return total_loss, (nll, pen_quad, orth_metric)
 
     # Multi-transform optimizer (separate wide & deep learning rates / weight decay)
     steps_per_epoch = (
         1
-        if batch_size is None
+        if batch_size is None or int(batch_size) >= n_train
         else max(1, int(np.ceil(n_train / max(1, int(batch_size)))))
     )
     total_steps = max(2, int(n_epochs) * steps_per_epoch)
@@ -1047,13 +1323,13 @@ def fit_wide_deep_gamlss(
     )
     opt_state = optimizer.init(variables["params"])
 
-    @jax.jit
-    def train_step(
+    def _one_update(
         vars_in,
         opt_state_in,
         X_w_b,
         X_orth_b,
         X_d_b,
+        off_b,
         y_b,
         w_b,
         dropout_key,
@@ -1064,10 +1340,13 @@ def fit_wide_deep_gamlss(
             X_w_b,
             X_orth_b,
             X_d_b,
+            off_b,
             y_b,
             w_b,
             dropout_key,
             True,
+            project_orth=use_exact_orth,
+            orth_gammas=None,
         )
         scaled_grads = {
             k: (
@@ -1081,25 +1360,127 @@ def fit_wide_deep_gamlss(
             scaled_grads, opt_state_in, vars_in["params"]
         )
         new_weights = optax.apply_updates(vars_in["params"], updates)
-        return {**vars_in, "params": new_weights}, new_opt_state, loss, aux
+        return {**vars_in, "params": new_weights}, new_opt_state, jnp.stack([loss, aux[0], aux[1], aux[2]])
 
     @jax.jit
-    def eval_step(vars_in, X_w_b, X_d_b, y_b, w_b):
-        loss, (nll, pen_quad, _orth) = _compute_loss(
-            vars_in["params"], X_w_b, None, X_d_b, y_b, w_b, None, False
+    def train_full_epoch(vars_in, opt_state_in, step_key, wide_grad_scale):
+        return _one_update(
+            vars_in,
+            opt_state_in,
+            X_wide_train_jnp,
+            X_orth_train_jnp,
+            X_deep_train_jnp,
+            offsets_train_jnp,
+            y_train_jnp,
+            w_train_jnp,
+            step_key,
+            wide_grad_scale,
         )
-        return loss, nll, pen_quad
 
-    _, stage1_train_nll_jnp, _ = eval_step(
-        variables, X_wide_train_jnp, X_deep_train_jnp, y_train_jnp, w_train_jnp
-    )
-    stage1_train_nll = float(stage1_train_nll_jnp)
-    stage1_val_nll: float | None = None
-    if X_wide_val_jnp is not None and y_val_jnp is not None and w_val_jnp is not None:
-        _, stage1_val_nll_jnp, _ = eval_step(
-            variables, X_wide_val_jnp, X_deep_val_jnp, y_val_jnp, w_val_jnp
+    use_minibatch_scan = batch_size is not None and int(batch_size) < n_train
+    if use_minibatch_scan:
+        bs = max(1, int(batch_size))
+        n_batches = int(np.ceil(n_train / bs))
+        n_pad = n_batches * bs - n_train
+        pad_idx_tail = jnp.zeros((n_pad,), dtype=jnp.int32)
+        pad_mask = jnp.concatenate(
+            [
+                jnp.ones((n_train,), dtype=jnp.float64),
+                jnp.zeros((n_pad,), dtype=jnp.float64),
+            ]
+        ).reshape((n_batches, bs))
+
+        @jax.jit
+        def train_epoch_scan(vars_in, opt_state_in, epoch_key, wide_grad_scale):
+            perm_key, keys_key = jax.random.split(epoch_key)
+            perm = jax.random.permutation(perm_key, n_train).astype(jnp.int32)
+            perm_padded = jnp.concatenate([perm, pad_idx_tail]).reshape((n_batches, bs))
+            step_keys = jax.random.split(keys_key, n_batches)
+
+            def _scan_body(carry, batch_inputs):
+                v_c, opt_c = carry
+                b_idx, b_mask, b_key = batch_inputs
+                X_w_b = {p: X_wide_train_jnp[p][b_idx] for p in param_names}
+                X_orth_b = {p: X_orth_train_jnp[p][b_idx] for p in param_names}
+                off_b = {p: offsets_train_jnp[p][b_idx] for p in param_names}
+                X_d_b = X_deep_train_jnp[b_idx] if X_deep_train_jnp is not None else None
+                y_b = y_train_jnp[b_idx]
+                w_b = w_train_jnp[b_idx] * b_mask
+                v_n, opt_n, metrics = _one_update(
+                    v_c,
+                    opt_c,
+                    X_w_b,
+                    X_orth_b,
+                    X_d_b,
+                    off_b,
+                    y_b,
+                    w_b,
+                    b_key,
+                    wide_grad_scale,
+                )
+                return (v_n, opt_n), metrics
+
+            (v_out, opt_out), metrics_all = jax.lax.scan(
+                _scan_body, (vars_in, opt_state_in), (perm_padded, pad_mask, step_keys)
+            )
+            return v_out, opt_out, jnp.mean(metrics_all, axis=0)
+
+    @jax.jit
+    def eval_train_and_val(vars_in):
+        gammas = _compute_train_proj_gammas(vars_in) if use_exact_orth else None
+        tr_loss, (tr_nll, _, _) = _compute_loss(
+            vars_in["params"],
+            X_wide_train_jnp,
+            None,
+            X_deep_train_jnp,
+            offsets_train_jnp,
+            y_train_jnp,
+            w_train_jnp,
+            None,
+            False,
+            project_orth=False,
+            orth_gammas=gammas,
         )
-        stage1_val_nll = float(stage1_val_nll_jnp)
+        if X_wide_val_jnp is not None and y_val_jnp is not None and w_val_jnp is not None:
+            va_loss, (va_nll, _, _) = _compute_loss(
+                vars_in["params"],
+                X_wide_val_jnp,
+                None,
+                X_deep_val_jnp,
+                offsets_val_jnp,
+                y_val_jnp,
+                w_val_jnp,
+                None,
+                False,
+                project_orth=False,
+                orth_gammas=gammas,
+            )
+            return jnp.stack([tr_loss, tr_nll, va_loss, va_nll])
+        return jnp.stack([tr_loss, tr_nll, jnp.asarray(jnp.nan), jnp.asarray(jnp.nan)])
+
+    @jax.jit
+    def eval_val_only(vars_in):
+        gammas = _compute_train_proj_gammas(vars_in) if use_exact_orth else None
+        va_loss, (va_nll, _, _) = _compute_loss(
+            vars_in["params"],
+            X_wide_val_jnp,
+            None,
+            X_deep_val_jnp,
+            offsets_val_jnp,
+            y_val_jnp,
+            w_val_jnp,
+            None,
+            False,
+            project_orth=False,
+            orth_gammas=gammas,
+        )
+        return jnp.stack([va_loss, va_nll])
+
+    init_eval_np = np.asarray(eval_train_and_val(variables), dtype=np.float64)
+    stage1_train_nll = float(init_eval_np[1])
+    stage1_val_nll: float | None = (
+        float(init_eval_np[3]) if X_wide_val_jnp is not None else None
+    )
 
     history: dict[str, Any] = {
         "loss": [],
@@ -1122,51 +1503,22 @@ def fit_wide_deep_gamlss(
         w_scale = jnp.asarray(
             0.0 if epoch < int(freeze_wide_epochs) else 1.0, dtype=jnp.float64
         )
-        if batch_size is None:
-            loop_key, step_key = jax.random.split(loop_key)
-            variables, opt_state, step_loss, (step_nll, step_pen, step_orth) = train_step(
-                variables,
-                opt_state,
-                X_wide_train_jnp,
-                X_orth_train_jnp,
-                X_deep_train_jnp,
-                y_train_jnp,
-                w_train_jnp,
-                step_key,
-                w_scale,
+        if not use_minibatch_scan:
+            variables, opt_state, metrics_j = train_full_epoch(
+                variables, opt_state, epoch_key, w_scale
             )
-            ep_loss = float(step_loss)
-            ep_nll = float(step_nll)
-            ep_pen = float(step_pen)
-            ep_orth = float(step_orth)
         else:
-            perm_j = jax.random.permutation(epoch_key, n_train)
-            n_batches = int(np.ceil(n_train / batch_size))
-            losses_b, nlls_b, pens_b, orths_b = [], [], [], []
-            for b_idx in range(n_batches):
-                s_i = b_idx * batch_size
-                e_i = min((b_idx + 1) * batch_size, n_train)
-                slc = perm_j[s_i:e_i]
-                loop_key, step_key = jax.random.split(loop_key)
-                variables, opt_state, bl, (bn, bp, bo) = train_step(
-                    variables,
-                    opt_state,
-                    {p: X_wide_train_jnp[p][slc] for p in param_names},
-                    {p: X_orth_train_jnp[p][slc] for p in param_names},
-                    X_deep_train_jnp[slc] if X_deep_train_jnp is not None else None,
-                    y_train_jnp[slc],
-                    w_train_jnp[slc],
-                    step_key,
-                    w_scale,
-                )
-                losses_b.append(float(bl))
-                nlls_b.append(float(bn))
-                pens_b.append(float(bp))
-                orths_b.append(float(bo))
-            ep_loss = float(np.mean(losses_b))
-            ep_nll = float(np.mean(nlls_b))
-            ep_pen = float(np.mean(pens_b))
-            ep_orth = float(np.mean(orths_b))
+            variables, opt_state, metrics_j = train_epoch_scan(
+                variables, opt_state, epoch_key, w_scale
+            )
+
+        metrics_np = np.asarray(metrics_j, dtype=np.float64)
+        ep_loss, ep_nll, ep_pen, ep_orth = (
+            float(metrics_np[0]),
+            float(metrics_np[1]),
+            float(metrics_np[2]),
+            float(metrics_np[3]),
+        )
 
         history["loss"].append(ep_loss)
         history["nll"].append(ep_nll)
@@ -1176,11 +1528,9 @@ def fit_wide_deep_gamlss(
             break
 
         if X_wide_val_jnp is not None and y_val_jnp is not None and w_val_jnp is not None:
-            v_loss_j, v_nll_j, _ = eval_step(
-                variables, X_wide_val_jnp, X_deep_val_jnp, y_val_jnp, w_val_jnp
-            )
-            v_loss = float(v_loss_j)
-            v_nll = float(v_nll_j)
+            v_metrics = np.asarray(eval_val_only(variables), dtype=np.float64)
+            v_loss = float(v_metrics[0])
+            v_nll = float(v_metrics[1])
             history["val_loss"].append(v_loss)
             history["val_nll"].append(v_nll)
             if v_nll < best_val_nll - 1e-6:
@@ -1205,6 +1555,21 @@ def fit_wide_deep_gamlss(
 
     if restore_best_weights and X_wide_val_jnp is not None and int(n_epochs) > 0:
         variables = best_variables
+
+    orth_proj_betas: dict[str, np.ndarray] = {}
+    if use_exact_orth and X_deep_train_jnp is not None:
+        _, final_comps_tr = wd_model.apply(
+            variables,
+            X_wide_train_jnp,
+            X_deep_train_jnp,
+            training=False,
+            return_components=True,
+            offsets=offsets_train_jnp,
+            project_orthogonal=False,
+        )
+        for p in eff_deep_params:
+            f_raw_np = np.asarray(final_comps_tr[p]["deep_raw"], dtype=np.float64)
+            orth_proj_betas[p] = _solve_weighted_proj_np(X_wide_train[p], f_raw_np, w_train)
 
     structured_betas = {
         p: np.asarray(variables["params"][f"wide_{p}"], dtype=np.float64)
@@ -1235,6 +1600,7 @@ def fit_wide_deep_gamlss(
         _fixed_defaults=fixed_defaults,
         _uses_data_deep_cols=uses_data_deep_cols,
         _response_name=response_name,
+        _orth_proj_betas=orth_proj_betas,
     )
 
 

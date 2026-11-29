@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-http
+  labels:
+    app.kubernetes.io/name: omnilss-http
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount.http }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: omnilss-http
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: omnilss-http
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      securityContext:
+        runAsNonRoot: {{ .Values.podSecurityContext.runAsNonRoot }}
+        runAsUser: {{ .Values.podSecurityContext.runAsUser }}
+        runAsGroup: {{ .Values.podSecurityContext.runAsGroup }}
+        fsGroup: {{ .Values.podSecurityContext.fsGroup }}
+      containers:
+        - name: omnilss-http
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - uvicorn
+            - main:app
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8000"
+            {{- if .Values.tls.enabled }}
+            - --ssl-keyfile
+            - "{{ .Values.tls.mountPath }}/server.key"
+            - --ssl-certfile
+            - "{{ .Values.tls.mountPath }}/server.crt"
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: {{ .Values.containerSecurityContext.allowPrivilegeEscalation }}
+            readOnlyRootFilesystem: {{ .Values.containerSecurityContext.readOnlyRootFilesystem }}
+            capabilities:
+              {{- toYaml .Values.containerSecurityContext.capabilities | nindent 14 }}
+          env:
+            - name: JAX_PLATFORMS
+              value: {{ .Values.env.JAX_PLATFORMS | quote }}
+            - name: JAX_ENABLE_X64
+              value: {{ .Values.env.JAX_ENABLE_X64 | quote }}
+            - name: OMNILSS_BIND_HOST
+              value: "0.0.0.0"
+            - name: OMNILSS_MODEL_STORE_DIR
+              value: {{ .Values.env.OMNILSS_MODEL_STORE_DIR | quote }}
+            - name: OMNILSS_MODEL_DB_PATH
+              value: {{ .Values.env.OMNILSS_MODEL_DB_PATH | quote }}
+            - name: OMNILSS_MAX_MODELS_PER_TENANT
+              value: {{ .Values.env.OMNILSS_MAX_MODELS_PER_TENANT | quote }}
+            - name: OMNILSS_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.existingSecret }}
+                  key: {{ .Values.auth.secretKey }}
+          resources:
+            {{- toYaml .Values.resources.http | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+              scheme: {{ if .Values.tls.enabled }}HTTPS{{ else }}HTTP{{ end }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+              scheme: {{ if .Values.tls.enabled }}HTTPS{{ else }}HTTP{{ end }}
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - name: tmp-store
+              mountPath: /tmp
+            {{- if .Values.tls.enabled }}
+            - name: tls-certs
+              mountPath: {{ .Values.tls.mountPath }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp-store
+          emptyDir: {}
+        {{- if .Values.tls.enabled }}
+        - name: tls-certs
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+        {{- end }}

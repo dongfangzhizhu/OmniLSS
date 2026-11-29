@@ -17,10 +17,13 @@ Compares ``batch_jax_rs_fit`` (single-program ``jax.vmap``) against an R
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("JAX_ENABLE_X64", "true")
+
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 import platform
 import shutil
 import statistics
@@ -209,6 +212,48 @@ def _run_r_batch(
         return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
+def _classify_hardware_tier(backend: str, devices: list[str]) -> str:
+    """Distinguish CPU vs consumer GPU (1:64 FP64) vs datacenter GPU/TPU (1:2 FP64)."""
+    b = backend.lower()
+    if b == "cpu":
+        return "cpu"
+    joined = " ".join(devices).upper()
+    if any(tok in joined for tok in ("A100", "H100", "H200", "B100", "B200", "V100", "P100", "MI250", "MI300", "TPU")):
+        return "datacenter_gpu_fp64_1_2"
+    return "consumer_gpu_fp64_1_64"
+
+
+def _block_until_ready_model(model: Any) -> None:
+    import jax
+
+    for coll in ("fitted_values", "coefficients", "linear_predictors"):
+        mapping = getattr(model, coll, None)
+        if isinstance(mapping, dict):
+            for val in mapping.values():
+                if isinstance(val, jax.Array):
+                    jax.block_until_ready(val)
+
+
+def _block_until_ready_batch(results: Any) -> None:
+    import jax
+
+    if isinstance(results, list):
+        for r in results:
+            for attr in ("params", "betas", "etas"):
+                val = getattr(r, attr, None)
+                if isinstance(val, jax.Array):
+                    jax.block_until_ready(val)
+                elif isinstance(val, (list, tuple)):
+                    for item in val:
+                        if isinstance(item, jax.Array):
+                            jax.block_until_ready(item)
+    else:
+        jax.tree_util.tree_map(
+            lambda leaf: jax.block_until_ready(leaf) if isinstance(leaf, jax.Array) else leaf,
+            results,
+        )
+
+
 def _benchmark_single_track(
     families: list[str],
     n_values: list[int],
@@ -243,7 +288,7 @@ def _benchmark_single_track(
             for rep in range(n_reps + 1):
                 t0 = time.perf_counter()
                 jax_model = gamlss("y ~ x1 + x2", family=fam, data=data, method="RS_JAX")
-                jax.effects_barrier()
+                _block_until_ready_model(jax_model)
                 dt = time.perf_counter() - t0
                 jax_times.append(dt)
             jax_cold_s = jax_times[0]
@@ -315,7 +360,7 @@ def _benchmark_batch_track(
             cold_res = batch_jax_rs_fit(
                 ys=ys_jax, Xs_per_model=(X_mu, X_sig), family_specs=spec, max_outer=30, tol=1e-4
             )
-            jax.effects_barrier()
+            _block_until_ready_batch(cold_res)
             cold_s = time.perf_counter() - t0
 
             warm_times: list[float] = []
@@ -325,7 +370,7 @@ def _benchmark_batch_track(
                 warm_res = batch_jax_rs_fit(
                     ys=ys_jax, Xs_per_model=(X_mu, X_sig), family_specs=spec, max_outer=30, tol=1e-4
                 )
-                jax.effects_barrier()
+                _block_until_ready_batch(warm_res)
                 warm_times.append(time.perf_counter() - t0)
 
             warm_med_s = statistics.median(warm_times)
@@ -362,6 +407,8 @@ def _collect_environment() -> dict[str, Any]:
     import jax
     import scipy
 
+    backend = jax.default_backend()
+    devices = [str(d) for d in jax.devices()]
     env = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "platform": platform.platform(),
@@ -369,8 +416,10 @@ def _collect_environment() -> dict[str, Any]:
         "cpu_count": os.cpu_count(),
         "python_version": sys.version.split()[0],
         "jax_version": jax.__version__,
-        "jax_backend": jax.default_backend(),
-        "jax_devices": [str(d) for d in jax.devices()],
+        "jax_backend": backend,
+        "jax_enable_x64": bool(jax.config.jax_enable_x64),
+        "jax_devices": devices,
+        "hardware_tier": _classify_hardware_tier(backend, devices),
         "numpy_version": np.__version__,
         "scipy_version": scipy.__version__,
     }
@@ -404,7 +453,7 @@ def _format_markdown(payload: dict[str, Any]) -> str:
         "",
         f"- **Platform**: `{env['platform']}`",
         f"- **CPU**: `{env['processor']}` ({env['cpu_count']} logical cores)",
-        f"- **Python / NumPy / SciPy / JAX**: `{env['python_version']}` / `{env['numpy_version']}` / `{env['scipy_version']}` / `{env['jax_version']}` (`backend={env['jax_backend']}`, `devices={env['jax_devices']}`)",
+        f"- **Python / NumPy / SciPy / JAX**: `{env['python_version']}` / `{env['numpy_version']}` / `{env['scipy_version']}` / `{env['jax_version']}` (`backend={env['jax_backend']}`, `tier={env.get('hardware_tier', 'unknown')}`, `x64={env.get('jax_enable_x64', 'unknown')}`, `devices={env['jax_devices']}`)",
     ]
     if "r_runtime" in env:
         lines.append(f"- **R Reference**: `{env['r_runtime']}`")

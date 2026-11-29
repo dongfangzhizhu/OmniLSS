@@ -23,10 +23,36 @@ R reference: no direct `gamlss` analogue; OmniLSS extension inspired by mgcv ten
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+
+MAX_TENSOR_MARGINAL_K = 30
+MAX_TENSOR_TOTAL_COLS = 900
+
+
+def _validate_tensor_k_list(k_list: List[int]) -> List[int]:
+    """Enforce bounded tensor-product basis dimensions to prevent memory/CPU DoS."""
+    validated: List[int] = []
+    for idx, k_i in enumerate(k_list):
+        if not isinstance(k_i, (int, np.integer)) or isinstance(k_i, bool):
+            raise ValueError(
+                f"Marginal basis count k[{idx}] must be an integer, got {k_i!r}"
+            )
+        k_val = int(k_i)
+        if k_val < 2 or k_val > MAX_TENSOR_MARGINAL_K:
+            raise ValueError(
+                f"Marginal basis count k={k_val} out of allowed bounds [2, {MAX_TENSOR_MARGINAL_K}]"
+            )
+        validated.append(k_val)
+    total_cols = math.prod(validated)
+    if total_cols > MAX_TENSOR_TOTAL_COLS:
+        raise ValueError(
+            f"Tensor product total columns {total_cols} exceeds limit {MAX_TENSOR_TOTAL_COLS}"
+        )
+    return validated
 
 
 @dataclass
@@ -116,6 +142,7 @@ def create_tensor_basis(
         raise ValueError(
             f"k_list length ({len(k_list)}) must match number of variables ({n_vars})"
         )
+    k_list = _validate_tensor_k_list(k_list)
 
     # 创建边际基和惩罚矩阵
     marginal_bases = []
@@ -239,6 +266,11 @@ def create_ti_basis(
 
     if k_list is None:
         k_list = [k] * n_vars
+    elif len(k_list) != n_vars:
+        raise ValueError(
+            f"k_list length ({len(k_list)}) must match number of variables ({n_vars})"
+        )
+    k_list = _validate_tensor_k_list(k_list)
 
     # ── 第一步：构建所有边际基 ──
     marginal_bases = []
@@ -381,6 +413,11 @@ def te(
     """
     if len(variables) < 2:
         raise ValueError("Tensor product requires at least 2 variables")
+    if k_list is not None and len(k_list) != len(variables):
+        raise ValueError(
+            f"k_list length ({len(k_list)}) must match number of variables ({len(variables)})"
+        )
+    _validate_tensor_k_list(k_list if k_list is not None else [k] * len(variables))
 
     return {
         "type": "te",
@@ -432,6 +469,13 @@ def ti(
     ti() 的优势是可以分别控制主效应和交互效应的平滑程度。
     与 te() 的区别：te() 含主效应，ti() 不含主效应（投影去除）。
     """
+    if len(variables) < 2:
+        raise ValueError("ti() requires at least 2 variables")
+    if k_list is not None and len(k_list) != len(variables):
+        raise ValueError(
+            f"k_list length ({len(k_list)}) must match number of variables ({len(variables)})"
+        )
+    _validate_tensor_k_list(k_list if k_list is not None else [k] * len(variables))
     return {
         "type": "ti",
         "variables": list(variables),

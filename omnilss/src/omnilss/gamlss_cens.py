@@ -129,9 +129,11 @@ def cens_d(
             )
             death = jnp.where(status == 1.0, log_pdf, 0.0)
             left = jnp.where(status == 2.0, fam.p(t1, *pv, log_p=True), 0.0)
-            interval = jnp.where(
-                status == 3.0, jnp.log(fam.p(t2, *pv) - fam.p(t1, *pv)), 0.0
-            )
+            is_interval = status == 3.0
+            t2_safe = jnp.where(is_interval, t2, t1 + 1.0)
+            diff_raw = fam.p(t2_safe, *pv) - fam.p(t1, *pv)
+            diff_safe = jnp.where(is_interval, jnp.maximum(diff_raw, 1e-300), 1.0)
+            interval = jnp.where(is_interval, jnp.log(diff_safe), 0.0)
             out = right + death + left + interval
         return out if log else jnp.exp(out)
 

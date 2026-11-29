@@ -50,13 +50,40 @@ def test_grpc_error_text_keeps_structured_schema_errors():
     assert "bad schema" in text  # structured envelope is intended
 
 
-def test_fastapi_main_does_not_leak_exc_text():
-    """omnilss-server/main.py never formats str(exc) into responses."""
-    text = (Path(__file__).resolve().parents[2] / "omnilss-server" / "main.py").read_text(
-        encoding="utf-8"
+def test_fastapi_main_does_not_leak_exc_text(monkeypatch):
+    """The service never formats str(exc) into an HTTP response body.
+
+    The old version grepped ``omnilss-server/main.py``, which is now a thin
+    delegator over ``omnilss.api.http.fastapi_server``; grep the implementation
+    instead, and verify the behaviour: an unexpected exception during a fit must
+    come back as a sanitised envelope, never with the internal message.
+    """
+    implementation = (
+        Path(__file__).resolve().parents[2]
+        / "omnilss"
+        / "src"
+        / "omnilss"
+        / "api"
+        / "http"
+        / "fastapi_server.py"
+    ).read_text(encoding="utf-8")
+    assert '"error": "fit_failed"' in implementation
+
+    from fastapi import HTTPException
+
+    from omnilss.api.http import fastapi_server
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("secret internal path /srv/private/model.joblib")
+
+    monkeypatch.setattr(fastapi_server, "_execute_fit_payload", boom)
+    app = fastapi_server.create_app(registry_getter=lambda: None)
+    request = fastapi_server.FitRequest(
+        formula="y ~ x", family="NO", data={"y": [1.0, 2.0, 3.0], "x": [0.0, 1.0, 2.0]}
     )
-    assert "str(exc)" not in text
-    assert '"error": "fit_failed"' in text
+    with pytest.raises(HTTPException) as excinfo:
+        app._omnilss_handlers["fit"](request, None)
+    assert "secret internal path" not in str(excinfo.value.detail)
 
 
 # --- Phase 5.5: serialization hardening ------------------------------------

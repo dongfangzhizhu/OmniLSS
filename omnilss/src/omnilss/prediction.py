@@ -487,10 +487,10 @@ def _build_design_matrix_for_prediction(
                     )
                 elif smoother_type == "cs":
                     x_new = np.asarray(newdata[var_name], dtype=np.float64)
-                    # Phase 3.5: rebuild the scipy UnivariateSpline from the
-                    # saved Smooth Model State (x, y, w, s) — no implicit
-                    # column alignment.
-                    from scipy.interpolate import UnivariateSpline
+                    # Phase 3.5: rebuild the natural cubic smoothing spline from
+                    # the saved Smooth Model State (x, y, w, lambda/s) — no
+                    # implicit column alignment.
+                    from .smoothers.cs import fit_cubic_spline
 
                     cs_state = smooth_info_for_var["cs_state"]
                     xs = np.asarray(cs_state["x"], dtype=np.float64)
@@ -501,26 +501,25 @@ def _build_design_matrix_for_prediction(
                         else None
                     )
                     s_val = float(cs_state["s"])
-                    spline = UnivariateSpline(
-                        xs, ys, w=ws, k=min(int(cs_state.get("degree", 3)), 5), s=s_val
-                    )
+                    cs_rebuilt = fit_cubic_spline(xs, ys, weights=ws, lambda_=s_val)
                     # Training design = intercept + placeholder column + fitted
                     # values (recorded in the Phase 2.5 baseline); rebuild the
                     # same columns so the prediction schema matches.
                     basis_new = np.column_stack(
-                        [np.ones(len(x_new), dtype=np.float64), spline(x_new)]
+                        [
+                            np.ones(len(x_new), dtype=np.float64),
+                            np.asarray(cs_rebuilt.predict(x_new), dtype=np.float64),
+                        ]
                     )
                 else:
                     x_new = np.asarray(newdata[var_name], dtype=np.float64)
-                    from .smoothers.bsplines import bspline_basis
+                    from .smoothers.bsplines import bspline_basis_numpy
 
                     if smooth_info_for_var.get("knots") is None:
                         raise ValueError("smooth metadata does not include knots")
                     knots = np.asarray(smooth_info_for_var["knots"], dtype=np.float64)
                     degree = int(smooth_info_for_var.get("degree") or 3)
-                    basis_new = np.array(
-                        bspline_basis(jnp.array(x_new), jnp.array(knots), degree=degree)
-                    )
+                    basis_new = bspline_basis_numpy(x_new, knots, degree=degree)
             except PredictionSchemaError:
                 raise
             except Exception as exc:

@@ -18,6 +18,10 @@ Usage
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("JAX_ENABLE_X64", "true")
+
 import argparse
 import csv
 import json
@@ -32,6 +36,9 @@ from pathlib import Path
 
 import jax
 import numpy as np
+
+if not jax.config.jax_enable_x64:
+    raise RuntimeError("JAX 64-bit mode (JAX_ENABLE_X64=true) is required for three_way_comparison.")
 
 _REPO_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "omnilss" / "src"))
@@ -52,25 +59,33 @@ _R_SCRIPT = r"""
 suppressMessages(library(gamlss))
 suppressMessages(library(jsonlite))
 args <- commandArgs(trailingOnly=TRUE)
-df   <- read.csv(args[1])
-dist <- args[2]
+df     <- read.csv(args[1])
+dist   <- args[2]
+n_reps <- if (length(args) >= 3) as.integer(args[3]) else 2L
 
 # One warm-up call (not timed)
 tryCatch(gamlss(y~x1, family=dist, data=df, trace=FALSE), error=function(e) NULL)
 
-# One timed call
-t0  <- proc.time()["elapsed"]
-fit <- tryCatch(gamlss(y~x1, family=dist, data=df, trace=FALSE), error=function(e) NULL)
-elapsed <- proc.time()["elapsed"] - t0
+# Timed repeats inside R (excludes subprocess startup and CSV I/O)
+times <- numeric(n_reps)
+fit <- NULL
+for (i in seq_len(n_reps)) {
+  t0 <- proc.time()[["elapsed"]]
+  fit <- tryCatch(gamlss(y~x1, family=dist, data=df, trace=FALSE), error=function(e) NULL)
+  times[i] <- proc.time()[["elapsed"]] - t0
+  if (is.null(fit)) break
+}
 
 if (is.null(fit)) {
   cat(toJSON(list(success=FALSE), auto_unbox=TRUE), "\n")
 } else {
   cat(toJSON(list(
-    success   = TRUE,
-    mean_time = elapsed,
-    deviance  = fit$G.deviance,
-    mu_coef   = as.numeric(fit$mu.coefficients)
+    success       = TRUE,
+    mean_time     = mean(times),
+    median_time   = median(times),
+    deviance      = as.numeric(fit$G.deviance),
+    mu_coef       = as.numeric(fit$mu.coefficients),
+    sigma_fv_mean = if (!is.null(fit$sigma.fv)) mean(as.numeric(fit$sigma.fv)) else NULL
   ), auto_unbox=TRUE), "\n")
 }
 """
@@ -103,7 +118,8 @@ try:
         print(json.dumps({'success': False, 'error': f'{dist} not in ondil'}))
         sys.exit(0)
 
-    equation = {0: 'all', 1: 'all'}
+    # Match R/OmniLSS formula: mu ~ x1, sigma ~ 1 (intercept only for parameter 1)
+    equation = {0: 'all', 1: 'intercept'}
 
     # warm-up
     m = OnlineDistributionalRegression(distribution=ondil_dist, equation=equation)
@@ -116,11 +132,14 @@ try:
         m2.fit(X, y)
         times.append(time.perf_counter() - t0)
 
-    mu_pred = m2.predict_distribution_parameters(X)[:, 0]
+    preds = m2.predict_distribution_parameters(X)
+    mu_pred = preds[:, 0]
+    sigma_pred = preds[:, 1] if preds.shape[1] > 1 else None
     print(json.dumps({
-        'success':   True,
-        'mean_time': float(np.mean(times)),
-        'mu_mean':   float(np.mean(mu_pred)),
+        'success':    True,
+        'mean_time':  float(np.mean(times)),
+        'mu_mean':    float(np.mean(mu_pred)),
+        'sigma_mean': float(np.mean(sigma_pred)) if sigma_pred is not None else None,
     }))
 except Exception as e:
     print(json.dumps({'success': False, 'error': str(e)[:200]}))
@@ -193,39 +212,31 @@ def _time_r(dist: str, data: dict) -> dict:
         f.write(_R_SCRIPT)
         r_path = f.name
 
-    # Run N_REPEATS separate Rscript processes (each includes 1 warm-up).
-    # This avoids within-process R caching inflating speedup numbers.
-    times = []
-    deviance = None
-    mu_coef = None
-
     try:
-        for _ in range(N_REPEATS):
-            t0 = time.perf_counter()
-            res = subprocess.run(
-                ["Rscript", r_path, csv_path, dist],
-                capture_output=True, text=True, timeout=300,
-            )
-            elapsed = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        res = subprocess.run(
+            ["Rscript", r_path, csv_path, dist, str(N_REPEATS)],
+            capture_output=True, text=True, timeout=300,
+        )
+        wall_elapsed = time.perf_counter() - t0
 
-            if res.returncode != 0:
-                return {"success": False, "error": res.stderr.strip()[:200]}
-            lines = [l.strip() for l in res.stdout.splitlines() if l.strip()]
-            if not lines:
-                return {"success": False, "error": "no output"}
-            parsed = json.loads(lines[-1])
-            if not parsed.get("success"):
-                return {"success": False, "error": "R did not converge"}
-
-            times.append(elapsed)
-            deviance = float(parsed["deviance"])
-            mu_coef  = list(parsed["mu_coef"])
+        if res.returncode != 0:
+            return {"success": False, "error": res.stderr.strip()[:200]}
+        lines = [l.strip() for l in res.stdout.splitlines() if l.strip()]
+        if not lines:
+            return {"success": False, "error": "no output"}
+        parsed = json.loads(lines[-1])
+        if not parsed.get("success"):
+            return {"success": False, "error": "R did not converge"}
 
         return {
             "success": True,
-            "mean_time": float(np.mean(times)),
-            "deviance": deviance,
-            "mu_coef": mu_coef,
+            "mean_time": float(parsed["mean_time"]),
+            "median_time": float(parsed.get("median_time", parsed["mean_time"])),
+            "wall_time": wall_elapsed,
+            "deviance": float(parsed["deviance"]),
+            "mu_coef": list(parsed["mu_coef"]),
+            "sigma_fv_mean": parsed.get("sigma_fv_mean"),
         }
     except subprocess.TimeoutExpired:
         return {"success": False, "error": "R timeout"}
@@ -369,9 +380,17 @@ def _report(rows: list[dict], output_path: Path, r_ok: bool, ondil_ok: bool) -> 
           f"({'faster' if np.mean(all_o) > 1 else 'slower for batch'})")
     a("")
     a("**Key takeaways:**")
-    a("- OmniLSS is significantly faster than R gamlss for batch fitting")
-    a("- ondil is optimized for online/streaming updates; OmniLSS for batch GPU workloads")
-    a("- All three tools produce numerically equivalent results (deviance diff < 1e-3)")
+    a("- R gamlss timings use internal `proc.time()[[\"elapsed\"]]` over repeated fits after warm-up.")
+    a("- ondil uses `equation={0: 'all', 1: 'intercept'}` to match `mu ~ x1, sigma ~ 1` (online/streaming engine vs OmniLSS batch engine).")
+    dev_diffs = [float(r["dev_diff"]) for r in rows if r.get("dev_diff") is not None]
+    coef_diffs = [float(r["mu_coef_diff"]) for r in rows if r.get("mu_coef_diff") is not None]
+    if dev_diffs:
+        max_dd = max(dev_diffs)
+        max_cd = max(coef_diffs) if coef_diffs else float("nan")
+        verdict = "PASS (< 1e-3)" if max_dd < 1e-3 else "EXCEEDED (>= 1e-3)"
+        a(f"- Verified numerical parity vs R: max deviance diff = {max_dd:.2e} ({verdict}), max |coef diff| = {max_cd:.2e}")
+    else:
+        a("- Numerical parity vs R: not measured (`--no-r` or R unavailable).")
     a("")
     a("---")
     a("*Report generated by OmniLSS three-way comparison benchmark*")
@@ -387,6 +406,7 @@ def main() -> int:
     parser.add_argument("--no-r",     action="store_true")
     parser.add_argument("--no-ondil", action="store_true")
     parser.add_argument("--quick",    action="store_true", help="n=1000 only")
+    parser.add_argument("--out-dir",  type=Path, default=None, help="Base directory for raw/ and reports/ outputs")
     args = parser.parse_args()
 
     data_sizes = QUICK_DATA_SIZES if args.quick else DATA_SIZES
@@ -430,8 +450,12 @@ def main() -> int:
                     row["r_coef"] = r.get("mu_coef")
                     if row.get("omnilss_time") and row.get("r_time"):
                         row["speedup_r"] = row["r_time"] / row["omnilss_time"]
-                    if row.get("omnilss_dev") and row.get("r_dev"):
+                    if row.get("omnilss_dev") is not None and row.get("r_dev") is not None:
                         row["dev_diff"] = abs(row["omnilss_dev"] - row["r_dev"])
+                    if row.get("omnilss_coef") is not None and row.get("r_coef") is not None:
+                        row["mu_coef_diff"] = float(
+                            np.max(np.abs(np.asarray(row["omnilss_coef"]) - np.asarray(row["r_coef"])))
+                        )
                     print(f"R={r['mean_time']:.4f}s ({row.get('speedup_r', 0):.1f}×)", end="  ")
                 else:
                     print(f"R=FAIL", end="  ")
@@ -453,14 +477,15 @@ def main() -> int:
 
     # Save JSON
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    raw_dir = Path(__file__).parent / "results" / "raw"
+    base_results = args.out_dir if args.out_dir is not None else (Path(__file__).parent / "results")
+    raw_dir = base_results / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     json_path = raw_dir / f"three_way_{timestamp}.json"
     json_path.write_text(json.dumps({"timestamp": timestamp, "rows": rows}, indent=2))
     print(f"Raw results → {json_path}")
 
     # Generate report
-    reports_dir = Path(__file__).parent / "results" / "reports"
+    reports_dir = base_results / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
     report_path = reports_dir / f"three_way_comparison_{timestamp}.md"
     _report(rows, report_path, r_ok, ondil_ok)

@@ -1033,3 +1033,96 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   `PYTEST_XDIST_WORKER` 设置独立 `OMNILSS_MODEL_DB_PATH`，消除跨 worker SQLite 锁。
   CI run 45278253640 Group C success；同轮 Group B 的 R1a lock 安装步骤也 success。
 - [ ] **E11/E12/E13**：三篇发布教程、CPU 基线、发版仍未开始。
+
+## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.316）
+
+按 `docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md` 推进 Stage 3A/3B，同时全量复测未提交工作区
+（101 删除 / 90 修改 / 32 新增）。以下每条都带实测数字，未验证项单列在末尾。
+
+- [x] **D2.310 Helm chart 补上真正的入口**（Stage 3B 服务硬化）：
+  - `values.yaml` 里 `autoscaling.enabled: true` 但**没有 HPA 模板** —— 值存在、入口不存在，
+    改 values 无任何效果。新增 `templates/hpa.yaml`（`autoscaling/v2`，http+grpc 两档，
+    带 scaleDown/scaleUp behavior），两处 Deployment 的 `replicas` 改为
+    `if not autoscaling.enabled` 才写，避免 `helm upgrade` 与 HPA 抢副本数。
+  - `networkpolicy.yaml` 原为 `ingress: - ports:` **没有 `from:`** —— K8s 语义是「允许任意来源
+    访问这两个端口」，看起来是护栏实则没拦任何东西。改为默认拒绝：Ingress 只放行同一
+    release 的 Pod，HTTP 端口的外部来源（Ingress Controller/Prometheus）必须显式声明
+    `networkPolicy.ingress.additionalNamespaceLabels|additionalPodLabels`；新增默认拒绝的 Egress
+    （仅放行同 release 互访 + DNS）。
+  - `containerSecurityContext.capabilities.drop` 原为模板里硬编码 `["ALL"]`，改 values 无效 →
+    改为 `toYaml .Values.containerSecurityContext.capabilities`。
+  - 新增 `omnilss/tests/test_helm_chart_contract.py`（8 例）：**values.yaml 的每个叶子键必须有
+    模板读取它**（dead-configuration 门禁，正是本次发现的类别）、HPA 覆盖两档且 target 名与
+    Deployment 名一致、autoscaling 开启时不得写 `spec.replicas`、安全上下文由 values 驱动、
+    每条 ingress 规则必须有 `from:`、镜像 tag 不得为 `latest`、Chart 版本与镜像 tag 一致，
+    以及真 `helm template` 渲染（无 helm 时 skip，可用 `HELM_BIN` 指定）。本机用 helm v3.16.3
+    实测 8/8 通过（渲染出 NetworkPolicy×1、Service×2、Deployment×2、HPA×2）。
+- [x] **D2.311 L-BFGS 继承一阶学习率上限（真 bug，不是测试问题）**：
+  `gamlss(learning_rate=0.01)` 的默认值被 `fit_with_lbfgs` 原样传给 `optax.lbfgs` 的 zoom
+  线搜索作为 `max_learning_rate`，每步被压到牛顿方向的 1%。实测 `NO` / `y ~ x`：RS/CG/
+  Joint-Adam 都是 dev 271.416302，L-BFGS 100 轮停在 **392.107087**（1000 轮才 352.348018）；
+  同一 loss 直接调优化器（不设上限）**11 轮到 271.416302，converged=True**。
+  修法：`learning_rate: float | None = None`，JOINT 解析为 0.01、LBFGS 解析为 1.0（显式传值仍生效）。
+  回归：`test_lbfgs_reaches_the_same_optimum_as_rs` + `test_optimizer_comparison` 全绿（15 passed）。
+- [x] **D2.312 `eta_gradient_norm` 对所有快速通道族恒为 NaN（静默降级）**：
+  `eta_gradient_norms`（D2.24 的诊断量）两处调用签错 —— `_fast_np_score_hessian(name, parameter,
+  y, fitted, context)` 只传了 4 个位置参数且把整份 fitted dict 当 `fitted`；
+  `_eval_link_deriv_np(link_name, eta, link_deriv_fn)` 被传了 `(family, parameter, eta)`。
+  两处都抛异常，被 `except Exception` 吞成 `nan`，于是 **NO/PO/GA/BI 全部「梯度未测」**而拟合
+  本身看起来正常。修复后 NO 的 mu 范数 < 1e-10；新增 4 族有限性回归
+  （`test_fast_path_families_report_a_finite_eta_gradient`）。异常仍降级为 nan 但写 debug 日志，
+  不再无声无息。
+- [x] **D2.313 测试与实现解耦（Stage-3A 合并后遗症 + 通道走错）**：
+  - `test_server_security` / `test_security_hardening`：`omnilss-server/main.py` 已成薄壳，
+    `@app` 路由搬到 `fastapi_server.create_app`；改为扫该文件并断言「除 `/health`、`/metrics`
+    外每条路由都带 `Depends(auth_dep)`」，异常文本泄漏改为驱动真实 handler 的行为断言。
+  - `test_service_smooth_admission`：`_reject_unsupported_smooth_method` 已不存在，改为驱动
+    `create_app()._omnilss_handlers["distributions_select"]`，断言 400 +
+    `smooth_terms_unsupported_for_method`。
+  - `test_zip_fastapi_end_to_end`：GIG 从 `placeholder` 改判 `experimental`，原断言找字面量
+    "placeholder"；改为断言结构化 `production_family_rejected`，并用 `monkeypatch` 证明
+    `gamlss()` 根本没被调用。
+  - `test_bi_dbi_binomial_parity`：BI 在 `_FAST_NP_FAMILIES` 里，`family.g_dev_inc` 的 spy
+    永远收不到调用；改为 spy `_fast_np_deviance_inc` 并断言 `bd` 到达 deviance。
+  - `test_jax_config_isolation`：`omnilss._precision` 在 import 时设 `JAX_ENABLE_X64`，父进程
+    污染子进程环境，原用例实际在测「测试进程 import 过 omnilss」；改为 scrubbed env，并补一条
+    「import omnilss 必须打开 x64」的反向保证。
+  - `test_non_finite_deviance` / `test_dos_limits` 同类问题（钉死字面量 / dry 通道）已在前序修完。
+- [x] **D2.314 容差与测试分层**：
+  - `test_r_consistency_gamlss_unverified_b2` 的 `rtol=0.05` 是**无种子** Monte Carlo 均值断言
+    （约 10 个标准误的余量），且 logit 变换的期望其实是 0.50075 而非 0.5。改为固定
+    `PRNGKey(20261130)` + 「4 倍标准误」判据（lognormal 解析、logit 用 Gauss–Hermite 求积）。
+    `test_tolerance_audit` 因此 0 offender。
+  - `tools/tiered_collection.py` 增加 `omnilss-r-compat` 层：该包的 tests 原先不在四个 tier
+    任何一层（`test_every_repository_test_file_belongs_to_a_tier` 抓到），CI 的 collect/run
+    步骤同步更新。
+- [x] **D2.315 许可证声明与「净室拆分」的真实状态（重要，须记录不粉饰）**：
+  - `omnilss/pyproject.toml` 仍是 **GPL-3.0-or-later**；`gamlss_5.py`、`distributions_b1..b16`
+    等 R 移植代码**仍在 core 包内**。
+  - `omnilss-r-compat` 只有 2 个文件（`registry.py` + `__init__.py`），靠
+    `importlib.import_module("omnilss...")` 转发 18 个符号，且 `dependencies` 里写着
+    `omnilss>=0.4.0` —— 这是**再导出壳，不是物理拆分**；计划里「装 omnilss 即可规避 GPL
+    传染」目前**不成立**。
+  - `tools/clean_room_audit.py` 头部自称 `Apache-2.0 OR LicenseRef-OmniLSS-Commercial`，与
+    pyproject 冲突 → 改为 GPL-3.0-or-later 并在 docstring 注明「Apache-2.0 core 是未决法律
+    决定，本工具的输出不能当作它已存在的证据」。
+  - `omnilss-pro/pyproject.toml` 补 `license = LicenseRef-OmniLSS-Commercial`（与源码 SPDX 一致）；
+    `api/grpc/generated/_pool.py` 原误用 GPL 头，已改。
+  - 新增 `omnilss/tests/test_license_claims.py`（6 例）：SPDX 头不得与所属包不一致、core 在拆分
+    落地前必须仍是 copyleft（并断言 R 移植残留仍在 core，防「假完成」）、r-compat 必须声明
+    `omnilss` 依赖且 docstring 写明是 shim、pro 不得继承 GPL。
+- [x] **D2.316 导入面门禁 `omnilss/tests/test_package_import_surface.py`（26 例）**：
+  289 个模块逐个 import（0 失败）、22 个已删包必须不可再导入、源码不得残留已删模块引用、
+  core 不得 import `omnilss_pro`。这条替代了「删模块靠人肉 grep」的做法；
+  `docs/architecture/30-day-feature-freeze.md` 已加状态说明并指向该测试。
+- [x] **D2.317 其它已归零的失败**：`test_wp24_showcases_and_paper`（GA+pb 在 n_sev=180 时
+  需要 21 轮、默认 n_cyc=20 差一轮；实测 20/50/100/200 轮 deviance 2906.1623/2906.1629/
+  2906.1629/2906.1629，**不是加预算掩盖发散**，故显式给 30 轮）；`test_zero_variant_nu_initial`
+  （ZILG 无 R 对应，1.0 经 logit 变 +inf，实际已改 0.2，登记表同步）；`test_p6_gpu_parity`
+  （工件从未生成，本机以 CPU 生成，`gpu_available=false`）。
+- [ ] **等环境 / 未完成**：
+  - **P6 GPU parity 仍未验证**：`docs/development/p6-gpu-parity-2026-11-21.json` 是 CPU 生成，
+    `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。
+  - **Stage 3A 净室拆分未落地**（见 D2.315），这是许可证路径的前置。
+  - 全量套件（589 文件）在本次审核中按 16 组跑完 14 组，改动后尚未整体重跑一遍；已修组
+    （g00/g02/g03/g05/g06/g07/g08/g09/g12/g14/g15 相关用例）均已单独复测通过。

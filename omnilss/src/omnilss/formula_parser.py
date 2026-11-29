@@ -165,6 +165,63 @@ class ParsedFormula:
         self.offset_terms: list[str] = list(offset_terms or ())
 
 
+def _strip_top_level_intercept_removal(rhs: str) -> tuple[str, bool]:
+    """Strip top-level ``- 1`` / ``-1`` intercept removal tokens outside parentheses.
+
+    Never mutates ``-1`` inside function arguments (e.g. ``lambda=1e-1`` or ``I(z - 1)``).
+    """
+    out: list[str] = []
+    has_intercept = True
+    depth = 0
+    in_quote: str | None = None
+    i = 0
+    n = len(rhs)
+
+    while i < n:
+        ch = rhs[i]
+        if in_quote is not None:
+            out.append(ch)
+            if ch == in_quote and (i == 0 or rhs[i - 1] != "\\"):
+                in_quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            in_quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "(":
+            depth += 1
+            out.append(ch)
+            i += 1
+            continue
+        if ch == ")":
+            depth = max(0, depth - 1)
+            out.append(ch)
+            i += 1
+            continue
+
+        if depth == 0 and ch == "-":
+            j = i + 1
+            while j < n and rhs[j].isspace():
+                j += 1
+            prev_ch = rhs[i - 1] if i > 0 else ""
+            if (
+                j < n
+                and rhs[j] == "1"
+                and prev_ch not in ("e", "E")
+                and (j + 1 == n or (not rhs[j + 1].isdigit() and rhs[j + 1] != "."))
+            ):
+                has_intercept = False
+                i = j + 1
+                continue
+
+        out.append(ch)
+        i += 1
+
+    return "".join(out), has_intercept
+
+
 def parse_formula(formula: str) -> ParsedFormula:
     """Parse a GAMLSS formula with smooth terms.
 
@@ -226,11 +283,8 @@ def parse_formula(formula: str) -> ParsedFormula:
     # Parse right-hand side
     rhs = right.strip()
 
-    # Check for intercept removal
-    has_intercept = True
-    if "- 1" in rhs or "-1" in rhs:
-        has_intercept = False
-        rhs = rhs.replace("- 1", "").replace("-1", "")
+    # Check for top-level intercept removal (- 1 / -1; 0 handled per-term below)
+    rhs, has_intercept = _strip_top_level_intercept_removal(rhs)
 
     # Expand shorthand operators (* and :) before splitting by +
     rhs = _expand_formula_operators(rhs)
@@ -247,6 +301,9 @@ def parse_formula(formula: str) -> ParsedFormula:
         term = term.strip()
         if not term or term == "1":
             continue
+        if term == "0":
+            has_intercept = False
+            continue
 
         # Check if it's a smooth term (pb, ps, cs, s, lo, random, re, ri, pcat, fp, bfp, cy, pvc, pbm, pbz, pbo, pbc, te, ti)
         #
@@ -257,7 +314,7 @@ def parse_formula(formula: str) -> ParsedFormula:
         # parsing silently fell through to a linear term named ``"pb (x)"``,
         # so the CG route emitted a confusing "variable 'pb' is missing from
         # data" instead of the intended smooth-terms rejection.
-        smooth_match = re.match(r"(\w+)\s*\((.*)\)", term)
+        smooth_match = re.fullmatch(r"(\w+)\s*\((.*)\)", term)
         if smooth_match:
             smoother = smooth_match.group(1)
             args_str = smooth_match.group(2)
@@ -825,23 +882,22 @@ def _build_smooth_basis(term: SmoothTerm, x: np.ndarray) -> dict[str, Any]:
             actual_smoother = "pb"  # Default to pb
 
     if actual_smoother == "pb":
-        from omnilss.smoothers.bsplines import bspline_design_matrix
+        from omnilss.smoothers.bsplines import bspline_basis_numpy, create_knots
 
         # Extract parameters
-        n_knots = term.kwargs.get("inter", None)
+        raw_inter = term.kwargs.get("inter", None)
+        inter = int(raw_inter) if raw_inter is not None else 20
         degree = int(term.kwargs.get("degree", 3))
 
-        # Build basis
-        basis, knots = bspline_design_matrix(
-            x,
-            n_knots=n_knots,
-            degree=degree,
-        )
+        # Build equidistant extended basis matching Eilers-Marx (1996) / R gamlss::pb()
+        knots = create_knots(x, inter=inter, degree=degree, spacing="equidistant")
+        basis = bspline_basis_numpy(x, knots, degree=degree)
 
         return {
-            "basis": np.array(basis),
+            "basis": basis,
             "knots": knots,
             "degree": degree,
+            "inter": inter,
             "smoother": "pb",
             "variable": term.variable,
             "df": term.df,
@@ -852,21 +908,13 @@ def _build_smooth_basis(term: SmoothTerm, x: np.ndarray) -> dict[str, Any]:
     elif actual_smoother == "ps":
         # P-splines smooth with interval-based knot placement
         from omnilss.smoothers.ps import _create_ps_knots
-        from omnilss.smoothers.bsplines import bspline_basis
-        import jax.numpy as jnp
+        from omnilss.smoothers.bsplines import bspline_basis_numpy
 
         ps_intervals = int(term.kwargs.get("ps_intervals", 20))
         degree = int(term.kwargs.get("degree", 3))
 
         knots = _create_ps_knots(x, ps_intervals=ps_intervals, degree=degree)
-        # Vectorised basis construction
-        basis = np.asarray(
-            bspline_basis(
-                jnp.array(x, dtype=jnp.float64),
-                jnp.array(knots, dtype=jnp.float64),
-                degree=degree,
-            )
-        )
+        basis = bspline_basis_numpy(np.asarray(x, dtype=np.float64), knots, degree=degree)
 
         return {
             "basis": basis,
@@ -881,20 +929,15 @@ def _build_smooth_basis(term: SmoothTerm, x: np.ndarray) -> dict[str, Any]:
         }
 
     elif actual_smoother == "cs":
-        # Cubic smoothing spline via scipy UnivariateSpline
-        # Returns a "virtual" basis: identity columns (fitted values are stored directly)
-        from omnilss.smoothers.cs import fit_cubic_spline
-
-        fit_cubic_spline(x, np.zeros(len(x)), df=term.df)  # placeholder fit
-        # For cs(), we store the spline object and use it directly at fit time
-        # The "basis" is a single column of ones (intercept-like placeholder)
+        # Cubic smoothing spline: fitted values are solved via exact Reinsch backfitting
+        # during RS iterations; placeholder column avoids a wasted SVD here.
         return {
             "basis": np.ones((len(x), 1)),  # placeholder
             "smoother": "cs",
             "variable": term.variable,
             "df": term.df,
             "lambda_": term.lambda_,
-            "cs_x": x.copy(),  # store x for re-fitting
+            "cs_x": x.copy(),
             "staged_compat": False,
         }
     elif actual_smoother == "re":

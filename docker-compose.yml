@@ -9,15 +9,14 @@ services:
     environment:
       JAX_PLATFORMS: cpu
       JAX_ENABLE_X64: "true"
-      # Phase 5.1: token authentication is mandatory in compose deployments;
-      # override per environment via OMNILSS_API_TOKEN.
-      OMNILSS_API_TOKEN: ${OMNILSS_API_TOKEN:-change-me}
+      # Token authentication is mandatory (fail-fast if OMNILSS_API_TOKEN is unset).
+      OMNILSS_API_TOKEN: ${OMNILSS_API_TOKEN:?OMNILSS_API_TOKEN must be set}
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import grpc; c=grpc.insecure_channel('localhost:50051'); grpc.channel_ready_future(c).result(timeout=5)"
+        - "import os, grpc; cert=os.getenv('OMNILSS_TLS_CERT'); c=grpc.secure_channel('localhost:50051', grpc.ssl_channel_credentials(open(cert, 'rb').read())) if cert else grpc.insecure_channel('localhost:50051'); grpc.channel_ready_future(c).result(timeout=5)"
       interval: 10s
       timeout: 5s
       retries: 3
@@ -37,7 +36,16 @@ services:
     environment:
       JAX_PLATFORMS: cpu
       JAX_ENABLE_X64: "true"
-      OMNILSS_API_TOKEN: ${OMNILSS_API_TOKEN:-change-me}
+      OMNILSS_API_TOKEN: ${OMNILSS_API_TOKEN:?OMNILSS_API_TOKEN must be set}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
     deploy:
       resources:
         limits:
@@ -52,4 +60,5 @@ services:
     environment:
       OMNILSS_CORE_HOST: omnilss-core-grpc
       OMNILSS_CORE_PORT: "50051"
+      OMNILSS_API_TOKEN: ${OMNILSS_API_TOKEN:?OMNILSS_API_TOKEN must be set}
     command: python -m pytest tests/test_integration.py -v

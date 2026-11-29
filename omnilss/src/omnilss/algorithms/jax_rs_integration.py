@@ -120,15 +120,17 @@ def _prepare_single_rs_jax_inputs(
     eps = np.finfo(np.float64).eps
 
     if fam.name == "BI":
+        bd_vec = np.asarray(fixed_parameter_values.get("bd", np.ones(n, dtype=np.float64)), dtype=np.float64)
+        bd_safe = np.maximum(bd_vec, 1.0)
         beta_mu = np.zeros(X_mu.shape[1], dtype=np.float64)
         if X_mu.shape[1] > 0:
-            p0 = np.clip(np.average(y, weights=w), 1e-6, 1.0 - 1e-6)
+            p0 = np.clip(np.average(y / bd_safe, weights=w), 1e-6, 1.0 - 1e-6)
             beta_mu[0] = float(np.log(p0 / (1.0 - p0)))
         for _ in range(8):
             eta_work = X_mu @ beta_mu
             p_work = np.clip(1.0 / (1.0 + np.exp(-eta_work)), 1e-6, 1.0 - 1e-6)
-            ww = np.clip(p_work * (1.0 - p_work) * w, 1e-10, 1e10)
-            z = eta_work + (y - p_work) / np.clip(p_work * (1.0 - p_work), 1e-10, None)
+            ww = np.clip(bd_safe * p_work * (1.0 - p_work) * w, 1e-10, 1e10)
+            z = eta_work + (y - bd_safe * p_work) / np.clip(bd_safe * p_work * (1.0 - p_work), 1e-10, None)
             sqrt_ww = np.sqrt(ww)
             beta_next, _, _, _ = np.linalg.lstsq(
                 X_mu * sqrt_ww[:, None], z * sqrt_ww, rcond=None
@@ -137,7 +139,7 @@ def _prepare_single_rs_jax_inputs(
                 beta_mu = beta_next
                 break
             beta_mu = beta_next
-    elif fam.name == "WEI":
+    elif fam.name in {"WEI", "WEI3"}:
         beta_mu, _, _, _ = np.linalg.lstsq(X_mu, np.log(np.maximum(y, eps)), rcond=None)
     else:
         beta_mu = _initial_mu_beta(
@@ -196,7 +198,7 @@ def _prepare_single_rs_jax_inputs(
         init_etas_list.append(eta_param)
 
     spec_kwargs: dict[str, Any] = {}
-    if fam.name == "BI" and "bd" in fixed_parameter_values:
+    if fam.name.upper() in {"BI", "ZIBI", "ZABI"} and "bd" in fixed_parameter_values:
         bd_arr = fixed_parameter_values["bd"]
         if np.all(bd_arr == bd_arr[0]):
             spec_kwargs["bd"] = float(bd_arr[0])
@@ -325,12 +327,13 @@ def _build_rs_jax_model(
     rqres_callable = _build_rqres_callable(fam)
     mu_final = fitted_vals_np.get("mu", np.zeros(n))
     sigma_final = fitted_vals_np.get("sigma", None)
-    if rqres_callable is not None:
-        residual_values = rqres_callable(
-            **{"y": y, **fitted_vals_np, **fixed_parameter_values}
-        )
-    else:
-        residual_values = _compute_residuals(fam, y, mu_final, sigma_final)
+
+    def _compute_lazy_residuals():
+        if rqres_callable is not None:
+            return rqres_callable(
+                **{"y": y, **fitted_vals_np, **fixed_parameter_values}
+            )
+        return _compute_residuals(fam, y, mu_final, sigma_final)
 
     df_fit = float(sum(betas_np[p].size for p in fam.estimable_parameters))
 
@@ -360,7 +363,8 @@ def _build_rs_jax_model(
         terms=terms,
         design_matrices=design_matrices_jax,
         weights=w_jax,
-        residuals=residual_values,
+        residuals=None,
+        _residuals_factory=_compute_lazy_residuals,
         rqres=rqres_callable,
         iter=result.iterations,
         converged=converged_flag,

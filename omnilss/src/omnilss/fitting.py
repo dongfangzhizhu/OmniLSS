@@ -1170,7 +1170,7 @@ def gamlss(
     allow_compat_alias: bool = False,
     # New optimizer parameters
     optimizer: str = "adam",
-    learning_rate: float = 0.01,
+    learning_rate: float | None = None,
     max_iter: int | None = None,
     # D2.133: R users write gamlss(..., n.cyc=20, trace=TRUE) -- n.cyc is the
     # outer RS cycle budget (gamlss.control$n.cyc) and trace the iteration
@@ -1264,8 +1264,16 @@ def gamlss(
         validated capability features.
     optimizer : str, default ``"adam"``
         Optimizer type for ``method="joint"``.
-    learning_rate : float, default 0.01
-        Learning rate for gradient-based optimizers.
+    learning_rate : float or None
+        Step size for the gradient-based methods.  ``None`` picks the value the
+        method actually needs: ``0.01`` for ``method="joint"`` (Adam-family
+        first-order steps) and ``1.0`` for ``method="lbfgs"``.  A quasi-Newton
+        method must not inherit the first-order default: ``optax.lbfgs`` feeds
+        this number to the zoom line search as ``max_learning_rate``, so a
+        ``0.01`` cap multiplies every step by 1% of the Newton direction and the
+        fit stalls far short of the optimum (measured on ``NO`` / ``y ~ x``:
+        deviance 392.1 after 100 capped iterations vs 271.416 in 11 uncapped
+        ones).
     max_iter : int or None
         Maximum iterations (overrides ``control.n_cyc`` if provided).
     history_size : int, default 10
@@ -1516,6 +1524,17 @@ def gamlss(
         # from when only RS read fixed parameters; R applies mu.fix/sigma.fix
         # identically for RS(), CG() and mixed() (live R: all three return
         # deviance 67.1324138595735 on the same sigma.start=0.5 sample).
+        #
+        # RS_JAX is the exception: its input builder reads beta_mu from the
+        # estimable-parameter design matrices, so a frozen mu has no slot and
+        # the route fails with ``KeyError: 'mu'`` (2026-11-30 audit).  Fail
+        # closed with an actionable message instead of a KeyError.
+        if str(method_name).upper().replace("-", "_") in {"RS_JAX", "RSJAX"}:
+            raise ValueError(
+                f"{'/'.join(sorted(fixed_parameters))}_fix is not supported by "
+                "method='RS_JAX'; use method='RS', 'CG', 'MIXED', 'JOINT', "
+                "'HYBRID' or 'LBFGS'."
+            )
         _y_fixed = np.asarray(data[_response_column], dtype=np.float64)
         _w_fixed = (
             np.ones(_y_fixed.size, dtype=np.float64)
@@ -1807,6 +1826,15 @@ def gamlss(
         else:
             w = np.asarray(weights, dtype=np.float64)
 
+        # ``learning_rate=None`` means "whatever this method needs": Adam-family
+        # steps want 0.01, while L-BFGS is a quasi-Newton method whose zoom line
+        # search must be allowed to take the full direction (1.0).  Capping
+        # L-BFGS at the first-order default stalls the fit.
+        if method_name == "JOINT":
+            effective_learning_rate = 0.01 if learning_rate is None else learning_rate
+        else:
+            effective_learning_rate = 1.0 if learning_rate is None else learning_rate
+
         # Determine max_iter
         if max_iter is None:
             max_iter = control.n_cyc if control is not None else 1000
@@ -1821,7 +1849,7 @@ def gamlss(
                 weights=w,
                 fixed_parameters=fixed_parameter_values,
                 optimizer=optimizer,
-                learning_rate=learning_rate,
+                learning_rate=effective_learning_rate,
                 max_iter=max_iter,
                 verbose=verbose,
                 **optimizer_kwargs,
@@ -1836,7 +1864,7 @@ def gamlss(
                 fixed_parameters=fixed_parameter_values,
                 max_iter=max_iter,
                 history_size=history_size,
-                learning_rate=learning_rate,
+                learning_rate=effective_learning_rate,
                 verbose=verbose,
                 **optimizer_kwargs,
             )
@@ -2060,56 +2088,16 @@ def gamlss(
     else:
         w = np.asarray(weights, dtype=np.float64)
 
-    initial = None
-    if method_name != "CG":
-        initial = gamlss_ml(
-            formula=formula,
-            sigma_formula=sigma_formula,
-            parameter_formulas=parameter_formulas,
-            family=family,
-            data=data,
-            weights=weights,
-            control=control,
-            i_control=i_control,
-        )
-        mu = np.asarray(initial.fitted_values["mu"], dtype=np.float64)
-        eta_mu = np.asarray(initial.linear_predictors["mu"], dtype=np.float64)
-        beta_mu = np.asarray(initial.coefficients["mu"], dtype=np.float64)
-        parameter_values = {
-            parameter: np.asarray(initial.fitted_values[parameter], dtype=np.float64)
-            for parameter in family.parameters
-            if parameter != "mu"
-        }
-        parameter_eta = {
-            parameter: np.asarray(
-                initial.linear_predictors[parameter], dtype=np.float64
-            )
-            for parameter in family.estimable_parameters
-            if parameter != "mu"
-        }
-        parameter_beta = {
-            parameter: np.asarray(initial.coefficients[parameter], dtype=np.float64)
-            for parameter in family.estimable_parameters
-            if parameter != "mu"
-        }
-        extra_parameter_values = {
-            parameter: np.asarray(initial.fitted_values[parameter], dtype=np.float64)
-            for parameter in family.parameters
-            if parameter not in {"mu", "sigma"}
-        }
-        g_dev = float(initial.g_dev)
-        deviance_history = [g_dev]
-    else:
-        beta_mu = np.zeros(mu_x.shape[1], dtype=np.float64)
-        eta_mu = mu_x @ beta_mu
-        mu = np.asarray(family.link_inverses["mu"](eta_mu), dtype=np.float64)
-        parameter_values = {}
-        parameter_eta = {}
-        parameter_beta = {}
-        extra_parameter_values = {}
-        g_dev = float("nan")
-        deviance_history = []
-    old_g_dev = g_dev + 1.0 if np.isfinite(g_dev) else float("inf")
+    beta_mu = np.zeros(mu_x.shape[1], dtype=np.float64)
+    eta_mu = mu_x @ beta_mu
+    mu = np.asarray(family.link_inverses["mu"](eta_mu), dtype=np.float64)
+    parameter_values = {}
+    parameter_eta = {}
+    parameter_beta = {}
+    extra_parameter_values = {}
+    g_dev = float("nan")
+    deviance_history = []
+    converged = False
     iteration = 0  # Start from 0, not control.iter
     working_vectors_extra: dict[str, np.ndarray] = {}
     iterative_weights_extra: dict[str, np.ndarray] = {}
@@ -2196,9 +2184,23 @@ def gamlss(
             return_fisher=True,
         )
 
-        beta_mu = np.asarray(cg_result.params["beta_mu"], dtype=np.float64)
-        eta_mu = mu_x @ beta_mu
-        mu = np.asarray(cg_result.fitted_values["mu"], dtype=np.float64)
+        if "beta_mu" in cg_result.params:
+            beta_mu = np.asarray(cg_result.params["beta_mu"], dtype=np.float64)
+            eta_mu = mu_x @ beta_mu
+            mu = np.asarray(cg_result.fitted_values["mu"], dtype=np.float64)
+        else:
+            # D2.244 follow-up: ``mu_fix=True`` leaves no ``beta_mu`` (R returns
+            # ``mu.coefficients = NULL`` too).  Recover eta from the frozen
+            # values through the family link so the diagnostics below stay
+            # defined instead of raising ``KeyError: 'beta_mu'``.
+            beta_mu = None
+            mu = np.asarray(cg_result.fitted_values["mu"], dtype=np.float64)
+            link_mu = getattr(family, "link_functions", {}).get("mu")
+            eta_mu = (
+                np.asarray(link_mu(jnp.asarray(mu, dtype=jnp.float64)), dtype=np.float64)
+                if link_mu is not None
+                else mu.copy()
+            )
         z_mu = eta_mu.copy()
         w_mu = np.ones_like(eta_mu, dtype=np.float64)
 
@@ -2231,248 +2233,6 @@ def gamlss(
         deviance_history = [float(value) for value in cg_result.deviance_history]
         converged = bool(cg_result.converged)
 
-    while (
-        method_name != "CG"
-        and abs(old_g_dev - g_dev) > control.c_crit
-        and iteration < control.n_cyc
-    ):
-        if verbose:
-            monitor.start_iteration()
-        old_g_dev = g_dev
-
-        mu_kwargs: dict[str, Any] = {"y": y, "mu": mu, **extra_parameter_values}
-        if "sigma" in parameter_values:
-            mu_kwargs["sigma"] = parameter_values["sigma"]
-        dldm = np.asarray(family.score_functions["mu"](**mu_kwargs), dtype=np.float64)
-        d2ldm2 = np.asarray(
-            family.hessian_functions["mu"](**mu_kwargs), dtype=np.float64
-        )
-
-        # Enhanced numerical stability for mixed distributions (zero-inflated/altered)
-        # These distributions can have zero or near-zero hessians at y=0
-        eps = np.finfo(np.float64).eps
-
-        # Replace non-finite values
-        dldm = np.where(np.isfinite(dldm), dldm, 0.0)
-        d2ldm2 = np.where(np.isfinite(d2ldm2), d2ldm2, -1e-10)
-
-        # Add floor to prevent division by zero in IWLS
-        # For mixed distributions, use a more conservative floor
-        is_mixed = getattr(family, "type_", None) == "Mixed"
-        if is_mixed:
-            d2ldm2 = np.where(np.abs(d2ldm2) < 1e-8, -1e-8, d2ldm2)
-        else:
-            d2ldm2 = np.where(np.abs(d2ldm2) < 1e-10, -1e-10, d2ldm2)
-
-        # Compute link derivative with safety checks
-        dr_mu = np.asarray(family.link_derivatives["mu"](eta_mu), dtype=np.float64)
-        dr_mu = np.where(np.isfinite(dr_mu), dr_mu, eps)
-        dr_mu = np.where(np.abs(dr_mu) < eps, eps, dr_mu)
-
-        # Compute deta/dmu with safety
-        deta_dmu = 1.0 / dr_mu
-        deta_dmu = np.where(np.isfinite(deta_dmu), deta_dmu, 1.0)
-
-        # Compute weights with enhanced safety for mixed distributions
-        deta_dmu_sq = np.square(deta_dmu)
-        deta_dmu_sq = np.where(deta_dmu_sq < eps, eps, deta_dmu_sq)
-
-        w_mu = -(d2ldm2 / deta_dmu_sq)
-        w_mu = np.where(np.isfinite(w_mu), w_mu, 1e-10)
-
-        # More conservative clipping for mixed distributions
-        if is_mixed:
-            w_mu = np.clip(w_mu, 1e-8, 1e8)
-        else:
-            w_mu = np.clip(w_mu, 1e-10, 1e10)
-            w_mu = np.clip(w_mu, 1e-10, 1e10)
-
-        # Compute working response with safety
-        denominator = deta_dmu * w_mu
-        denominator = np.where(np.abs(denominator) < eps, eps, denominator)
-        z_mu = eta_mu + dldm / denominator
-        z_mu = np.where(np.isfinite(z_mu), z_mu, eta_mu)
-
-        beta_mu_proposed = _weighted_least_squares(
-            mu_x, z_mu, w_mu * w, smooth_info=mu_smooth_info
-        )
-        beta_mu = _apply_method_step(beta_mu, beta_mu_proposed, method_name)
-        eta_mu = mu_x @ beta_mu
-        mu = np.asarray(family.link_inverses["mu"](eta_mu), dtype=np.float64)
-
-        if "sigma" in family.parameters and "sigma" in parameter_values:
-            sigma = parameter_values["sigma"]
-            sigma_x = parameter_designs.get("sigma")
-            eta_sigma = parameter_eta.get("sigma")
-            beta_sigma = parameter_beta.get("sigma")
-            if (
-                sigma is not None
-                and sigma_x is not None
-                and eta_sigma is not None
-                and beta_sigma is not None
-                and family.name == "NBI"
-            ):
-                eps = np.finfo(np.float64).eps
-                mean_component = np.maximum(mu, eps)
-                sigma_moment = np.maximum(
-                    (np.square(y - mu) - mean_component)
-                    / np.maximum(np.square(mean_component), eps),
-                    eps,
-                )
-                sigma_value = np.maximum(np.sum(w * sigma_moment) / np.sum(w), eps)
-                beta_sigma_proposed = np.array([np.log(sigma_value)], dtype=np.float64)
-                beta_sigma = _apply_method_step(
-                    beta_sigma, beta_sigma_proposed, method_name
-                )
-                eta_sigma = sigma_x @ beta_sigma
-                parameter_values["sigma"] = np.asarray(
-                    family.link_inverses["sigma"](eta_sigma), dtype=np.float64
-                )
-                parameter_eta["sigma"] = eta_sigma
-                parameter_beta["sigma"] = beta_sigma
-                working_vectors_extra["sigma"] = eta_sigma.copy()
-                iterative_weights_extra["sigma"] = np.ones_like(
-                    eta_sigma, dtype=np.float64
-                )
-            elif (
-                sigma is not None
-                and sigma_x is not None
-                and eta_sigma is not None
-                and beta_sigma is not None
-            ):
-                sigma_kwargs: dict[str, Any] = {
-                    "y": y,
-                    "mu": mu,
-                    "sigma": sigma,
-                    **extra_parameter_values,
-                }
-                dldsigma = np.asarray(
-                    family.score_functions["sigma"](**sigma_kwargs), dtype=np.float64
-                )
-                d2ldsigma2 = np.asarray(
-                    family.hessian_functions["sigma"](**sigma_kwargs), dtype=np.float64
-                )
-                # For mixed distributions, hessian can be zero at y=0
-                d2ldsigma2 = np.where(np.abs(d2ldsigma2) < 1e-10, -1e-10, d2ldsigma2)
-                dr_sigma = np.asarray(
-                    family.link_derivatives["sigma"](eta_sigma), dtype=np.float64
-                )
-                dr_sigma = np.where(
-                    np.isfinite(dr_sigma), dr_sigma, np.finfo(np.float64).eps
-                )
-                dr_sigma = np.where(
-                    np.abs(dr_sigma) < np.finfo(np.float64).eps,
-                    np.finfo(np.float64).eps,
-                    dr_sigma,
-                )
-                deta_dsigma = 1.0 / dr_sigma
-                w_sigma = -(d2ldsigma2 / np.square(deta_dsigma))
-                w_sigma = np.clip(w_sigma, 1e-10, 1e10)
-                z_sigma = eta_sigma + dldsigma / (deta_dsigma * w_sigma)
-                z_sigma = np.where(np.isfinite(z_sigma), z_sigma, eta_sigma)
-                beta_sigma_proposed = _weighted_least_squares(
-                    sigma_x, z_sigma, w_sigma * w, smooth_info=smooth_infos.get("sigma")
-                )
-                beta_sigma = _apply_method_step(
-                    beta_sigma, beta_sigma_proposed, method_name
-                )
-                eta_sigma = sigma_x @ beta_sigma
-                sigma = np.asarray(
-                    family.link_inverses["sigma"](eta_sigma), dtype=np.float64
-                )
-                sigma = np.where(np.isfinite(sigma), sigma, np.finfo(np.float64).eps)
-                sigma = np.maximum(sigma, np.finfo(np.float64).eps)
-                parameter_values["sigma"] = sigma
-                parameter_eta["sigma"] = eta_sigma
-                parameter_beta["sigma"] = beta_sigma
-                working_vectors_extra["sigma"] = z_sigma
-                iterative_weights_extra["sigma"] = w_sigma
-
-        for parameter in family.estimable_parameters:
-            if parameter in {"mu", "sigma"}:
-                continue
-            x_param = parameter_designs.get(parameter)
-            eta_param = parameter_eta.get(parameter)
-            beta_param = parameter_beta.get(parameter)
-            value_param = parameter_values.get(parameter)
-            if (
-                x_param is None
-                or eta_param is None
-                or beta_param is None
-                or value_param is None
-            ):
-                continue
-            parameter_kwargs: dict[str, Any] = {
-                "y": y,
-                "mu": mu,
-                **extra_parameter_values,
-            }
-            if "sigma" in parameter_values:
-                parameter_kwargs["sigma"] = parameter_values["sigma"]
-            parameter_kwargs[parameter] = value_param
-            score = np.asarray(
-                family.score_functions[parameter](**parameter_kwargs), dtype=np.float64
-            )
-            hessian = np.asarray(
-                family.hessian_functions[parameter](**parameter_kwargs),
-                dtype=np.float64,
-            )
-            # For mixed distributions, hessian can be zero at y=0
-            hessian = np.where(np.abs(hessian) < 1e-10, -1e-10, hessian)
-            dr_param = np.asarray(
-                family.link_derivatives[parameter](eta_param), dtype=np.float64
-            )
-            dr_param = np.where(
-                np.isfinite(dr_param), dr_param, np.finfo(np.float64).eps
-            )
-            dr_param = np.where(
-                np.abs(dr_param) < np.finfo(np.float64).eps,
-                np.finfo(np.float64).eps,
-                dr_param,
-            )
-            deta_dparam = 1.0 / dr_param
-            w_param = -(hessian / np.square(deta_dparam))
-            w_param = np.clip(w_param, 1e-10, 1e10)
-            z_param = eta_param + score / (deta_dparam * w_param)
-            z_param = np.where(np.isfinite(z_param), z_param, eta_param)
-            beta_proposed = _weighted_least_squares(
-                x_param, z_param, w_param * w, smooth_info=smooth_infos.get(parameter)
-            )
-            beta_param = _apply_method_step(beta_param, beta_proposed, method_name)
-            eta_param = x_param @ beta_param
-            value_param = np.asarray(
-                family.link_inverses[parameter](
-                    jnp.asarray(eta_param, dtype=jnp.float64)
-                ),
-                dtype=np.float64,
-            )
-            parameter_values[parameter] = value_param
-            parameter_eta[parameter] = eta_param
-            parameter_beta[parameter] = beta_param
-            extra_parameter_values[parameter] = value_param
-            working_vectors_extra[parameter] = z_param
-            iterative_weights_extra[parameter] = w_param
-
-        dev_kwargs: dict[str, Any] = {
-            "y": y,
-            "mu": mu,
-            **extra_parameter_values,
-            **fixed_parameter_values,
-        }
-        if "sigma" in parameter_values:
-            dev_kwargs["sigma"] = parameter_values["sigma"]
-        g_dev = float(np.sum(np.asarray(family.g_dev_inc(**dev_kwargs)) * w))
-        iteration += 1
-        deviance_history.append(g_dev)
-
-        # Print iteration progress if verbose
-        if verbose:
-            monitor.finish_iteration()
-            monitor.print_iteration(iteration, g_dev, converged=False)
-
-    if method_name != "CG":
-        converged = abs(old_g_dev - g_dev) <= control.c_crit
-
     # Classify the outcome for the first-class convergence fields.  Fail-closed:
     # a non-finite deviance can never be reported as a converged fit.
     if not np.isfinite(g_dev):
@@ -2496,7 +2256,9 @@ def gamlss(
         monitor.print_summary(verbose=True)
 
     fitted_values = {"mu": jnp.asarray(mu, dtype=jnp.float64)}
-    coefficients = {"mu": jnp.asarray(beta_mu, dtype=jnp.float64)}
+    coefficients = (
+        {"mu": jnp.asarray(beta_mu, dtype=jnp.float64)} if beta_mu is not None else {}
+    )
     linear_predictors = {"mu": jnp.asarray(eta_mu, dtype=jnp.float64)}
     working_vectors = {"mu": jnp.asarray(z_mu, dtype=jnp.float64)}
     iterative_weights = {"mu": jnp.asarray(w_mu, dtype=jnp.float64)}

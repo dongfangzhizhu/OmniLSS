@@ -1,0 +1,304 @@
+{
+  "benchmarks": {
+    "bessel_native": {
+      "callback_cold_ms": 10.32,
+      "callback_warm_ms": 0.3401,
+      "max_abs_diff": 4.39648317751562e-14,
+      "native_cold_ms": 754.386,
+      "native_warm_ms": 2.388,
+      "rows": 256,
+      "warm_speedup_native_vs_callback": 0.142
+    },
+    "rs_jax": {
+      "GA": {
+        "cold_ms": 688.216,
+        "converged": true,
+        "n": 1000,
+        "rs_jax_vs_rs_dev_rel": 5.236502719366678e-15,
+        "warm_ms": 7.167
+      },
+      "NO": {
+        "cold_ms": 1037.44,
+        "converged": true,
+        "n": 1000,
+        "rs_jax_vs_rs_dev_rel": 0.0,
+        "warm_ms": 6.84
+      },
+      "PO": {
+        "cold_ms": 339.028,
+        "converged": true,
+        "n": 1000,
+        "rs_jax_vs_rs_dev_rel": 1.3016999298925842e-16,
+        "warm_ms": 3.55
+      }
+    }
+  },
+  "counts": {
+    "admitted_families": 22,
+    "cpu_all_finite": true,
+    "gpu_parity_checked": false,
+    "gpu_parity_ok": null,
+    "worst_gpu_cpu_diff": null
+  },
+  "decision": "D2.288",
+  "families": {
+    "BE": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "BEINF": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_nu",
+        "score_sigma",
+        "score_tau"
+      ],
+      "parity_ok": null
+    },
+    "BI": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu"
+      ],
+      "parity_ok": null
+    },
+    "EXP": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu"
+      ],
+      "parity_ok": null
+    },
+    "GA": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "GEOM": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu"
+      ],
+      "parity_ok": null
+    },
+    "GU": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "IG": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "IGAMMA": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "LO": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "LOGNO": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "LOGNO2": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "NBI": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "NBII": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "NET": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "NO": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "NO2": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "PE": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_nu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "PO": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu"
+      ],
+      "parity_ok": null
+    },
+    "RG": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "WEI": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    },
+    "ZAGA": {
+      "cpu_finite": true,
+      "gpu_finite": null,
+      "gpu_vs_cpu_max_abs_diff": null,
+      "outputs_checked": [
+        "g_dev_inc",
+        "score_mu",
+        "score_nu",
+        "score_sigma"
+      ],
+      "parity_ok": null
+    }
+  },
+  "hardware": {
+    "active_device": "TFRT_CPU_0",
+    "default_backend": "cpu",
+    "gpu_available": false,
+    "gpu_devices": [],
+    "jax": "0.6.2",
+    "jax_enable_x64": true,
+    "platform": "Windows-10-10.0.26100-SP0",
+    "python": "3.10.16"
+  },
+  "parity_tolerance": 1e-10,
+  "schema_version": 1,
+  "task": "P6-2",
+  "verdict": {
+    "harness_ok": true
+  }
+}

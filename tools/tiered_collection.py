@@ -47,19 +47,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 #: Reference projects kept for comparison only; never tiers, never run here.
 REFERENCE_PROJECTS = ("ondil", "gamlss-python")
 
-#: Collection exclusions inside the benchmarks tier: standalone diagnostic
-#: scripts with import-time dependencies on data files / the R bridge that are
-#: not part of any suite. Tracked explicitly so NEW breakage still fails.
-BENCHMARK_KNOWN_EXCLUSIONS = (
-    "diagnostic/test_bi_performance.py",
-    # Import-time Rscript calls (same class as the exclusions below).
-    "diagnostic/test_convergence_tolerance.py",
-    "diagnostic/test_initial_values.py",
-    "diagnostic/test_bi_r_consistency.py",
-    "diagnostic/test_python_with_r_data.py",
-    "diagnostic/test_verbose_python.py",
-    "diagnostic/test_with_r_data.py",
-)
+#: Collection exclusions inside the benchmarks tier (all ad-hoc diagnostic
+#: scripts were cleaned up in Stage 0; list kept for explicit fail-closed
+#: tracking if future exclusions are needed).
+BENCHMARK_KNOWN_EXCLUSIONS: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -84,11 +75,18 @@ TIERS: dict[str, Tier] = {
         Tier("omnilss-server", "omnilss-server", (), (), "L3 FastAPI 服务层测试"),
         Tier("omnilss-pro", "omnilss-pro", (), (), "商业扩展原型（src 布局）"),
         Tier(
+            "omnilss-r-compat",
+            "omnilss-r-compat",
+            (),
+            (),
+            "GPL 兼容插件包（Stage-3A 净室拆分的对外边界，src 布局）",
+        ),
+        Tier(
             "benchmarks",
             "benchmarks",
             (),
             BENCHMARK_KNOWN_EXCLUSIONS,
-            "基准/诊断脚本（5 个已知缺数据文件的脚本显式排除）",
+            "基准脚本（已清理临时诊断脚本）",
         ),
     )
 }

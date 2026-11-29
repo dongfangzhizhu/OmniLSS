@@ -286,34 +286,43 @@ def pGIG(q, mu=1.0, sigma=1.0, nu=1.0, lower_tail=True, log_p=False):
 _Q_BISECTION_ITERS = 90
 
 
-def _gig_quantile_rows(prob_flat, mu_flat, sigma_flat, nu_flat):
-    """True quantiles for flattened rows by bisection on log x.
+@jax.jit
+def _gig_bisect_kernel(lo_init, hi_init, prob_flat, mu_flat, sigma_flat, nu_flat, constants):
+    def cond(state):
+        it, lo_b, hi_b = state
+        return (it < _Q_BISECTION_ITERS) & (jnp.max(hi_b - lo_b) > 1e-13)
 
-    Bessel constants are computed once per row and the bisection reuses
-    them: 90 iterations x 2 ``log_bessel_kv`` callbacks per row would
-    dominate the runtime otherwise (the callbacks run a sequential scipy
-    loop per row).
-    """
-    constants = _gig_row_constants(mu_flat, sigma_flat, nu_flat)
-    c = constants[0]
-    # Centre of the bracket at the density's balance point c*e^u/mu = 1.
-    u0 = jnp.log(mu_flat) - jnp.log(jnp.maximum(c, 1e-300))
-    lo = u0 - _GIG_LOG_SPAN
-    hi = u0 + _GIG_LOG_SPAN
-
-    def cdf_at(u):
-        return jnp.clip(
-            _gig_cdf_impl(jnp.exp(u), mu_flat, sigma_flat, nu_flat, constants),
+    def body(state):
+        it, lo_b, hi_b = state
+        mid = 0.5 * (lo_b + hi_b)
+        cdf_mid = jnp.clip(
+            _gig_cdf_impl(jnp.exp(mid), mu_flat, sigma_flat, nu_flat, constants),
             0.0,
             1.0,
         )
+        below = cdf_mid < prob_flat
+        return (
+            it + 1,
+            jnp.where(below, mid, lo_b),
+            jnp.where(below, hi_b, mid),
+        )
 
-    for _ in range(_Q_BISECTION_ITERS):
-        mid = 0.5 * (lo + hi)
-        below = cdf_at(mid) < prob_flat
-        lo = jnp.where(below, mid, lo)
-        hi = jnp.where(below, hi, mid)
-    return jnp.exp(0.5 * (lo + hi))
+    _, lo_out, hi_out = jax.lax.while_loop(
+        cond,
+        body,
+        (jnp.asarray(0, dtype=jnp.int32), lo_init, hi_init),
+    )
+    return jnp.exp(0.5 * (lo_out + hi_out))
+
+
+def _gig_quantile_rows(prob_flat, mu_flat, sigma_flat, nu_flat):
+    """True quantiles for flattened rows by compiled XLA bisection on log x."""
+    constants = _gig_row_constants(mu_flat, sigma_flat, nu_flat)
+    c = constants[0]
+    u0 = jnp.log(mu_flat) - jnp.log(jnp.maximum(c, 1e-300))
+    lo = u0 - _GIG_LOG_SPAN
+    hi = u0 + _GIG_LOG_SPAN
+    return _gig_bisect_kernel(lo, hi, prob_flat, mu_flat, sigma_flat, nu_flat, constants)
 
 
 def qGIG(p, mu=1.0, sigma=1.0, nu=1.0, lower_tail=True, log_p=False):

@@ -114,12 +114,35 @@ def test_non_logical_fix_flag_is_rejected(data, flag):
         gamlss("y ~ x", family=NO(), data=data, method="RS", mu_fix=flag)
 
 
-@pytest.mark.parametrize("method", ["CG", "MIXED", "RS_JAX"])
-def test_fix_flags_are_rs_only_for_now(data, method):
-    """Failing closed beats silently estimating a parameter the caller fixed."""
-    with pytest.raises(ValueError, match="implemented for method='RS' only"):
+@pytest.mark.parametrize("method", ["CG", "MIXED"])
+def test_fix_flags_match_rs_across_iterative_backends(data, method):
+    """A frozen mu must give the same fit on CG/MIXED as on RS.
+
+    D2.244 relaxed the old "RS only" guard, but CG still raised
+    ``KeyError: 'beta_mu'`` for ``mu_fix=True`` until the 2026-11-30 audit (its
+    likelihood had no branch for a parameter without coefficients).  Assert the
+    cross-backend equality instead of the guard's message: RS is the reference
+    (it is the route R's own ``gamlss()`` uses).
+    """
+    reference = gamlss(
+        "y ~ x", family=NO(), data=data, method="RS", max_iter=20,
+        mu_fix=True, mu_start=2.0,
+    )
+    model = gamlss(
+        "y ~ x", family=NO(), data=data, method=method, max_iter=20,
+        mu_fix=True, mu_start=2.0,
+    )
+    assert float(model.g_dev) == pytest.approx(float(reference.g_dev), rel=1e-6)
+    assert "mu" not in model.coefficients, "a fixed parameter has no coefficients"
+    fitted_mu = _values(model.fitted_values["mu"])
+    np.testing.assert_allclose(fitted_mu, 2.0, rtol=1e-12)
+
+
+def test_fix_flags_fail_closed_for_rs_jax(data):
+    """RS_JAX cannot carry a frozen parameter; it must say so, not KeyError."""
+    with pytest.raises(ValueError, match="not supported by method='RS_JAX'"):
         gamlss(
-            "y ~ x", family=NO(), data=data, method=method,
+            "y ~ x", family=NO(), data=data, method="RS_JAX",
             mu_fix=True, mu_start=2.0,
         )
 

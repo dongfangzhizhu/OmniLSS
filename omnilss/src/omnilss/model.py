@@ -56,6 +56,22 @@ class GAMLSSModel:
     rqres: Callable[..., Any] | None = None
     class_name: str = "gamlss"
     lambda_selection_info: Mapping[str, Any] = field(default_factory=dict)
+    _residuals_factory: Callable[[], Any] | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def __getattribute__(self, name: str) -> Any:
+        val = object.__getattribute__(self, name)
+        if name == "residuals" and val is None:
+            try:
+                factory = object.__getattribute__(self, "_residuals_factory")
+            except AttributeError:
+                factory = None
+            if callable(factory):
+                val = factory()
+                object.__setattr__(self, "residuals", val)
+                object.__setattr__(self, "_residuals_factory", None)
+        return val
 
     def __post_init__(self) -> None:
         """Attach a design-matrix schema when enough fit metadata is available."""

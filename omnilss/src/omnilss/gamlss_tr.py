@@ -79,7 +79,10 @@ def trun_d(
         pv = _pv(fam, params)
         log_density = fam.d(xs, *pv, log=True)
         if type == "left":
-            norm = jnp.log(1.0 - fam.p(p0, *pv))
+            try:
+                norm = fam.p(p0, *pv, lower_tail=False, log_p=True)
+            except TypeError:
+                norm = jnp.log(jnp.maximum(1.0 - fam.p(p0, *pv), 1e-300))
             outside = (xs <= p0) if discrete else (xs < p0)
         elif type == "right":
             base = p0 - 1 if discrete else p0
@@ -87,7 +90,7 @@ def trun_d(
             outside = (xs >= p0) if discrete else (xs > p0)
         else:
             if discrete:
-                norm = jnp.log(fam.p(p1, *pv) - fam.p(p0, *pv))
+                norm = jnp.log(fam.p(p1 - 1, *pv) - fam.p(p0, *pv))
                 outside = (xs <= p0) | (xs >= p1)
             else:
                 norm = jnp.log(fam.p(p1, *pv) - fam.p(p0, *pv))

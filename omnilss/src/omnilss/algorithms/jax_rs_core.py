@@ -35,11 +35,14 @@ Public API
 
 from __future__ import annotations
 
-from typing import NamedTuple
+from collections import OrderedDict
 import math
+import threading
+from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from .jax_family_specs import FamilyJAXSpec
 from ..links import log_link, logit_link
@@ -155,6 +158,31 @@ def _compute_irls_working_system(
     return W, z
 
 
+def _solve_wls_normal_equations(
+    X_k: jnp.ndarray,
+    W: jnp.ndarray,
+    rhs_vec: jnp.ndarray,
+    *,
+    P_k: jnp.ndarray | None = None,
+    ridge: float = 1e-10,
+) -> jnp.ndarray:
+    """Solve ``(X^T W X + P + ridge*I) beta = X^T W rhs`` with lazy SVD fallback."""
+    p_k = X_k.shape[1]
+    eye_k = jnp.eye(p_k, dtype=jnp.float64)
+    XtWX = (X_k * W[:, None]).T @ X_k
+    XtWz = X_k.T @ (W * rhs_vec)
+    A = XtWX + ridge * eye_k
+    if P_k is not None:
+        A = A + P_k
+    beta_solve = jnp.linalg.solve(A, XtWz)
+    return jax.lax.cond(
+        jnp.all(jnp.isfinite(beta_solve)),
+        lambda _: beta_solve,
+        lambda _: jnp.linalg.lstsq(A, XtWz, rcond=None)[0],
+        operand=None,
+    )
+
+
 def _irls_step_inline(
     y,
     X_k,
@@ -173,20 +201,17 @@ def _irls_step_inline(
     eta_hi=10.0,
     eta_clip_scale=3.0,
 ):
-    """Run ``max_inner`` IRLS iterations for parameter ``param_idx``.
+    """Run up to ``max_inner`` early-stopping IRLS iterations for parameter ``param_idx``."""
 
-    This is a pure function (no @jax.jit decorator) designed to be called
-    inside ``jax.lax.while_loop`` body.  All JAX transformations are
-    applied by the outer while_loop JIT.
+    def cond(carry):
+        eta_c, _params_c, inner_it, delta_eta = carry
+        return jnp.logical_and(
+            jnp.logical_and(inner_it < max_inner, delta_eta > 1e-6),
+            jnp.all(jnp.isfinite(eta_c)),
+        )
 
-    Returns
-    -------
-    eta_new : [n]
-    params_new : [n_params, n]
-    """
-
-    def body(i, carry):
-        eta_c, params_c = carry
+    def body(carry):
+        eta_c, params_c, inner_it, _delta = carry
         W, z = _compute_irls_working_system(
             y=y,
             eta_c=eta_c,
@@ -198,12 +223,7 @@ def _irls_step_inline(
             n_params=n_params,
         )
 
-        # Weighted least squares: solve (X^T W X) beta = X^T W z
-        sqrt_W = jnp.sqrt(jnp.maximum(W, 0.0))
-        X_w = X_k * sqrt_W[:, None]  # [n, p]
-        z_w = z * sqrt_W  # [n]
-
-        beta, _, _, _ = jnp.linalg.lstsq(X_w, z_w, rcond=None)
+        beta = _solve_wls_normal_equations(X_k, W, z, P_k=None, ridge=1e-10)
 
         eta_raw = X_k @ beta
         eta_new = jnp.clip(eta_raw, eta_lo, eta_hi)
@@ -211,10 +231,20 @@ def _irls_step_inline(
         theta_new = jnp.where(jnp.isfinite(theta_new), theta_new, params_c[param_idx])
         params_new = params_c.at[param_idx].set(theta_new)
         eta_new = link_fn(theta_new)
+        delta = jnp.max(jnp.abs(eta_new - eta_c))
 
-        return eta_new, params_new
+        return eta_new, params_new, inner_it + 1, delta
 
-    eta_final, params_final = jax.lax.fori_loop(0, max_inner, body, (eta_k, params))
+    eta_final, params_final, _, _ = jax.lax.while_loop(
+        cond,
+        body,
+        (
+            eta_k,
+            params,
+            jnp.array(0, dtype=jnp.int32),
+            jnp.asarray(jnp.inf, dtype=jnp.float64),
+        ),
+    )
     return eta_final, params_final
 
 
@@ -238,12 +268,17 @@ def _irls_step_penalized_inline(
     eta_hi=10.0,
     ridge=1e-8,
 ):
-    """Run ``max_inner`` penalised IRLS iterations for parameter ``param_idx``."""
-    p_k = X_k.shape[1]
-    eye_k = jnp.eye(p_k, dtype=jnp.float64)
+    """Run up to ``max_inner`` early-stopping penalised IRLS iterations for parameter ``param_idx``."""
 
-    def body(i, carry):
-        eta_c, params_c, _beta_c = carry
+    def cond(carry):
+        eta_c, _params_c, _beta_c, inner_it, delta_eta = carry
+        return jnp.logical_and(
+            jnp.logical_and(inner_it < max_inner, delta_eta > 1e-6),
+            jnp.all(jnp.isfinite(eta_c)),
+        )
+
+    def body(carry):
+        eta_c, params_c, _beta_c, inner_it, _delta = carry
         W, z = _compute_irls_working_system(
             y=y,
             eta_c=eta_c,
@@ -255,15 +290,7 @@ def _irls_step_penalized_inline(
             n_params=n_params,
         )
 
-        XtWX = (X_k * W[:, None]).T @ X_k
-        XtWz = X_k.T @ (W * z)
-        A = XtWX + P_k + ridge * eye_k
-        beta_solve = jnp.linalg.solve(A, XtWz)
-        beta = jnp.where(
-            jnp.all(jnp.isfinite(beta_solve)),
-            beta_solve,
-            jnp.linalg.lstsq(A, XtWz, rcond=None)[0],
-        )
+        beta = _solve_wls_normal_equations(X_k, W, z, P_k=P_k, ridge=ridge)
 
         eta_raw = X_k @ beta
         eta_new = jnp.clip(eta_raw, eta_lo, eta_hi)
@@ -271,11 +298,20 @@ def _irls_step_penalized_inline(
         theta_new = jnp.where(jnp.isfinite(theta_new), theta_new, params_c[param_idx])
         params_new = params_c.at[param_idx].set(theta_new)
         eta_new = link_fn(theta_new)
+        delta = jnp.max(jnp.abs(eta_new - eta_c))
 
-        return eta_new, params_new, beta
+        return eta_new, params_new, beta, inner_it + 1, delta
 
-    eta_final, params_final, beta_final = jax.lax.fori_loop(
-        0, max_inner, body, (eta_k, params, beta_k)
+    eta_final, params_final, beta_final, _, _ = jax.lax.while_loop(
+        cond,
+        body,
+        (
+            eta_k,
+            params,
+            beta_k,
+            jnp.array(0, dtype=jnp.int32),
+            jnp.asarray(jnp.inf, dtype=jnp.float64),
+        ),
     )
     return eta_final, params_final, beta_final
 
@@ -364,7 +400,31 @@ def _default_init_etas(
     return jnp.stack(etas, axis=0)
 
 
-_COMPILED_RS_KERNELS: dict[tuple, object] = {}
+_KERNEL_CACHE_MAXSIZE = 64
+_KERNEL_CACHE_LOCK = threading.Lock()
+_COMPILED_RS_KERNELS: OrderedDict[tuple, object] = OrderedDict()
+
+
+def _lru_cache_get(cache: OrderedDict, lock: threading.Lock, key: Any) -> Any | None:
+    with lock:
+        val = cache.get(key)
+        if val is not None:
+            cache.move_to_end(key)
+        return val
+
+
+def _lru_cache_put(
+    cache: OrderedDict,
+    lock: threading.Lock,
+    key: Any,
+    val: Any,
+    maxsize: int = _KERNEL_CACHE_MAXSIZE,
+) -> None:
+    with lock:
+        cache[key] = val
+        cache.move_to_end(key)
+        while len(cache) > maxsize:
+            cache.popitem(last=False)
 
 
 def _get_compiled_rs_kernel(
@@ -382,7 +442,7 @@ def _get_compiled_rs_kernel(
         int(max_outer),
         int(max_inner),
     )
-    cached = _COMPILED_RS_KERNELS.get(key)
+    cached = _lru_cache_get(_COMPILED_RS_KERNELS, _KERNEL_CACHE_LOCK, key)
     if cached is not None:
         return cached
 
@@ -396,6 +456,9 @@ def _get_compiled_rs_kernel(
 
     @jax.jit
     def _kernel(y, Xs, init_params, init_etas, obs_weights, tol_arr):
+        valid_mask = obs_weights > 0.0
+        mask_f = jnp.where(valid_mask, 1.0, 0.0)
+
         def compute_gdev(params):
             param_list = [params[k] for k in range(n_params)]
             ll = loglik_fn(y, *param_list)
@@ -412,22 +475,24 @@ def _get_compiled_rs_kernel(
             init_gdev + 1.0,
             jnp.array(0, dtype=jnp.int32),
             init_failed,
+            jnp.array(False),
         )
 
         def cond_fn(state):
-            _, _, g_dev, g_dev_old, it, _failed = state
+            _, _, g_dev, g_dev_old, it, _failed, stagnated = state
             not_converged = jnp.abs(g_dev_old - g_dev) > tol_arr
             not_maxed = it < max_outer
             nonfinite = jnp.logical_not(jnp.isfinite(g_dev) & jnp.isfinite(g_dev_old))
             return jnp.logical_and(
                 jnp.logical_and(not_converged, not_maxed),
-                jnp.logical_not(nonfinite),
+                jnp.logical_and(jnp.logical_not(nonfinite), jnp.logical_not(stagnated)),
             )
 
         def body_fn(state):
-            params, etas, g_dev, _, it, _failed = state
+            params, etas, g_dev, _, it, _failed, _stagnated = state
             new_params = params
             new_etas = etas
+            any_accepted = jnp.array(False)
 
             for k in range(n_params):
                 if k < len(eta_bounds):
@@ -482,8 +547,10 @@ def _get_compiled_rs_kernel(
                     ),
                 )
 
+                rejected_k = gdev_accept > old_gdev_k + 1e-6
+                any_accepted = jnp.logical_or(any_accepted, jnp.logical_not(rejected_k))
                 new_params, new_etas = jax.lax.cond(
-                    gdev_accept > old_gdev_k + 1e-6,
+                    rejected_k,
                     lambda _: (old_params_k, old_etas_k),
                     lambda _: (params_accept, old_etas_k.at[k].set(eta_accept)),
                     operand=None,
@@ -498,31 +565,55 @@ def _get_compiled_rs_kernel(
                 )
                 halved_gdev = compute_gdev(halved_params)
 
+                outer_rev = halved_gdev >= g_dev
                 return jax.lax.cond(
-                    halved_gdev >= g_dev,
-                    lambda _: (params, etas, g_dev),
-                    lambda _: (halved_params, halved_etas, halved_gdev),
+                    outer_rev,
+                    lambda _: (params, etas, g_dev, jnp.array(True)),
+                    lambda _: (halved_params, halved_etas, halved_gdev, jnp.array(False)),
                     operand=None,
                 )
 
-            final_params, final_etas, final_gdev = jax.lax.cond(
+            final_params, final_etas, final_gdev, outer_reverted = jax.lax.cond(
                 new_gdev > g_dev + 1e-6,
                 halve_step,
-                lambda _: (new_params, new_etas, new_gdev),
+                lambda _: (new_params, new_etas, new_gdev, jnp.array(False)),
                 operand=None,
             )
 
             failed = jnp.logical_not(jnp.isfinite(final_gdev))
-            return (final_params, final_etas, final_gdev, g_dev, it + 1, failed)
+            step_stagnated = jnp.logical_or(jnp.logical_not(any_accepted), outer_reverted)
+            return (
+                final_params,
+                final_etas,
+                final_gdev,
+                g_dev,
+                it + 1,
+                failed,
+                step_stagnated,
+            )
 
-        final_params, final_etas, final_gdev, _, final_it, failed = jax.lax.while_loop(
-            cond_fn, body_fn, init_state
+        (
+            final_params,
+            final_etas,
+            final_gdev,
+            final_gdev_old,
+            final_it,
+            failed,
+            stagnated,
+        ) = jax.lax.while_loop(cond_fn, body_fn, init_state)
+
+        converged_flag = jnp.logical_and(
+            jnp.logical_and(
+                jnp.abs(final_gdev_old - final_gdev) <= tol_arr,
+                jnp.logical_not(failed),
+            ),
+            jnp.logical_not(stagnated),
         )
 
-        valid_mask = obs_weights > 0.0
-        mask_f = jnp.where(valid_mask, 1.0, 0.0)
         betas = tuple(
-            jnp.linalg.lstsq(Xs[k] * mask_f[:, None], final_etas[k] * mask_f, rcond=None)[0]
+            _solve_wls_normal_equations(
+                Xs[k], mask_f, final_etas[k], P_k=None, ridge=1e-10
+            )
             for k in range(n_params)
         )
         clipped = jnp.zeros((), dtype=jnp.float64)
@@ -541,14 +632,15 @@ def _get_compiled_rs_kernel(
             final_gdev,
             final_it,
             failed,
+            converged_flag,
             eta_clip_ratio,
         )
 
-    _COMPILED_RS_KERNELS[key] = _kernel
+    _lru_cache_put(_COMPILED_RS_KERNELS, _KERNEL_CACHE_LOCK, key, _kernel)
     return _kernel
 
 
-_COMPILED_PENALIZED_RS_KERNELS: dict[tuple, object] = {}
+_COMPILED_PENALIZED_RS_KERNELS: OrderedDict[tuple, object] = OrderedDict()
 
 
 def _get_compiled_penalized_rs_kernel(
@@ -566,7 +658,7 @@ def _get_compiled_penalized_rs_kernel(
         int(max_outer),
         int(max_inner),
     )
-    cached = _COMPILED_PENALIZED_RS_KERNELS.get(key)
+    cached = _lru_cache_get(_COMPILED_PENALIZED_RS_KERNELS, _KERNEL_CACHE_LOCK, key)
     if cached is not None:
         return cached
 
@@ -597,7 +689,9 @@ def _get_compiled_penalized_rs_kernel(
             return quad
 
         init_betas = tuple(
-            jnp.linalg.lstsq(Xs[k] * mask_f[:, None], init_etas[k] * mask_f, rcond=None)[0]
+            _solve_wls_normal_equations(
+                Xs[k], mask_f, init_etas[k], P_k=None, ridge=1e-10
+            )
             for k in range(n_params)
         )
         init_gdev = compute_gdev(init_params)
@@ -612,23 +706,25 @@ def _get_compiled_penalized_rs_kernel(
             init_pdev + 1.0,
             jnp.array(0, dtype=jnp.int32),
             init_failed,
+            jnp.array(False),
         )
 
         def cond_fn(state):
-            _, _, _, p_dev, p_dev_old, it, _failed = state
+            _, _, _, p_dev, p_dev_old, it, _failed, stagnated = state
             not_converged = jnp.abs(p_dev_old - p_dev) > tol_arr
             not_maxed = it < max_outer
             nonfinite = jnp.logical_not(jnp.isfinite(p_dev) & jnp.isfinite(p_dev_old))
             return jnp.logical_and(
                 jnp.logical_and(not_converged, not_maxed),
-                jnp.logical_not(nonfinite),
+                jnp.logical_and(jnp.logical_not(nonfinite), jnp.logical_not(stagnated)),
             )
 
         def body_fn(state):
-            params, etas, betas, p_dev, _, it, _failed = state
+            params, etas, betas, p_dev, _, it, _failed, _stagnated = state
             new_params = params
             new_etas = etas
             new_betas = betas
+            any_accepted = jnp.array(False)
 
             for k in range(n_params):
                 if k < len(eta_bounds):
@@ -701,8 +797,10 @@ def _get_compiled_penalized_rs_kernel(
                         old_betas_k[:k] + (beta_acc,) + old_betas_k[k + 1 :],
                     )
 
+                rejected_k = pdev_acc > old_pdev_k + 1e-6
+                any_accepted = jnp.logical_or(any_accepted, jnp.logical_not(rejected_k))
                 new_params, new_etas, new_betas = jax.lax.cond(
-                    pdev_acc > old_pdev_k + 1e-6,
+                    rejected_k,
                     _reject,
                     _accept,
                     operand=None,
@@ -722,25 +820,51 @@ def _get_compiled_penalized_rs_kernel(
                     halved_betas
                 )
 
+                outer_rev = halved_pdev >= p_dev
                 return jax.lax.cond(
-                    halved_pdev >= p_dev,
-                    lambda _: (params, etas, betas, p_dev),
-                    lambda _: (halved_params, halved_etas, halved_betas, halved_pdev),
+                    outer_rev,
+                    lambda _: (params, etas, betas, p_dev, jnp.array(True)),
+                    lambda _: (halved_params, halved_etas, halved_betas, halved_pdev, jnp.array(False)),
                     operand=None,
                 )
 
-            final_params, final_etas, final_betas, final_pdev = jax.lax.cond(
+            final_params, final_etas, final_betas, final_pdev, outer_reverted = jax.lax.cond(
                 new_pdev > p_dev + 1e-6,
                 halve_step,
-                lambda _: (new_params, new_etas, new_betas, new_pdev),
+                lambda _: (new_params, new_etas, new_betas, new_pdev, jnp.array(False)),
                 operand=None,
             )
 
             failed = jnp.logical_not(jnp.isfinite(final_pdev))
-            return (final_params, final_etas, final_betas, final_pdev, p_dev, it + 1, failed)
+            step_stagnated = jnp.logical_or(jnp.logical_not(any_accepted), outer_reverted)
+            return (
+                final_params,
+                final_etas,
+                final_betas,
+                final_pdev,
+                p_dev,
+                it + 1,
+                failed,
+                step_stagnated,
+            )
 
-        final_params, final_etas, final_betas, final_pdev, _, final_it, failed = (
-            jax.lax.while_loop(cond_fn, body_fn, init_state)
+        (
+            final_params,
+            final_etas,
+            final_betas,
+            final_pdev,
+            final_pdev_old,
+            final_it,
+            failed,
+            stagnated,
+        ) = jax.lax.while_loop(cond_fn, body_fn, init_state)
+
+        converged_flag = jnp.logical_and(
+            jnp.logical_and(
+                jnp.abs(final_pdev_old - final_pdev) <= tol_arr,
+                jnp.logical_not(failed),
+            ),
+            jnp.logical_not(stagnated),
         )
 
         final_gdev = compute_gdev(final_params)
@@ -772,10 +896,11 @@ def _get_compiled_penalized_rs_kernel(
             final_edf,
             final_it,
             failed,
+            converged_flag,
             eta_clip_ratio,
         )
 
-    _COMPILED_PENALIZED_RS_KERNELS[key] = _penalized_kernel
+    _lru_cache_put(_COMPILED_PENALIZED_RS_KERNELS, _KERNEL_CACHE_LOCK, key, _penalized_kernel)
     return _penalized_kernel
 
 
@@ -894,6 +1019,7 @@ def jax_rs_fit_penalized_core(
         final_edf,
         final_it,
         failed,
+        converged_flag,
         eta_clip_ratio,
     ) = kernel(
         y_arr,
@@ -913,7 +1039,7 @@ def jax_rs_fit_penalized_core(
         p_dev=float(final_pdev),
         edf=float(final_edf),
         iterations=int(final_it),
-        converged=(int(final_it) < max_outer) and (not bool(failed)),
+        converged=bool(converged_flag) and (not bool(failed)),
         eta_clip_ratio=float(eta_clip_ratio),
     )
 
@@ -1038,6 +1164,7 @@ def jax_rs_fit_core(
         final_gdev,
         final_it,
         failed,
+        converged_flag,
         eta_clip_ratio,
     ) = kernel(
         y_arr,
@@ -1054,18 +1181,285 @@ def jax_rs_fit_core(
         betas=list(betas_tuple),
         g_dev=float(final_gdev),
         iterations=int(final_it),
-        converged=(int(final_it) < max_outer) and (not bool(failed)),
+        converged=bool(converged_flag) and (not bool(failed)),
         eta_clip_ratio=float(eta_clip_ratio),
+    )
+
+
+class PenalizedAutoLambdaResult(NamedTuple):
+    """Return value from :func:`jax_rs_fit_penalized_auto_lambda`."""
+
+    params: jnp.ndarray
+    etas: jnp.ndarray
+    betas: list
+    lambdas: list[float]
+    g_dev: float
+    p_dev: float
+    edf: float
+    outer_lambda_iters: int
+    iterations: int
+    converged: bool
+
+
+_COMPILED_AUTO_LAMBDA_KERNELS: OrderedDict[tuple, object] = OrderedDict()
+
+
+def _get_compiled_auto_lambda_kernel(
+    spec: FamilyJAXSpec,
+    n_params: int,
+    max_outer: int,
+    max_inner: int,
+    max_lambda_iters: int,
+    slice_meta: tuple[tuple[bool, int, int, int], ...],
+):
+    """Cached XLA-compiled Fellner-Schall penalized RS + smoothing-parameter solver."""
+    key = (
+        spec.name,
+        tuple(spec.param_names),
+        id(spec.loglik_fn),
+        int(n_params),
+        int(max_outer),
+        int(max_inner),
+        int(max_lambda_iters),
+        slice_meta,
+    )
+    cached = _lru_cache_get(_COMPILED_AUTO_LAMBDA_KERNELS, _KERNEL_CACHE_LOCK, key)
+    if cached is not None:
+        return cached
+
+    pen_kernel = _get_compiled_penalized_rs_kernel(spec, n_params, max_outer, max_inner)
+
+    @jax.jit
+    def _auto_lam_kernel(
+        y, Xs, base_Ps, init_lambdas, init_params, init_etas, obs_weights, tol_arr, lam_tol_arr
+    ):
+        w_pos = jnp.maximum(obs_weights, 0.0)
+        init_betas = tuple(
+            jnp.zeros((Xs[k].shape[1],), dtype=jnp.float64) for k in range(n_params)
+        )
+
+        # Initial RS solve at init_lambdas so outer loop starts on the IRLS manifold
+        init_Ps = tuple(
+            (init_lambdas[k] if slice_meta[k][0] else 0.0) * base_Ps[k]
+            for k in range(n_params)
+        )
+        (
+            p0,
+            e0,
+            b0,
+            g0,
+            pd0,
+            edf0,
+            it0,
+            failed0,
+            conv0,
+            _clip0,
+        ) = pen_kernel(y, Xs, init_Ps, init_params, init_etas, w_pos, tol_arr)
+
+        init_state = (
+            init_lambdas,
+            p0,
+            e0,
+            b0,
+            g0,
+            pd0,
+            edf0,
+            it0.astype(jnp.int32),
+            jnp.asarray(0, dtype=jnp.int32),
+            jnp.asarray(False),
+            conv0,
+            failed0,
+        )
+
+        def cond_fn(st):
+            _lam, _p, _e, _b, _g, _pd, _edf, _rsit, lam_it, lam_conv, _conv, failed = st
+            return (
+                (lam_it < max_lambda_iters)
+                & jnp.logical_not(lam_conv)
+                & jnp.logical_not(failed)
+            )
+
+        def body_fn(st):
+            lambdas, params, etas, betas, _g, _pd, _edf, tot_it, lam_it, _lc, _c, _f = st
+            Ps_cur = tuple(
+                (lambdas[k] if slice_meta[k][0] else 0.0) * base_Ps[k]
+                for k in range(n_params)
+            )
+            new_lam_list = []
+            max_dlog = jnp.zeros((), dtype=jnp.float64)
+
+            for k in range(n_params):
+                active_k, s_col, e_col, null_dim_k = slice_meta[k]
+                if not active_k:
+                    new_lam_list.append(lambdas[k])
+                    continue
+                p_k = int(Xs[k].shape[1])
+                W_k, z_k = _compute_irls_working_system(
+                    y=y,
+                    eta_c=etas[k],
+                    params_c=params,
+                    obs_weights=w_pos,
+                    score_fn=spec.score_fns[k],
+                    hessian_fn=spec.hessian_fns[k],
+                    link_deriv=spec.link_deriv_fns[k],
+                    n_params=n_params,
+                )
+                XtWX_k = (Xs[k] * W_k[:, None]).T @ Xs[k]
+                A_k = XtWX_k + Ps_cur[k] + 1e-8 * jnp.eye(p_k, dtype=jnp.float64)
+                hat_k = jnp.linalg.solve(A_k, XtWX_k)
+                edf_k = jnp.clip(jnp.trace(hat_k[s_col:e_col, s_col:e_col]), 0.0, float(e_col - s_col))
+
+                resid_k = z_k - etas[k]
+                n_eff_k = jnp.maximum(jnp.sum(W_k > 0.0), 1.0)
+                sig2_k = jnp.maximum(
+                    jnp.sum(W_k * jnp.square(resid_k)) / jnp.maximum(n_eff_k - edf_k, 1.0),
+                    1e-10,
+                )
+                pen_quad_k = jnp.maximum(betas[k] @ (base_Ps[k] @ betas[k]), 0.0)
+                tau2_k = jnp.maximum(
+                    pen_quad_k / jnp.maximum(edf_k - float(null_dim_k), 1e-2),
+                    1e-7,
+                )
+                lam_next_k = jnp.clip(sig2_k / tau2_k, 1e-7, 1e7)
+                lam_next_k = jnp.where(jnp.isfinite(lam_next_k), lam_next_k, lambdas[k])
+                dlog_k = jnp.abs(jnp.log(lam_next_k) - jnp.log(jnp.maximum(lambdas[k], 1e-12)))
+                max_dlog = jnp.maximum(max_dlog, dlog_k)
+                new_lam_list.append(lam_next_k)
+
+            next_lambdas = jnp.stack(new_lam_list, axis=0)
+            Ps_next = tuple(
+                (next_lambdas[k] if slice_meta[k][0] else 0.0) * base_Ps[k]
+                for k in range(n_params)
+            )
+            p_n, e_n, b_n, g_n, pd_n, edf_n, it_n, failed_n, conv_n, _clip_n = pen_kernel(
+                y, Xs, Ps_next, params, etas, w_pos, tol_arr
+            )
+            lam_conv = max_dlog <= lam_tol_arr
+            return (
+                next_lambdas,
+                p_n,
+                e_n,
+                b_n,
+                g_n,
+                pd_n,
+                edf_n,
+                tot_it + it_n.astype(jnp.int32),
+                lam_it + 1,
+                lam_conv,
+                conv_n,
+                failed_n,
+            )
+
+        return jax.lax.while_loop(cond_fn, body_fn, init_state)
+
+    _lru_cache_put(_COMPILED_AUTO_LAMBDA_KERNELS, _KERNEL_CACHE_LOCK, key, _auto_lam_kernel)
+    return _auto_lam_kernel
+
+
+def jax_rs_fit_penalized_auto_lambda(
+    y: jnp.ndarray,
+    Xs: tuple,
+    base_penalties: tuple[jnp.ndarray | None, ...],
+    smooth_slices: tuple[tuple[int, int, int] | None, ...] | None = None,
+    spec: FamilyJAXSpec | None = None,
+    *,
+    init_lambdas: tuple[float, ...] | jnp.ndarray | None = None,
+    max_lambda_iters: int = 8,
+    max_outer: int = 20,
+    max_inner: int = 1,
+    tol: float = 1e-4,
+    lambda_tol: float = 1e-3,
+    obs_weights: jnp.ndarray | None = None,
+) -> PenalizedAutoLambdaResult:
+    """Fit a penalized GAMLSS model in pure XLA with Fellner-Schall automatic lambda selection."""
+    if spec is None:
+        raise ValueError("spec must be provided.")
+    y_arr, Xs_jax, init_params_arr, init_etas_arr, w_arr = _prepare_rs_inputs(
+        y, Xs, None, None, obs_weights, spec
+    )
+    n_params = len(spec.param_names)
+    base_Ps = _normalize_penalties(base_penalties, Xs_jax, spec)
+
+    meta_list: list[tuple[bool, int, int, int]] = []
+    for k in range(n_params):
+        p_k = int(Xs_jax[k].shape[1])
+        if smooth_slices is not None and k < len(smooth_slices) and smooth_slices[k] is not None:
+            s_col, e_col, ndim = smooth_slices[k]
+            meta_list.append((True, int(s_col), int(e_col), int(ndim)))
+        else:
+            P_np = np.asarray(base_Ps[k], dtype=np.float64)
+            active_k = bool(np.any(P_np != 0.0))
+            if active_k:
+                eig_P = np.linalg.eigvalsh(0.5 * (P_np + P_np.T))
+                largest = float(np.max(np.abs(eig_P))) if eig_P.size else 0.0
+                rank_P = int(np.count_nonzero(eig_P > largest * 1e-10)) if largest > 0 else 0
+                ndim = max(p_k - rank_P, 0)
+            else:
+                ndim = 0
+            meta_list.append((active_k, 0, p_k, ndim))
+    slice_meta = tuple(meta_list)
+
+    if init_lambdas is None:
+        init_lam_arr = jnp.ones((n_params,), dtype=jnp.float64)
+    else:
+        init_lam_arr = jnp.asarray(init_lambdas, dtype=jnp.float64)
+
+    kernel = _get_compiled_auto_lambda_kernel(
+        spec,
+        n_params,
+        int(max_outer),
+        int(max_inner),
+        int(max_lambda_iters),
+        slice_meta,
+    )
+    (
+        final_lambdas,
+        final_params,
+        final_etas,
+        final_betas,
+        final_gdev,
+        final_pdev,
+        final_edf,
+        total_rs_it,
+        lam_iters,
+        _lam_conv,
+        conv_flag,
+        failed_flag,
+    ) = kernel(
+        y_arr,
+        Xs_jax,
+        base_Ps,
+        init_lam_arr,
+        init_params_arr,
+        init_etas_arr,
+        w_arr,
+        jnp.asarray(tol, dtype=jnp.float64),
+        jnp.asarray(lambda_tol, dtype=jnp.float64),
+    )
+
+    return PenalizedAutoLambdaResult(
+        params=final_params,
+        etas=final_etas,
+        betas=list(final_betas),
+        lambdas=[float(v) for v in np.asarray(final_lambdas, dtype=np.float64)],
+        g_dev=float(final_gdev),
+        p_dev=float(final_pdev),
+        edf=float(final_edf),
+        outer_lambda_iters=int(lam_iters),
+        iterations=int(total_rs_it),
+        converged=bool(conv_flag) and (not bool(failed_flag)),
     )
 
 
 __all__ = [
     "JaxRSResult",
+    "PenalizedAutoLambdaResult",
     "PenalizedJaxRSResult",
     "_compute_penalized_edf",
     "_default_init_etas",
     "_irls_step_inline",
     "_irls_step_penalized_inline",
     "jax_rs_fit_core",
+    "jax_rs_fit_penalized_auto_lambda",
     "jax_rs_fit_penalized_core",
 ]

@@ -224,33 +224,43 @@ def test_binomial_init_requires_bd(family):
 # 2. bd must reach score, Hessian and deviance
 # ---------------------------------------------------------------------------
 
-def test_fixed_parameters_reach_the_deviance():
+def test_fixed_parameters_reach_the_deviance(monkeypatch):
     """``g_dev_inc`` picks Bernoulli when bd is absent; check it is present.
 
     BI only.  DBI is a compatibility alias, so ``gamlss()`` refuses it before
     any fitting happens and the spy would record zero calls -- which looks
     exactly like the bug it is meant to catch.
+
+    BI is one of ``rs_algorithm._FAST_NP_FAMILIES``, so the RS inner loop never
+    touches ``family.g_dev_inc``: it goes through the NumPy fast path, which
+    carries its own ``bd`` lookup.  Spying on the family object therefore
+    records nothing and proves nothing; the spy has to sit on the function that
+    actually runs.
     """
+    from omnilss.algorithms import rs_algorithm
+
     succ, x, bd = _fixture()
-    fam = resolve_family("BI")
+    assert "BI" in rs_algorithm._FAST_NP_FAMILIES, (
+        "BI left the fast path; move the spy back onto family.g_dev_inc"
+    )
+
     seen: list[dict] = []
+    original = rs_algorithm._fast_np_deviance_inc
 
-    import dataclasses
+    def spy(name, param_dict):
+        seen.append({"name": name, "keys": set(param_dict)})
+        return original(name, param_dict)
 
-    original = fam.g_dev_inc
+    monkeypatch.setattr(rs_algorithm, "_fast_np_deviance_inc", spy)
 
-    def spy(**kwargs):
-        seen.append({k: np.shape(v) for k, v in kwargs.items()})
-        return original(**kwargs)
-
-    spied = dataclasses.replace(fam, g_dev_inc=spy)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        gamlss("y ~ x", family=spied, data={"y": succ, "x": x, "bd": bd},
-               method="RS")
+        gamlss("y ~ x", family=resolve_family("BI"),
+               data={"y": succ, "x": x, "bd": bd}, method="RS")
 
-    assert seen, "g_dev_inc was never called"
-    assert all("bd" in kwargs for kwargs in seen), (
+    assert seen, "the BI deviance was never evaluated"
+    assert all(entry["name"] == "BI" for entry in seen)
+    assert all("bd" in entry["keys"] for entry in seen), (
         "at least one deviance evaluation ran without bd -- it was scored as a "
         "Bernoulli on a success count"
     )

@@ -230,7 +230,12 @@ def test_known_nu_initial_gaps_against_r():
         "ZASICHEL": (1.0, -0.5),
         "ZISICHEL": (1.0, -0.5),
         # No R counterpart at all, so there is nothing to converge to.
-        "ZILG": (1.0, None),
+        # 1.0 -> 0.2: the logit link maps nu = 1.0 to +inf, and
+        # ``test_no_zero_variant_falls_through_to_the_one_fallback`` exists for
+        # exactly that.  Since ZILG is a project extension, its start follows the
+        # continuous-base convention (0.2) rather than R; recorded here so the
+        # number stays a decision instead of drifting unnoticed.
+        "ZILG": (0.2, None),
     }
     for name, (ours_expected, r_value) in sorted(gaps.items()):
         actual = _nu_start(name)

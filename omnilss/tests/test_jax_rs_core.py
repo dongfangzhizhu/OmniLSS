@@ -280,19 +280,13 @@ def test_intercept_only(family_name, data_fn, family_fn):
 # ---------------------------------------------------------------------------
 
 def test_unsupported_family_raises():
-    """RS_JAX should raise ValueError for unsupported families.
-
-    NBI is a count family: R's `NBI()$y.valid = all(y >= 0)`, and since
-    D2.129 the response-domain guard runs before routing, so the negative
-    normal sample would be rejected as out of range instead.  Use counts so
-    the assertion still measures the RS_JAX routing refusal.
-    """
-    from omnilss import NBI
+    """RS_JAX should raise ValueError for unsupported non-flagship families."""
+    from omnilss import DEL
     rng = np.random.default_rng(44)
     x = rng.standard_normal(N)
     data = {"y": rng.poisson(np.exp(1.0 + 0.5 * x)).astype(float), "x": x}
     with pytest.raises(ValueError, match="not supported by method='RS_JAX'"):
-        gamlss("y ~ x", family=NBI(), data=data, method="RS_JAX")
+        gamlss("y ~ x", family=DEL(), data=data, method="RS_JAX")
 
 
 def test_smooth_term_raises():
@@ -303,9 +297,15 @@ def test_smooth_term_raises():
 
 
 def test_supported_families_list():
-    """supported_families() should return the expected set."""
+    """supported_families() should return all 25 flagship JAX distributions."""
     families = supported_families()
-    assert set(families) == {"NO", "GA", "PO", "BI", "WEI", "TF"}
+    expected_25 = {
+        "NO", "GA", "PO", "BI", "WEI", "TF",
+        "LOGNO", "WEI3", "NBI", "NBII", "ZAGA", "ZIP", "ZIBI", "ZABI",
+        "BE", "BEINF", "IG", "BCCG", "BCPE", "BCT", "SHASH", "JSU",
+        "PE", "LO", "GU",
+    }
+    assert expected_25 <= set(families)
 
 
 # ---------------------------------------------------------------------------

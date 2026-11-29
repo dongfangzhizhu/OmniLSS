@@ -22,11 +22,13 @@ jobs:
         python-version: ["3.10"]
         group:
           - name: Group A Core Algorithms
-            pattern: "tests/test_rs*.py tests/test_cg*.py tests/test_mixed*.py tests/test_fitting_jit*.py tests/test_distribution_registry_complete.py"
+            pattern: "tests/test_rs*.py tests/test_cg*.py tests/test_mixed*.py tests/test_distribution_registry_complete.py"
           - name: Group B R Consistency
             pattern: "tests/test_*r_consistency*.py tests/test_consistency_families.py tests/test_dpqr_r_consistency.py"
           - name: Group C Smooth Diagnostics Prediction
             pattern: "tests/test_smooth*.py tests/test_diagnostics*.py tests/test_prediction*.py tests/test_serialization*.py tests/test_grpc_server.py"
+          - name: Group D JAX Formula Smoother & Stage1
+            pattern: "tests/test_stage1_*.py tests/test_jax_rs*.py tests/test_wp03_*.py tests/test_wp21_*.py tests/test_formula*.py tests/test_vcov*.py tests/test_family_capabilities.py tests/test_bsplines.py tests/test_cs.py tests/test_pb.py"
 
     steps:
       - uses: actions/checkout@v4
@@ -164,7 +166,7 @@ jobs:
         run: |
           cd omnilss
           uv pip install --system -e ".[server,dev]" optax
-      - name: Tiered collection gate (four self-owned tiers)
+      - name: Tiered collection gate (all self-owned tiers)
         env:
           MPLBACKEND: Agg
           JAX_PLATFORMS: cpu
@@ -176,18 +178,19 @@ jobs:
           # --strict-skips (D7) additionally rejects collection-time skips, e.g. a
           # module-level importorskip silently hiding a suite; the dev extras are
           # installed above so hypothesis-backed property modules are collected.
-          # Tiers: omnilss, omnilss-server, omnilss-pro, benchmarks.
-          # ondil/ and gamlss-python/ are reference projects and are never tiers.
+          # Tiers: omnilss, omnilss-server, omnilss-pro, omnilss-r-compat,
+          # benchmarks.  ondil/ and gamlss-python/ are reference projects and are
+          # never tiers.
           set -o pipefail
           python tools/tiered_collection.py --mode collect --strict-skips --json | tee tiered-collection.json
-      - name: Run omnilss-pro and omnilss-server test tiers
+      - name: Run omnilss-pro, omnilss-server and omnilss-r-compat test tiers
         env:
           MPLBACKEND: Agg
           JAX_PLATFORMS: cpu
           JAX_ENABLE_X64: "true"
           PYTHONPATH: omnilss/src
         run: |
-          python tools/tiered_collection.py --tier omnilss-pro --tier omnilss-server --mode run
+          python tools/tiered_collection.py --tier omnilss-pro --tier omnilss-server --tier omnilss-r-compat --mode run
       - name: Upload tiered collection report
         if: always()
         uses: actions/upload-artifact@v4

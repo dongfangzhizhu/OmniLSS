@@ -309,25 +309,24 @@ def test_strict_capabilities_allow_validated_no_rs_route(monkeypatch):
     assert calls == ["rs"]
 
 
-def test_strict_capabilities_reject_experimental_ga_rs_route():
-    from omnilss import GA
+def test_strict_capabilities_reject_experimental_rs_route():
+    from omnilss import TF
 
-    # The capability report now supplies the real reason, so the assertion is on
-    # the rejection code's wording rather than the old generic fallback.
+    # The capability report supplies the real reason, so the assertion is on the
+    # rejection code's wording rather than the old generic fallback.
     #
-    # GA's response domain is y > 0 and ``gamlss`` validates the response
-    # *before* the capability gate, so the data has to be strictly positive
-    # for the capability rejection to be what fires.  The shared
-    # ``_make_no_data()`` helper produces a negative draw with its fixed seed
-    # (measured -0.776), which raised ResponseDomainError instead and made
-    # this test fail at HEAD as a pre-existing defect.
+    # 2026-11-30 audit: this used to use GA, but GA/CG were admitted to
+    # ``production_safe`` in D2.281, so ``strict_capabilities=True`` no longer
+    # rejects it and the test failed while the gate was intact.  ``TF`` is still
+    # ``experimental`` for ``rs_fit`` (and its response domain is unconstrained,
+    # so the capability gate -- not ``ResponseDomainError`` -- is what fires).
     rng = np.random.default_rng(20260517)
     x = rng.normal(size=40)
     y = np.exp(0.2 * x) + 0.5
     with pytest.raises(FamilyCapabilityError, match="experimental"):
         gamlss(
             "y ~ x",
-            family=GA(),
+            family=TF(),
             data={"y": y, "x": x},
             method="RS",
             strict_capabilities=True,

@@ -186,7 +186,35 @@ _R_CONSISTENCY_EVIDENCE_UPPER = frozenset(
 # JAX RS support is intentionally narrower than normal RS support.  The fitting
 # documentation describes this route as available for these core families but not
 # yet a universal production default.
-_RS_JAX_SUPPORTED = frozenset({"NO", "GA", "PO", "BI", "WEI", "TF"})
+_RS_JAX_SUPPORTED = frozenset(
+    {
+        "NO",
+        "GA",
+        "PO",
+        "BI",
+        "WEI",
+        "TF",
+        "LOGNO",
+        "WEI3",
+        "NBI",
+        "NBII",
+        "ZAGA",
+        "ZIP",
+        "ZIBI",
+        "ZABI",
+        "BE",
+        "BEINF",
+        "IG",
+        "BCCG",
+        "BCPE",
+        "BCT",
+        "SHASH",
+        "JSU",
+        "PE",
+        "LO",
+        "GU",
+    }
+)
 
 # Production-safe admission batch D2.241.  Every family below passed all nine
 # hard gates recorded in docs/development/m3-admission-evidence-2026-11-15.json:
@@ -485,7 +513,6 @@ def _dpqr_function_uses_placeholder(function_name: str) -> bool:
     # numerical path and returns an all-NaN result directly.
     if "jnp.where" in source:
         source = source.replace("jnp.nan", "")
-    return any(marker in source for marker in _DPQR_PLACEHOLDER_SOURCE_MARKERS)
     return any(marker in source for marker in _DPQR_PLACEHOLDER_SOURCE_MARKERS)
 
 

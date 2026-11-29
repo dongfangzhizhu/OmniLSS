@@ -63,16 +63,6 @@ __all__ = [
 ]
 
 # ── Phase 2 新增：ParameterSpec 系统 ──
-# ── Phase 2 新增：Laplace 近似 ──
-from .laplace import (
-    laplace_log_marginal,
-    laplace_posterior_variance,
-    log_det_cholesky,
-    log_det_positive_semidefinite,
-    reml_wood2011,
-    stable_cholesky,
-    trace_hat_matrix,
-)
 from .parameter_spec import (
     AUTO_LINK_MAP,
     CLASSIC_GAMLSS_PARAMS,

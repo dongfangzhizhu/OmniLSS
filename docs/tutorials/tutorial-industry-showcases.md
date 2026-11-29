@@ -1,5 +1,7 @@
 # Vertical Industry Showcases (Actuarial Pricing, Growth Curves & Energy Panels)
 
+[中文版本](tutorial-industry-showcases_cn.md)
+
 This guide documents the two reproducible domain pipelines under `examples/`, bringing
 together classical GAMLSS interpretability (Phase 0/1) with OmniLSS's JAX-native
 panel, Wide & Deep, and Bayesian engines (Phase 2).

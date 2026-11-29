@@ -19,9 +19,9 @@ import numpy as np
 from scipy import linalg
 from scipy.optimize import minimize_scalar
 
-from omnilss.smoothers.bsplines import bspline_basis
+from omnilss.smoothers.bsplines import bspline_basis_numpy
 from omnilss.smoothers.penalties import (
-    effective_df,
+    _edf_numpy,
     find_lambda_for_df,
     penalty_matrix,
 )
@@ -88,12 +88,10 @@ class PSResult:
 
     def predict(self, x_new: np.ndarray) -> np.ndarray:
         """Predict at new x values."""
-        X_new = np.asarray(
-            bspline_basis(
-                jnp.array(np.asarray(x_new).ravel(), dtype=jnp.float64),
-                jnp.array(self.knots, dtype=jnp.float64),
-                degree=self.degree,
-            )
+        X_new = bspline_basis_numpy(
+            np.asarray(x_new, dtype=np.float64).ravel(),
+            np.asarray(self.knots, dtype=np.float64),
+            degree=self.degree,
         )
         return X_new @ self.coefficients
 
@@ -123,8 +121,16 @@ def _create_ps_knots(
     knots : np.ndarray
         Full knot sequence
     """
-    x_min, x_max = float(np.min(x)), float(np.max(x))
-    dx = (x_max - x_min) / ps_intervals
+    xl, xr = float(np.min(x)), float(np.max(x))
+    span = xr - xl
+    if span > 0.0:
+        x_min = xl - 0.01 * span
+        x_max = xr + 0.01 * span
+        dx = (x_max - x_min) / ps_intervals
+    else:
+        x_min = xl - 0.5
+        x_max = xr + 0.5
+        dx = (x_max - x_min) / ps_intervals
 
     # Interior knots: ps_intervals + 1 points from x_min to x_max
     interior = np.linspace(x_min, x_max, ps_intervals + 1)
@@ -166,8 +172,7 @@ def _penalized_ls(
     fitted = X @ beta
 
     # edf = tr(H) where H = X (A)^{-1} X^T W
-    # Use jax arrays for effective_df (it expects jnp arrays)
-    edf_val = effective_df(jnp.array(X), jnp.array(P), lambda_, jnp.array(w))
+    edf_val = _edf_numpy(X, P, float(lambda_), w)
 
     return beta, fitted, float(edf_val)
 
@@ -333,15 +338,8 @@ def fit_pspline_smooth(
     # Build knots using ps interval strategy
     knots = _create_ps_knots(x, ps_intervals=ps_intervals, degree=degree)
 
-    # Build design matrix using bspline_basis (vectorised)
-    X = np.asarray(
-        bspline_basis(
-            jnp.array(x, dtype=jnp.float64),
-            jnp.array(knots, dtype=jnp.float64),
-            degree=degree,
-        ),
-        dtype=np.float64,
-    )
+    # Build design matrix using vectorized NumPy Cox-de Boor
+    X = bspline_basis_numpy(x, knots, degree=degree)
     p = X.shape[1]
 
     # Clamp order
@@ -355,10 +353,7 @@ def fit_pspline_smooth(
         lam = max(float(lambda_), 0.0)
         selection_info = {"method": "fixed_lambda", "criterion_value": None}
     elif df is not None:
-        # find_lambda_for_df expects jnp arrays
-        lam = float(
-            find_lambda_for_df(jnp.array(X), jnp.array(P), float(df), jnp.array(w))
-        )
+        lam = float(find_lambda_for_df(X, P, float(df), w))
         selection_info = {"method": "fixed_df", "criterion_value": None}
     else:
         # Use new smoothing_selection module for auto/REML/AIC

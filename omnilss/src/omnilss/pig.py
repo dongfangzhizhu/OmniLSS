@@ -77,24 +77,31 @@ def dPIG(x, mu=1.0, sigma=1.0, log=False):
     return value if log else jnp.exp(value)
 
 
+def _cdf_steps(q) -> int:
+    try:
+        arr = np.asarray(q, dtype=np.float64)
+    except Exception:
+        return 10001
+    if arr.size == 0 or not np.all(np.isfinite(arr)):
+        return 10001
+    return int(min(10001, max(int(np.floor(float(np.max(arr)))) + 1, 2)))
+
+
 def pPIG(q, mu=1.0, sigma=1.0, lower_tail=True, log_p=False):
     q, mu, sigma, valid = _args(q, mu, sigma)
     ratio, base = _initial(mu, sigma)
+    n_steps = _cdf_steps(q)
 
     def step(i, state):
         ratio, mass, total = state
         ratio, mass = _step(i, ratio, mass, mu, sigma)
         return ratio, mass, jnp.logaddexp(total, jnp.where(i <= q, mass, -jnp.inf))
 
-    _, _, total = jax.lax.fori_loop(1, 10001, step, (ratio, base, base))
+    _, _, total = jax.lax.fori_loop(1, n_steps, step, (ratio, base, base))
     total = jnp.minimum(total, 0.0)
     total = jnp.where(q < 0, -jnp.inf, jnp.where(jnp.isposinf(q), 0.0, total))
     result = total if lower_tail else jnp.log(-jnp.expm1(total))
     result = result if log_p else jnp.exp(result)
-    # D2.29: live R does not truncate -- q = 10001 and q = 1e6 both get the
-    # accumulated partial sum (R's own print saturates a summation ulp above
-    # 1; our log-scale clamp keeps exactly 1.0, within 4e-16 of R).  The old
-    # nan cutoff answered a real question with nan where R answers ~1.
     return jnp.where(valid & ~jnp.isnan(q), result, jnp.nan)
 
 
@@ -105,23 +112,31 @@ def qPIG(p, mu=1.0, sigma=1.0, lower_tail=True, log_p=False, max_value=10000):
     prob = jnp.exp(p) if log_p else p
     valid = valid & (prob >= 0) & (prob <= 1)
     prob = prob if lower_tail else (-jnp.expm1(p) if log_p else 1 - prob)
-    target = jnp.log(prob)
+    target = jnp.log(jnp.clip(prob, 1e-300, 1.0))
     ratio, base = _initial(mu, sigma)
     found = jnp.where(base >= target, 0.0, jnp.nan)
+    active_mask = valid & (prob > 0.0) & ((prob + 1e-9) < 1.0)
 
-    def step(i, state):
-        ratio, mass, total, found = state
-        ratio, mass = _step(i, ratio, mass, mu, sigma)
-        total = jnp.logaddexp(total, mass)
-        found = jnp.where(jnp.isnan(found) & (total >= target), i, found)
-        return ratio, mass, total, found
+    def cond(state):
+        i, _ratio, _mass, _total, cur_found = state
+        return (i <= max_value) & jnp.any(active_mask & jnp.isnan(cur_found))
 
-    *_, result = jax.lax.fori_loop(1, max_value + 1, step, (ratio, base, base, found))
-    # D2.29: R's upper-tail short circuit, verbatim (`if (p[i] + 1e-09 >= 1)
-    # QQQ[i] <- Inf`), checked *after* the tail conversion -- which is where
-    # R checks it too.  Live R: qPIG(0.999999999) is already Inf while 0.999
-    # still resolves; without this we scanned to the pmf cap and answered 62
-    # where R answers Inf.
+    def body(state):
+        i, cur_ratio, cur_mass, cur_total, cur_found = state
+        next_ratio, next_mass = _step(i, cur_ratio, cur_mass, mu, sigma)
+        next_total = jnp.logaddexp(cur_total, next_mass)
+        next_found = jnp.where(
+            jnp.isnan(cur_found) & (next_total >= target),
+            i.astype(jnp.float64),
+            cur_found,
+        )
+        return i + 1, next_ratio, next_mass, next_total, next_found
+
+    *_, result = jax.lax.while_loop(
+        cond,
+        body,
+        (jnp.asarray(1, dtype=jnp.int32), ratio, base, base, found),
+    )
     result = jnp.where(prob + 1e-9 >= 1, jnp.inf, jnp.where(prob == 0, 0.0, result))
     return jnp.where(valid, result, jnp.nan)
 

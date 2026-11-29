@@ -3,10 +3,13 @@
 [中文版本](tutorial-r-consistency_cn.md)
 
 OmniLSS backs numerical claims with **per-family, per-symbol, artifact-checked
-evidence** rather than blanket assertions. Scope and parity counts are tracked
-automatically in `docs/development/r-symbol-coverage.json` and ratcheted by
-`docs/development/symbol-coverage-baseline.json`. `gamlss2` is explicitly out
-of scope (`tools/coverage_scope.py`) and is excluded from 1.0 delivery targets.
+evidence** rather than blanket assertions. Every claim below is scoped to the
+symbols and families whose live-R evidence has been validated (the
+`production_safe` admission), never to the library as a whole. Scope and parity
+counts are tracked automatically in `docs/development/r-symbol-coverage.json`
+and ratcheted by `docs/development/symbol-coverage-baseline.json`. The
+`gamlss2` package is explicitly **out-of-scope** (`tools/coverage_scope.py`) and
+is excluded from 1.0 delivery targets.
 
 ## Evidence Layers
 

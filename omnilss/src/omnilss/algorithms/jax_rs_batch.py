@@ -8,9 +8,10 @@ large-scale independent and panel GAMLSS fitting.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+import threading
 from typing import Any, NamedTuple
 
 import jax
@@ -19,12 +20,15 @@ import numpy as np
 
 from .jax_family_specs import FamilyJAXSpec, family_to_jax_spec
 from .jax_rs_core import (
+    _KERNEL_CACHE_MAXSIZE,
     JaxRSResult,
     PenalizedJaxRSResult,
     _compute_penalized_edf,
     _default_init_etas,
     _irls_step_inline,
     _irls_step_penalized_inline,
+    _lru_cache_get,
+    _lru_cache_put,
     jax_rs_fit_core,
     jax_rs_fit_penalized_core,
 )
@@ -286,14 +290,15 @@ def _same_design_shapes(
 # Vectorized initialization & single-model traced solvers
 # ---------------------------------------------------------------------------
 
-_DEFAULT_INIT_KERNELS: dict[tuple, object] = {}
+_BATCH_CACHE_LOCK = threading.Lock()
+_DEFAULT_INIT_KERNELS: OrderedDict[tuple, object] = OrderedDict()
 
 
 def _compute_default_init_etas_batch(
     y_batch: jnp.ndarray, weight_batch: jnp.ndarray, spec: FamilyJAXSpec
 ) -> jnp.ndarray:
     key = (spec.name, tuple(spec.param_names), spec.init_etas)
-    fn = _DEFAULT_INIT_KERNELS.get(key)
+    fn = _lru_cache_get(_DEFAULT_INIT_KERNELS, _BATCH_CACHE_LOCK, key)
     if fn is None:
         @jax.jit
         def _init_fn(ys_b, ws_b):
@@ -302,7 +307,9 @@ def _compute_default_init_etas_batch(
             )(ys_b, ws_b)
 
         fn = _init_fn
-        _DEFAULT_INIT_KERNELS[key] = fn
+        _lru_cache_put(
+            _DEFAULT_INIT_KERNELS, _BATCH_CACHE_LOCK, key, fn, _KERNEL_CACHE_MAXSIZE
+        )
     return fn(y_batch, weight_batch)
 
 
@@ -668,10 +675,10 @@ def _make_single_fit_fn(
 
 
 # Preserve exact 6-tuple cache key in _COMPILED_BATCH_RS_KERNELS for contract tests
-_COMPILED_BATCH_RS_KERNELS: dict[tuple, object] = {}
-_COMPILED_PENALIZED_BATCH_KERNELS: dict[tuple, object] = {}
-_COMPILED_CHUNKED_KERNELS: dict[int, object] = {}
-_COMPILED_LAMBDA_PATH_KERNELS: dict[tuple, object] = {}
+_COMPILED_BATCH_RS_KERNELS: OrderedDict[tuple, object] = OrderedDict()
+_COMPILED_PENALIZED_BATCH_KERNELS: OrderedDict[tuple, object] = OrderedDict()
+_COMPILED_CHUNKED_KERNELS: OrderedDict[int, object] = OrderedDict()
+_COMPILED_LAMBDA_PATH_KERNELS: OrderedDict[tuple, object] = OrderedDict()
 
 
 def _get_compiled_batch_kernel(
@@ -689,7 +696,7 @@ def _get_compiled_batch_kernel(
         int(max_outer),
         int(max_inner),
     )
-    cached = _COMPILED_BATCH_RS_KERNELS.get(key)
+    cached = _lru_cache_get(_COMPILED_BATCH_RS_KERNELS, _BATCH_CACHE_LOCK, key)
     if cached is not None:
         return cached
 
@@ -706,7 +713,13 @@ def _get_compiled_batch_kernel(
             in_axes=(0, 0, tuple(0 for _ in range(n_params)), 0),
         )(y_batch, weight_batch, Xs_batch, init_etas_batch)
 
-    _COMPILED_BATCH_RS_KERNELS[key] = _run_batch
+    _lru_cache_put(
+        _COMPILED_BATCH_RS_KERNELS,
+        _BATCH_CACHE_LOCK,
+        key,
+        _run_batch,
+        _KERNEL_CACHE_MAXSIZE,
+    )
     return _run_batch
 
 
@@ -725,7 +738,7 @@ def _get_compiled_penalized_batch_kernel(
         int(max_outer),
         int(max_inner),
     )
-    cached = _COMPILED_PENALIZED_BATCH_KERNELS.get(key)
+    cached = _lru_cache_get(_COMPILED_PENALIZED_BATCH_KERNELS, _BATCH_CACHE_LOCK, key)
     if cached is not None:
         return cached
 
@@ -750,7 +763,13 @@ def _get_compiled_penalized_batch_kernel(
             ),
         )(y_batch, weight_batch, Xs_batch, Ps_batch, init_etas_batch)
 
-    _COMPILED_PENALIZED_BATCH_KERNELS[key] = _run_penalized_batch
+    _lru_cache_put(
+        _COMPILED_PENALIZED_BATCH_KERNELS,
+        _BATCH_CACHE_LOCK,
+        key,
+        _run_penalized_batch,
+        _KERNEL_CACHE_MAXSIZE,
+    )
     return _run_penalized_batch
 
 
@@ -776,7 +795,7 @@ def _run_chunked_scan_vmap(
 
     chunked_args = jax.tree_util.tree_map(_pad_and_chunk, batch_args)
 
-    chunk_fn = _COMPILED_CHUNKED_KERNELS.get(id(kernel))
+    chunk_fn = _lru_cache_get(_COMPILED_CHUNKED_KERNELS, _BATCH_CACHE_LOCK, id(kernel))
     if chunk_fn is None:
         @jax.jit
         def _scan_chunks(c_args, t_args):
@@ -789,7 +808,13 @@ def _run_chunked_scan_vmap(
             )
 
         chunk_fn = _scan_chunks
-        _COMPILED_CHUNKED_KERNELS[id(kernel)] = chunk_fn
+        _lru_cache_put(
+            _COMPILED_CHUNKED_KERNELS,
+            _BATCH_CACHE_LOCK,
+            id(kernel),
+            chunk_fn,
+            _KERNEL_CACHE_MAXSIZE,
+        )
 
     flat_out = chunk_fn(chunked_args, tail_args)
     return jax.tree_util.tree_map(lambda x: x[:k_valid], flat_out)
@@ -1253,7 +1278,7 @@ def _get_compiled_lambda_path_kernel(
         int(criterion_code),
         float(gaic_k),
     )
-    cached = _COMPILED_LAMBDA_PATH_KERNELS.get(key)
+    cached = _lru_cache_get(_COMPILED_LAMBDA_PATH_KERNELS, _BATCH_CACHE_LOCK, key)
     if cached is not None:
         return cached
 
@@ -1372,7 +1397,13 @@ def _get_compiled_lambda_path_kernel(
             tol_arr,
         )
 
-    _COMPILED_LAMBDA_PATH_KERNELS[key] = _run_path_batch
+    _lru_cache_put(
+        _COMPILED_LAMBDA_PATH_KERNELS,
+        _BATCH_CACHE_LOCK,
+        key,
+        _run_path_batch,
+        _KERNEL_CACHE_MAXSIZE,
+    )
     return _run_path_batch
 
 

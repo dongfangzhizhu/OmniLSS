@@ -50,78 +50,104 @@ def _edf_numpy(
     lambda_: float,
     w: Optional[np.ndarray] = None,
 ) -> float:
-    """Compute edf = tr(H) using numpy.
+    """Compute edf = tr(H) using numpy/scipy Cholesky.
 
     H = X (X^T W X + lambda P)^{-1} X^T W
     """
     if w is None:
-        w = np.ones(X.shape[0])
-    Xw = X * w[:, None]
+        Xw = X
+    else:
+        Xw = X * w[:, None]
     A = Xw.T @ X + lambda_ * P
+    A_sym = 0.5 * (A + A.T)
     try:
-        # tr(H) = tr(X A^{-1} X^T W) = sum_i (X_i^T A^{-1} X_i w_i)
-        # = tr(A^{-1} X^T W X) = tr(A^{-1} (A - lambda P))
-        #                       = p - lambda * tr(A^{-1} P)
-        # Use the last form: cheaper than full hat matrix
-        Ainv_P = sp_linalg.solve(A, P, assume_a="pos")
+        c, low = sp_linalg.cho_factor(A_sym, lower=True, check_finite=False)
+        Ainv_P = sp_linalg.cho_solve((c, low), P, check_finite=False)
         edf = X.shape[1] - lambda_ * np.trace(Ainv_P)
     except sp_linalg.LinAlgError:
-        edf = float("nan")
+        try:
+            Ainv_P = sp_linalg.solve(A_sym, P, assume_a="pos", check_finite=False)
+            edf = X.shape[1] - lambda_ * np.trace(Ainv_P)
+        except sp_linalg.LinAlgError:
+            edf = float("nan")
     return float(edf)
 
 
 def effective_df(
-    X: jnp.ndarray,
-    penalty: jnp.ndarray,
+    X: np.ndarray | jnp.ndarray,
+    penalty: np.ndarray | jnp.ndarray,
     lambda_: float,
-    weights: Optional[jnp.ndarray] = None,
+    weights: Optional[np.ndarray | jnp.ndarray] = None,
 ) -> float:
-    """Effective degrees of freedom for penalized regression.
-
-    Accepts JAX arrays but converts to numpy internally so it works on
-    both CPU and GPU without device-sync issues.
-    """
-    X_np = np.asarray(X)
-    P_np = np.asarray(penalty)
-    w_np = None if weights is None else np.asarray(weights)
+    """Effective degrees of freedom for penalized regression."""
+    X_np = np.asarray(X, dtype=np.float64)
+    P_np = np.asarray(penalty, dtype=np.float64)
+    w_np = None if weights is None else np.asarray(weights, dtype=np.float64)
     return _edf_numpy(X_np, P_np, float(lambda_), w_np)
 
 
 def find_lambda_for_df(
-    X: jnp.ndarray,
-    penalty: jnp.ndarray,
+    X: np.ndarray | jnp.ndarray,
+    penalty: np.ndarray | jnp.ndarray,
     target_df: float,
-    weights: Optional[jnp.ndarray] = None,
+    weights: Optional[np.ndarray | jnp.ndarray] = None,
     lambda_min: float = 1e-10,
     lambda_max: float = 1e10,
     tol: float = 1e-4,
     max_iter: int = 60,
 ) -> float:
-    """Bisection search for lambda that gives target edf.
+    """Exact log-space bisection search for lambda achieving ``target_df``.
 
-    All computation in numpy — safe on GPU.
+    Uses spectral diagonalization ``tr((I + lambda * M)^{-1})`` when ``X^T W X``
+    is full-rank (O(1) matrix solve instead of 60 per-step Cholesky factorizations),
+    with fast Cholesky fallback for rank-deficient designs.
     """
-    X_np = np.asarray(X)
-    P_np = np.asarray(penalty)
-    w_np = None if weights is None else np.asarray(weights)
+    X_np = np.asarray(X, dtype=np.float64)
+    P_np = np.asarray(penalty, dtype=np.float64)
+    w_np = None if weights is None else np.asarray(weights, dtype=np.float64)
+    P_sym = 0.5 * (P_np + P_np.T)
 
-    edf_lo = _edf_numpy(X_np, P_np, lambda_max, w_np)
-    edf_hi = _edf_numpy(X_np, P_np, lambda_min, w_np)
+    Xw = X_np if w_np is None else (X_np * w_np[:, None])
+    G = 0.5 * ((Xw.T @ X_np) + (Xw.T @ X_np).T)
+    evals_g, evecs_g = np.linalg.eigh(G)
+    max_eig = float(np.max(evals_g)) if evals_g.size else 0.0
+    keep = evals_g > max(max_eig, 1e-12) * 1e-12
 
-    if target_df < edf_lo or target_df > edf_hi:
+    log_lo = float(np.log(max(lambda_min, 1e-30)))
+    log_hi = float(np.log(max(lambda_max, 1e-30)))
+
+    if evals_g.size > 0 and bool(np.all(keep)):
+        T = evecs_g[:, keep] / np.sqrt(evals_g[keep])[None, :]
+        M = T.T @ P_sym @ T
+        gamma = np.maximum(np.linalg.eigvalsh(0.5 * (M + M.T)), 0.0)
+
+        def _edf_at(lam: float) -> float:
+            return float(np.sum(1.0 / (1.0 + lam * gamma)))
+    else:
+        def _edf_at(lam: float) -> float:
+            return _edf_numpy(X_np, P_sym, lam, w_np)
+
+    edf_lo = _edf_at(lambda_max)
+    edf_hi = _edf_at(lambda_min)
+
+    if target_df < edf_lo - 1e-9 or target_df > edf_hi + 1e-9:
         raise ValueError(
             f"target_df={target_df:.4f} is outside achievable range "
             f"[{edf_lo:.4f}, {edf_hi:.4f}]"
         )
+    if target_df <= edf_lo:
+        return float(lambda_max)
+    if target_df >= edf_hi:
+        return float(lambda_min)
 
-    lo, hi = lambda_min, lambda_max
     for _ in range(max_iter):
-        mid = (lo + hi) / 2.0
-        edf_mid = _edf_numpy(X_np, P_np, mid, w_np)
-        if abs(edf_mid - target_df) < tol:
-            return mid
-        if edf_mid > target_df:  # edf decreases as lambda increases
-            lo = mid
+        log_mid = 0.5 * (log_lo + log_hi)
+        lam_mid = float(np.exp(log_mid))
+        edf_mid = _edf_at(lam_mid)
+        if abs(edf_mid - target_df) < tol or (log_hi - log_lo) < 1e-12:
+            return lam_mid
+        if edf_mid > target_df:
+            log_lo = log_mid
         else:
-            hi = mid
-    return (lo + hi) / 2.0
+            log_hi = log_mid
+    return float(np.exp(0.5 * (log_lo + log_hi)))

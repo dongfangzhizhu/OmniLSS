@@ -219,3 +219,7 @@ CURRENT_SESSION_SUMMARY.md
 # AI-assistant tool runtime data (Reasonix session state, not project files)
 # ============================================================================
 .reasonix/
+
+# 审核/复测临时产物（分片清单、日志、独立 registry DB），不是项目文件
+.audit/
+omnilss-server/.audit/

@@ -1,5 +1,7 @@
 # WP-1.4 Benchmark Report: Live R `gamlss` vs OmniLSS (CPU & JAX `vmap`)
 
+[中文版本](wp14-r-vs-omnilss-benchmark_cn.md)
+
 > All measurements below are direct wall-clock timings collected under float64 precision on the machine recorded below. CPU measurements are not extrapolated to GPU.
 
 ## Environment & Hardware

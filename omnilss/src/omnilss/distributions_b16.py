@@ -666,34 +666,37 @@ def _bccgo_log_pdf(y: Array, mu: Array, sigma: Array, nu: Array) -> Array:
         z = ((y/mu)^nu - 1) / (nu * sigma)  if nu != 0
         z = log(y/mu) / sigma               if nu = 0
     """
+    y_pos = y > 0.0
     mu = jnp.maximum(mu, eps)
     sigma = jnp.maximum(sigma, eps)
-    y = jnp.maximum(y, eps)
+    y_safe = jnp.maximum(y, eps)
 
     # Compute z transformation
-    ratio = y / mu
+    ratio = y_safe / mu
 
-    z = jnp.where(
-        jnp.abs(nu) > eps,
-        (jnp.power(ratio, nu) - 1.0) / (nu * sigma),
-        jnp.log(ratio) / sigma,
-    )
+    nu_nonzero = jnp.abs(nu) > eps
+    nu_safe = jnp.where(nu_nonzero, nu, 1.0)
+    abs_nu_safe = jnp.where(nu_nonzero, jnp.abs(nu), 1.0)
+    z_boxcox = (jnp.power(ratio, nu_safe) - 1.0) / (nu_safe * sigma)
+    z = jnp.where(nu_nonzero, z_boxcox, jnp.log(ratio) / sigma)
 
     # Truncation adjustment
-    trunc_arg = 1.0 / (sigma * jnp.maximum(jnp.abs(nu), eps))
-    log_trunc = jnp.log(ndtr(trunc_arg))  # log(Phi(trunc_arg))
+    trunc_arg = 1.0 / (sigma * abs_nu_safe)
+    log_trunc = jnp.where(
+        nu_nonzero, jnp.log(jnp.maximum(ndtr(trunc_arg), eps)), 0.0
+    )
 
     log_pdf = (
         nu * jnp.log(ratio)
         - jnp.log(sigma)
         - 0.5 * z * z
-        - jnp.log(y)
+        - jnp.log(y_safe)
         - 0.5 * jnp.log(2.0 * jnp.pi)
         - log_trunc
     )
 
     # Zero density for y <= 0
-    log_pdf = jnp.where(y > 0.0, log_pdf, -jnp.inf)
+    log_pdf = jnp.where(y_pos, log_pdf, -jnp.inf)
 
     return log_pdf
 

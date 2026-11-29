@@ -12,6 +12,15 @@ services:
       OMNILSS_TLS_KEY: /run/secrets/server.key
     volumes:
       - "${OMNILSS_TLS_DIR:-./secrets}:/run/secrets:ro"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import grpc; c=grpc.secure_channel('localhost:50051', grpc.ssl_channel_credentials(open('/run/secrets/server.crt', 'rb').read())); grpc.channel_ready_future(c).result(timeout=5)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   omnilss-core-http:
     ports:
@@ -20,3 +29,12 @@ services:
       OMNILSS_UVICORN_TLS_ARGS: "--ssl-keyfile /run/secrets/server.key --ssl-certfile /run/secrets/server.crt"
     volumes:
       - "${OMNILSS_TLS_DIR:-./secrets}:/run/secrets:ro"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import ssl, urllib.request; ctx=ssl.create_default_context(cafile='/run/secrets/server.crt'); urllib.request.urlopen('https://localhost:8000/health', timeout=3, context=ctx)"
+      interval: 10s
+      timeout: 5s
+      retries: 3

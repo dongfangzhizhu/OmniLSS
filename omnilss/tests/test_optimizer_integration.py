@@ -314,3 +314,30 @@ def test_model_attributes(simple_data):
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_lbfgs_reaches_the_same_optimum_as_rs(simple_data):
+    """L-BFGS is quasi-Newton; it must not inherit Adam's step cap.
+
+    ``gamlss(learning_rate=...)`` used to default to ``0.01`` for every
+    gradient method.  ``optax.lbfgs`` forwards that number to its zoom line
+    search as ``max_learning_rate``, so each step was capped at 1% of the
+    Newton direction: on ``y ~ x`` with ``family='NO'`` the fit stopped at
+    deviance 392.107 after 100 iterations while RS/CG/Joint-Adam all reached
+    271.416.  ``learning_rate=None`` now resolves to 1.0 for L-BFGS.
+    """
+    rs = gamlss("y ~ x", family="NO", data=simple_data, method="RS")
+    lbfgs = gamlss("y ~ x", family="NO", data=simple_data, method="lbfgs", max_iter=100)
+
+    assert abs(float(lbfgs.g_dev) - float(rs.g_dev)) < 1e-4, (
+        "L-BFGS stopped short of the RS optimum; check that the first-order "
+        "learning-rate cap did not come back"
+    )
+    for param in ("mu", "sigma"):
+        np.testing.assert_allclose(
+            np.asarray(lbfgs.coefficients[param]),
+            np.asarray(rs.coefficients[param]),
+            rtol=1e-3,
+            atol=1e-3,
+            err_msg=f"{param} coefficients diverged",
+        )

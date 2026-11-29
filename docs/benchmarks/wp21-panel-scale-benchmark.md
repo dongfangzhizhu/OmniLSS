@@ -1,5 +1,7 @@
 # WP-2.1 10,000-Group Panel & Bucketed/Penalized JAX GAMLSS Benchmark
 
+[中文版本](wp21-panel-scale-benchmark_cn.md)
+
 ## Execution Environment
 
 - **Timestamp (UTC)**: `2026-11-27T12:50:38.330635+00:00`

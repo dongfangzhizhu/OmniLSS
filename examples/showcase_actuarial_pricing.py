@@ -110,12 +110,18 @@ def run_actuarial_showcase(*, seed: int = 42, fast: bool = False) -> dict[str, A
         data=policy_data,
         method="RS",
     )
+    # 严选体量（n_sev=180）下 GA + pb() 需要 21 个外层循环才满足 R 的绝对
+    # deviance 判据（默认 n_cyc=20 恰好差一轮）。这里显式给 30 轮，而不是把
+    # 断言放宽：实测 20/50/100/200 轮的 deviance 分别是
+    # 2906.1623 / 2906.1629 / 2906.1629 / 2906.1629，多给预算并不会让结果变差，
+    # 说明这是「差一轮」而不是发散。
     m_sev = gamlss(
         "claim_sev ~ pb(driver_age) + veh_power",
         sigma_formula="~ veh_power",
         family=GA(),
         data=sev_data,
         method="RS",
+        control=gamlss_control(n_cyc=30),
     )
 
     # 3. Zero-adjusted aggregate loss: ZAGA vs ZAIG comparison

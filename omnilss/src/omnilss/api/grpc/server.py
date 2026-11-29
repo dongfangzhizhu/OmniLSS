@@ -7,10 +7,11 @@ while `serve()` will raise a clear runtime error.
 
 from __future__ import annotations
 
-import importlib.util
 import hashlib
-import logging
+import hmac
+import importlib.util
 import json
+import logging
 import os
 import sqlite3
 import tempfile
@@ -47,6 +48,8 @@ MODEL_STORE.mkdir(parents=True, exist_ok=True)
 MODEL_DB = Path(
     os.getenv("OMNILSS_MODEL_DB_PATH", str(MODEL_STORE / "registry.sqlite3"))
 )
+_INITIAL_MODEL_STORE = MODEL_STORE
+_INITIAL_MODEL_DB = MODEL_DB
 
 
 _MODEL_REGISTRY_SCHEMA_VERSION = 2
@@ -123,24 +126,50 @@ def _artifact_capability_replay_report(path: Path) -> dict[str, Any]:
 
 
 class _ModelRegistry:
-    """Bounded local model registry for the gRPC service.
+    """Bounded persistent model registry for the gRPC & HTTP services.
 
-    The server stores fitted model artifacts on disk and keeps an in-memory
-    index for lookup.  The index is intentionally bounded to avoid unbounded
-    memory and /tmp growth in long-running processes.
+    SQLite (WAL mode) is the single source of truth so multiple workers share
+    model visibility immediately.  ``self._paths`` is kept as a best-effort
+    mirror for compatibility, while every read/write/eviction operates on SQLite
+    and writes artifacts atomically via ``os.replace``.
     """
 
     MAX_MODELS = 200
+    MAX_MODELS_PER_TENANT = 100
     TTL_SECONDS = 3600
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._paths: dict[str, tuple[Path, float]] = {}
+        self._max_models_per_tenant = max(
+            1,
+            int(os.getenv("OMNILSS_MAX_MODELS_PER_TENANT", str(self.MAX_MODELS_PER_TENANT))),
+        )
+        env_store = os.getenv("OMNILSS_MODEL_STORE_DIR")
+        if MODEL_STORE != _INITIAL_MODEL_STORE:
+            self._store_dir = Path(MODEL_STORE)
+        elif env_store:
+            self._store_dir = Path(env_store)
+        else:
+            self._store_dir = Path(MODEL_STORE)
+        self._store_dir.mkdir(parents=True, exist_ok=True)
+
+        env_db = os.getenv("OMNILSS_MODEL_DB_PATH")
+        if MODEL_DB != _INITIAL_MODEL_DB:
+            self._db_path = Path(MODEL_DB)
+        elif env_db:
+            self._db_path = Path(env_db)
+        elif env_store:
+            self._db_path = self._store_dir / "registry.sqlite3"
+        else:
+            self._db_path = Path(MODEL_DB)
+        self._db_path.parent.mkdir(parents=True, exist_ok=True)
+
         # Several pytest-xdist workers import this module at collection time and
         # all run the schema DDL against the same file.  Without a busy timeout
         # SQLite raises "database is locked" within milliseconds (observed in
         # CI); 30s lets the competing writer finish instead of failing a test.
-        self._db = sqlite3.connect(MODEL_DB, check_same_thread=False, timeout=30.0)
+        self._db = sqlite3.connect(self._db_path, check_same_thread=False, timeout=30.0)
         self._db.execute("PRAGMA busy_timeout = 30000")
         # journal_mode=WAL takes an exclusive lock and can return SQLITE_BUSY
         # immediately (busy_timeout does not cover it).  WAL is persistent in
@@ -152,7 +181,7 @@ class _ModelRegistry:
         self._db.execute("PRAGMA synchronous=NORMAL")
         self._ensure_schema()
         self._db.commit()
-        rows = self._db.execute("SELECT id, path, created_at FROM models")
+        rows = self._db.execute("SELECT id, path, created_at FROM models").fetchall()
         for model_id, path, created_at in rows:
             artifact_path = Path(path)
             self._paths[str(model_id)] = (artifact_path, float(created_at))
@@ -179,7 +208,9 @@ class _ModelRegistry:
             "implementation_status TEXT, "
             "capability_json TEXT, "
             "capability_report_json TEXT, "
-            "capability_ok INTEGER"
+            "capability_ok INTEGER, "
+            "artifact_hash TEXT, "
+            "tenant_id TEXT NOT NULL DEFAULT 'default'"
             ")"
         )
         existing = {row[1] for row in self._db.execute("PRAGMA table_info(models)")}
@@ -197,6 +228,7 @@ class _ModelRegistry:
             "capability_report_json": "ALTER TABLE models ADD COLUMN capability_report_json TEXT",
             "capability_ok": "ALTER TABLE models ADD COLUMN capability_ok INTEGER",
             "artifact_hash": "ALTER TABLE models ADD COLUMN artifact_hash TEXT",
+            "tenant_id": "ALTER TABLE models ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default'",
         }
         for column, statement in migrations.items():
             if column not in existing:
@@ -270,27 +302,66 @@ class _ModelRegistry:
             ),
         )
 
-    def save(self, model: Any) -> str:
+    def save(self, model: Any, *, tenant_id: str = "default") -> str:
         with self._lock:
             self._evict_expired()
-            if len(self._paths) >= self.MAX_MODELS:
-                oldest_id = min(self._paths, key=lambda key: self._paths[key][1])
-                self._remove(oldest_id)
+            tenant = str(tenant_id or "default").strip() or "default"
+            while True:
+                t_row = self._db.execute(
+                    "SELECT COUNT(*) FROM models WHERE tenant_id = ?", (tenant,)
+                ).fetchone()
+                t_count = int(t_row[0]) if t_row else 0
+                if t_count < self._max_models_per_tenant:
+                    break
+                oldest_tenant = self._db.execute(
+                    "SELECT id FROM models WHERE tenant_id = ? "
+                    "ORDER BY created_at ASC, id ASC LIMIT 1",
+                    (tenant,),
+                ).fetchone()
+                if oldest_tenant is None:
+                    break
+                self._remove(str(oldest_tenant[0]))
+
+            while True:
+                g_row = self._db.execute("SELECT COUNT(*) FROM models").fetchone()
+                g_count = int(g_row[0]) if g_row else 0
+                if g_count < self.MAX_MODELS:
+                    break
+                oldest_global = self._db.execute(
+                    "SELECT id FROM models ORDER BY created_at ASC, id ASC LIMIT 1"
+                ).fetchone()
+                if oldest_global is None:
+                    break
+                self._remove(str(oldest_global[0]))
 
             model_id = str(uuid.uuid4())
-            path = MODEL_STORE / f"{model_id}.omnilss"
-            save_model_json(model, path)
+            store_dir = (
+                Path(MODEL_STORE)
+                if MODEL_STORE != _INITIAL_MODEL_STORE
+                else self._store_dir
+            )
+            store_dir.mkdir(parents=True, exist_ok=True)
+            path = store_dir / f"{model_id}.omnilss"
+            tmp_path = store_dir / f".{model_id}.{uuid.uuid4().hex}.tmp"
+            try:
+                save_model_json(model, tmp_path)
+                os.replace(tmp_path, path)
+            except Exception:
+                tmp_path.unlink(missing_ok=True)
+                raise
+
             created_at = time.time()
             self._paths[model_id] = (path, created_at)
             self._db.execute(
-                "INSERT INTO models(id, path, created_at, schema_version, artifact_hash) "
-                "VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO models(id, path, created_at, schema_version, artifact_hash, tenant_id) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     model_id,
                     str(path),
                     created_at,
                     _MODEL_REGISTRY_SCHEMA_VERSION,
                     _artifact_hash(path),
+                    tenant,
                 ),
             )
             self._refresh_capability_snapshot(model_id, path)
@@ -300,10 +371,15 @@ class _ModelRegistry:
     def load(self, model_id: str):
         with self._lock:
             self._evict_expired()
-            entry = self._paths.get(model_id)
-            if entry is None:
+            row_entry = self._db.execute(
+                "SELECT path, created_at FROM models WHERE id = ?", (model_id,)
+            ).fetchone()
+            if row_entry is None:
+                self._paths.pop(model_id, None)
                 raise KeyError(model_id)
-            path, _created_at = entry
+            path = Path(row_entry[0])
+            created_at = float(row_entry[1])
+            self._paths[model_id] = (path, created_at)
             if not path.exists():
                 self._paths.pop(model_id, None)
                 self._db.execute("DELETE FROM models WHERE id = ?", (model_id,))
@@ -323,10 +399,48 @@ class _ModelRegistry:
                 raise ArtifactCapabilityRejectedError(report)
             return load_model_json(path)
 
-    def list_ids(self) -> list[str]:
+    def list_ids(self, *, tenant_id: str | None = None) -> list[str]:
         with self._lock:
             self._evict_expired()
-            return sorted(self._paths)
+            if tenant_id is not None:
+                rows = self._db.execute(
+                    "SELECT id FROM models WHERE tenant_id = ? ORDER BY id",
+                    (str(tenant_id),),
+                ).fetchall()
+            else:
+                rows = self._db.execute("SELECT id FROM models ORDER BY id").fetchall()
+            return [str(r[0]) for r in rows]
+
+    def health_summary(self) -> dict[str, int]:
+        """Return lightweight registry health counts without full-disk SHA-256 reads."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT path, artifact_hash, capability_ok FROM models"
+            ).fetchall()
+            total = len(rows)
+            healthy = 0
+            unhealthy = 0
+            integrity_failures = 0
+            capability_failures = 0
+            for path_str, stored_hash, capability_ok in rows:
+                exists = Path(path_str).exists()
+                int_ok = bool(stored_hash and exists)
+                cap_ok = bool(capability_ok)
+                if not int_ok:
+                    integrity_failures += 1
+                if not cap_ok:
+                    capability_failures += 1
+                if int_ok and cap_ok:
+                    healthy += 1
+                else:
+                    unhealthy += 1
+            return {
+                "total_models": total,
+                "healthy_models": healthy,
+                "unhealthy_models": unhealthy,
+                "integrity_failures": integrity_failures,
+                "capability_failures": capability_failures,
+            }
 
     def audit(self) -> list[dict[str, Any]]:
         """Return persisted artifact health without loading model payloads."""
@@ -362,23 +476,30 @@ class _ModelRegistry:
 
     def delete(self, model_id: str) -> bool:
         with self._lock:
-            if model_id not in self._paths:
+            row = self._db.execute(
+                "SELECT path FROM models WHERE id = ?", (model_id,)
+            ).fetchone()
+            if row is None and model_id not in self._paths:
                 return False
             self._remove(model_id)
             return True
 
     def _evict_expired(self) -> None:
-        now = time.time()
-        expired = [
-            model_id
-            for model_id, (_path, created_at) in self._paths.items()
-            if now - created_at > self.TTL_SECONDS
-        ]
-        for model_id in expired:
-            self._remove(model_id)
+        cutoff = time.time() - self.TTL_SECONDS
+        rows = self._db.execute(
+            "SELECT id FROM models WHERE created_at < ?", (cutoff,)
+        ).fetchall()
+        for (model_id,) in rows:
+            self._remove(str(model_id))
 
     def _remove(self, model_id: str) -> None:
         path, _created_at = self._paths.pop(model_id, (None, 0.0))
+        if path is None:
+            row = self._db.execute(
+                "SELECT path FROM models WHERE id = ?", (model_id,)
+            ).fetchone()
+            if row is not None:
+                path = Path(row[0])
         if path is not None:
             path.unlink(missing_ok=True)
         self._db.execute("DELETE FROM models WHERE id = ?", (model_id,))
@@ -591,17 +712,17 @@ def create_service():
                 )
 
         def Health(self, request, context):  # noqa: N802, ARG002
-            """Health probe with registry integrity and capability summary."""
+            """Health probe with lightweight metadata summary (no full-disk hashing)."""
             try:
-                audit = REGISTRY.audit()
-                unhealthy = sum(
-                    1
-                    for item in audit
-                    if not item["integrity_ok"] or not item["capability_ok"]
+                summary = (
+                    REGISTRY.health_summary()
+                    if hasattr(REGISTRY, "health_summary")
+                    else _audit_metrics(REGISTRY.audit())
                 )
+                unhealthy = int(summary["unhealthy_models"])
                 return capability_pb2.HealthResponse(
                     status="degraded" if unhealthy else "ok",
-                    model_count=int(len(audit)),
+                    model_count=int(summary["total_models"]),
                     success=True,
                     error=(
                         ""
@@ -672,10 +793,13 @@ def create_service():
         def Metrics(self, request, context):  # noqa: N802, ARG002
             try:
                 _SERVICE_METRICS["metrics_requests_total"] += 1
+                summary = (
+                    REGISTRY.health_summary()
+                    if hasattr(REGISTRY, "health_summary")
+                    else _audit_metrics(REGISTRY.audit())
+                )
                 return capability_pb2.MetricsResponse(
-                    metrics_json=_to_json(
-                        {**_SERVICE_METRICS, **_audit_metrics(REGISTRY.audit())}
-                    ),
+                    metrics_json=_to_json({**_SERVICE_METRICS, **summary}),
                     success=True,
                     error="",
                 )
@@ -829,36 +953,86 @@ def create_service():
                 import inspect
 
                 import jax
-                import jax.numpy as jnp
                 import numpy as np
 
                 model = REGISTRY.load(request.model_id)
                 n = min(max(0, int(request.n)), MAX_SAMPLE_N)
+                if n == 0:
+                    return sample_pb2.SampleResponse(
+                        samples_json=_to_json({"samples": []}),
+                        success=True,
+                        error="",
+                    )
+
+                seed = int.from_bytes(os.urandom(8), "little") & 0x7FFFFFFF
+                rng = np.random.default_rng(seed)
                 family = model.family
                 fitted = getattr(model, "fitted_values", {}) or {}
-                param_means = {
-                    p: float(jnp.mean(jnp.asarray(v)))
-                    for p, v in fitted.items()
-                    if p in family.parameters
-                }
+                param_arrays: dict[str, np.ndarray] = {}
+                n_fit: int | None = None
+                for p in family.parameters:
+                    if p in fitted:
+                        arr = np.asarray(fitted[p], dtype=np.float64).reshape(-1)
+                        if arr.size > 0:
+                            param_arrays[p] = arr
+                            n_fit = int(arr.size) if n_fit is None else min(n_fit, int(arr.size))
+
+                if param_arrays and n_fit and n_fit > 0:
+                    obs_idx = rng.integers(0, n_fit, size=n)
+                    sampled_params = {p: arr[obs_idx] for p, arr in param_arrays.items()}
+                else:
+                    sampled_params = {}
 
                 rng_fn = getattr(family, "r", None)
                 if rng_fn is not None:
                     sig = inspect.signature(rng_fn)
-                    if "key" in sig.parameters:
-                        samples_arr = rng_fn(jax.random.PRNGKey(42), n, **param_means)
-                    else:
-                        samples_arr = rng_fn(n, **param_means)
-                    samples = [float(v) for v in np.asarray(samples_arr).reshape(-1)]
+                    try:
+                        if "key" in sig.parameters:
+                            samples_arr = np.asarray(
+                                rng_fn(jax.random.PRNGKey(seed), n, **sampled_params)
+                            ).reshape(-1)
+                        else:
+                            samples_arr = np.asarray(
+                                rng_fn(n, **sampled_params)
+                            ).reshape(-1)
+                        if samples_arr.size != n:
+                            raise ValueError("unexpected sample shape")
+                        samples = [float(v) for v in samples_arr]
+                    except Exception:
+                        samples = []
+                        for i in range(n):
+                            row_p = {p: float(v[i]) for p, v in sampled_params.items()}
+                            if "key" in sig.parameters:
+                                draw = rng_fn(
+                                    jax.random.PRNGKey(int(rng.integers(0, 2**31 - 1))),
+                                    1,
+                                    **row_p,
+                                )
+                            else:
+                                draw = rng_fn(1, **row_p)
+                            samples.append(float(np.asarray(draw).reshape(-1)[0]))
                 else:
                     q_fn = getattr(family, "q", None)
                     if q_fn is None:
                         raise NotImplementedError(
                             f"Family {family.name} does not support sampling"
                         )
-                    rng = np.random.default_rng(42)
                     u = rng.uniform(0.0, 1.0, n)
-                    samples = [float(q_fn(float(ui), **param_means)) for ui in u]
+                    try:
+                        q_arr = np.asarray(q_fn(u, **sampled_params)).reshape(-1)
+                        if q_arr.size != n:
+                            raise ValueError("unexpected quantile shape")
+                        samples = [float(v) for v in q_arr]
+                    except Exception:
+                        samples = [
+                            float(
+                                q_fn(
+                                    float(u[i]),
+                                    **{p: float(v[i]) for p, v in sampled_params.items()},
+                                )
+                            )
+                            for i in range(n)
+                        ]
 
                 return sample_pb2.SampleResponse(
                     samples_json=_to_json({"samples": samples}), success=True, error=""
@@ -936,7 +1110,9 @@ def serve(host: str = "0.0.0.0", port: int = 50051):
             if not self._token:
                 return continuation(handler_call_details)
             metadata = dict(handler_call_details.invocation_metadata or [])
-            if metadata.get("authorization", "") != f"Bearer {self._token}":
+            provided = str(metadata.get("authorization", ""))
+            expected = f"Bearer {self._token}"
+            if not hmac.compare_digest(provided, expected):
 
                 def _abort(_request, context):
                     context.abort(grpc.StatusCode.UNAUTHENTICATED, "Invalid token")
@@ -957,13 +1133,26 @@ def serve(host: str = "0.0.0.0", port: int = 50051):
     sample_pb2_grpc.add_SampleServiceServicer_to_server(service, server)
     capability_pb2_grpc.add_CapabilityServiceServicer_to_server(service, server)
 
-    # Phase 5.2: TLS is enabled when the certificate/key env vars are set;
-    # otherwise the server binds insecurely (auth token still applies).
+    # Phase 5.2 / Stage 3A: TLS + optional mTLS when OMNILSS_TLS_CA_CERT is configured.
     tls_cert = os.getenv("OMNILSS_TLS_CERT", "")
     tls_key = os.getenv("OMNILSS_TLS_KEY", "")
+    tls_ca = os.getenv("OMNILSS_TLS_CA_CERT", "")
     if tls_cert or tls_key:
         cert_bytes, key_bytes = _validate_tls_files(tls_cert, tls_key)
-        creds = grpc.ssl_server_credentials(((key_bytes, cert_bytes),))
+        if tls_ca:
+            ca_path = Path(tls_ca)
+            if not ca_path.is_file():
+                raise RuntimeError("configured OMNILSS_TLS_CA_CERT file must exist")
+            ca_bytes = ca_path.read_bytes()
+            if b"BEGIN CERTIFICATE" not in ca_bytes:
+                raise RuntimeError("OMNILSS_TLS_CA_CERT is not a PEM certificate")
+            creds = grpc.ssl_server_credentials(
+                ((key_bytes, cert_bytes),),
+                root_certificates=ca_bytes,
+                require_client_auth=True,
+            )
+        else:
+            creds = grpc.ssl_server_credentials(((key_bytes, cert_bytes),))
         server.add_secure_port(f"{host}:{port}", creds)
     else:
         server.add_insecure_port(f"{host}:{port}")

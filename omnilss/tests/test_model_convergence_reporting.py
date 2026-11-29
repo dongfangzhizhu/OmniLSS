@@ -69,22 +69,36 @@ def test_rs_iteration_budget_exhaustion_is_classified():
     assert model.termination_reason == MAXED_REASON
 
 
-def test_non_finite_deviance_is_never_reported_as_converged():
+def test_non_finite_deviance_is_never_reported_as_converged(monkeypatch):
     """A non-finite deviance must never be classified as converged.
 
     D2.154: this used to rely on RGE diverging on _diverging_data().  That fit
     now finishes at a finite 136.4307 (the initial-value / clipping work since
     then stopped the blow-up), so the test was asserting a property of one
     particular trajectory rather than of the classifier.  The classification is
-    what matters, so the density is made to return an infinite deviance
-    directly -- any trajectory reaching it must be reported as non-finite.
+    what matters, so the deviance is made non-finite directly -- any trajectory
+    reaching it must be reported as non-finite.
+
+    Implementation note (2026-11-30 audit): replacing ``g_dev_inc`` on a
+    builtin family is **not** enough.  ``NumpySolverBackend`` routes the builtin
+    families listed in ``_FAST_NP_FAMILIES`` through ``_fast_np_deviance_inc``,
+    so ``dataclasses.replace(NO(), g_dev_inc=...)`` kept producing a finite
+    deviance (132.23) and the test failed while the classifier was intact.  The
+    fast path itself is patched here so the *classifier* is what gets exercised.
     """
+
     import dataclasses
 
     import jax.numpy as jnp
 
+    from omnilss.algorithms import rs_algorithm
     from omnilss.distributions import NO
 
+    monkeypatch.setattr(
+        rs_algorithm,
+        "_fast_np_deviance_inc",
+        lambda name, param_dict: jnp.full(jnp.shape(param_dict["y"]), jnp.inf),
+    )
     broken = dataclasses.replace(
         NO(), g_dev_inc=lambda **kwargs: jnp.full(jnp.shape(kwargs["y"]), jnp.inf)
     )

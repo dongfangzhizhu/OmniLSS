@@ -1,0 +1,79 @@
+image:
+  repository: ghcr.io/dongfangzhizhu/omnilss-server
+  tag: "0.5.0"
+  pullPolicy: IfNotPresent
+
+replicaCount:
+  grpc: 2
+  http: 2
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+auth:
+  existingSecret: omnilss-api-token
+  secretKey: token
+
+tls:
+  enabled: true
+  mtlsEnabled: true
+  secretName: omnilss-tls-certs
+  mountPath: /run/secrets
+
+env:
+  JAX_PLATFORMS: cpu
+  JAX_ENABLE_X64: "true"
+  OMNILSS_MODEL_STORE_DIR: /tmp/omnilss-models
+  OMNILSS_MODEL_DB_PATH: /tmp/omnilss-models/registry.sqlite3
+  OMNILSS_MAX_MODELS_PER_TENANT: "100"
+
+service:
+  type: ClusterIP
+  grpcPort: 50051
+  httpPort: 8000
+
+resources:
+  grpc:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+  http:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+  # 默认拒绝：Ingress 只放行同一 release 内的 Pod；HTTP 端口的外部来源（Ingress
+  # Controller、Prometheus 等）必须显式声明，否则 /metrics、/fit 从集群内其他
+  # namespace 不可达。
+  ingress:
+    additionalNamespaceLabels: {}
+    additionalPodLabels: {}
+  # 默认拒绝出站，只放行同一 release 内互访与 DNS。
+  egress:
+    enabled: true
+    dnsPort: 53
+

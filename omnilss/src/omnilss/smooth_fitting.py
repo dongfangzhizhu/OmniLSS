@@ -22,7 +22,7 @@ from .smoother_admission import (
     check_smoother_admission,
 )
 from .smoothers.pb import fit_pspline
-from .smoothers.penalties import effective_df
+from .smoothers.penalties import _edf_numpy, effective_df, find_lambda_for_df, penalty_matrix
 
 
 @dataclass
@@ -152,9 +152,18 @@ def build_smooth_design(
     if weights is None:
         weights = np.ones(n)
 
-    # Count linear columns
-    linear_columns = 1 if parsed.has_intercept else 0
-    linear_columns += len(parsed.linear_terms)
+    # Count linear columns from actual built matrix (accounts for multi-column
+    # factor encodings and interactions rather than assuming 1 col per linear term).
+    total_smooth_cols = sum(
+        smooth_info[f"smooth_{i}"]["basis"].shape[1]
+        for i in range(len(parsed.smooth_terms))
+        if f"smooth_{i}" in smooth_info
+    ) + sum(
+        smooth_info[f"tensor_{i}"]["basis"].shape[1]
+        for i in range(len(parsed.tensor_terms))
+        if f"tensor_{i}" in smooth_info
+    )
+    linear_columns = int(X.shape[1] - total_smooth_cols)
 
     # Fit smooth terms to get initial smoothing parameters
     smooth_fits = []
@@ -197,13 +206,19 @@ def build_smooth_design(
             fit_method = "ML"  # Default for legacy terms
 
         if smoother_type == "pb":
-            # P-splines (pb)
+            # P-splines (pb). R gamlss::pb(df=k) adds 2 for the linear basis (df + 2),
+            # whereas mgcv-style s(x, df=k) preserves the explicit k target.
             if smooth_term.df is not None:
+                pb_target_df = (
+                    float(smooth_term.df) + 2.0
+                    if smooth_term.smoother == "pb"
+                    else float(smooth_term.df)
+                )
                 result = fit_pspline(
                     x_smooth,
                     y,
                     weights=weights,
-                    df=smooth_term.df,
+                    df=pb_target_df,
                     degree=info.get("degree", 3),
                 )
             elif smooth_term.lambda_ is not None:
@@ -224,10 +239,17 @@ def build_smooth_design(
                     degree=info.get("degree", 3),
                 )
         elif smoother_type == "ps":
-            # P-splines smooth (ps)
+            # P-splines smooth (ps): bare ps(x) follows R gamlss::ps() default df=3
+            # (internal target_df = df + 2 = 5); s(x, bs='ps', ...) or explicit method=... uses method selection.
             from omnilss.smoothers.ps import fit_pspline_smooth
 
+            ps_explicit_method = bool(
+                smooth_term.smoother == "s"
+                or ("method" in (getattr(smooth_term, "kwargs", None) or {}))
+            )
             if smooth_term.df is not None:
+                ps_lambda_origin = "df_target"
+                ps_target_df: Optional[float] = float(smooth_term.df) + 2.0
                 result = fit_pspline_smooth(
                     x_smooth,
                     y,
@@ -237,6 +259,8 @@ def build_smooth_design(
                     degree=info.get("degree", 3),
                 )
             elif smooth_term.lambda_ is not None:
+                ps_lambda_origin = "user_fixed"
+                ps_target_df = None
                 result = fit_pspline_smooth(
                     x_smooth,
                     y,
@@ -245,8 +269,20 @@ def build_smooth_design(
                     ps_intervals=info.get("ps_intervals", 20),
                     degree=info.get("degree", 3),
                 )
+            elif not ps_explicit_method:
+                ps_lambda_origin = "df_target"
+                ps_target_df = 5.0
+                result = fit_pspline_smooth(
+                    x_smooth,
+                    y,
+                    weights=weights,
+                    df=3.0,
+                    ps_intervals=info.get("ps_intervals", 20),
+                    degree=info.get("degree", 3),
+                )
             else:
-                # Use the method from smooth_term
+                ps_lambda_origin = "method_selected"
+                ps_target_df = None
                 result = fit_pspline_smooth(
                     x_smooth,
                     y,
@@ -266,7 +302,7 @@ def build_smooth_design(
 
             # R's cs() default is df=3, which becomes df=5 after adding 2 internally
             # If no df is specified, use R's default
-            cs_df = smooth_term.df if smooth_term.df is not None else 3
+            cs_df = float(smooth_term.df) if smooth_term.df is not None else 3.0
 
             cs_result = fit_cubic_spline(
                 x_smooth,
@@ -282,6 +318,7 @@ def build_smooth_design(
 
             # Replace the placeholder basis with actual fitted values
             X = np.hstack([X, cs_fitted])
+            fitted_col_idx = int(X.shape[1] - 1)
 
             # Create a dummy penalty matrix (cs uses internal smoothing)
             from omnilss.smoothers.penalties import penalty_matrix
@@ -300,7 +337,7 @@ def build_smooth_design(
                     selection_method=cs_result.selection_method,
                     criterion_value=cs_result.criterion_value,
                     lambda_origin="df_target",
-                    # Phase 3.5: saved state to rebuild the spline on newdata.
+                    target_df=float(cs_df) + 2.0,
                     cs_state={
                         "x": np.asarray(x_smooth, dtype=np.float64).tolist(),
                         "y": np.asarray(y, dtype=np.float64).tolist(),
@@ -310,17 +347,11 @@ def build_smooth_design(
                             else None
                         ),
                         "s": float(cs_result.lambda_),
-                        # Actual spline degree (k); _fit_with_df uses k=5.
-                        # UnivariateSpline._data = (t, c, w, xb, xe, k, s, ...)
-                        "degree": int(
-                            getattr(
-                                getattr(cs_result, "spline", None),
-                                "_data",
-                                [0, 0, 0, 0, 0, 3],
-                            )[5]
-                            if getattr(cs_result, "spline", None) is not None
-                            else 3
-                        ),
+                        "degree": 3,
+                        "solver": "reinsch",
+                        "df": float(cs_df),
+                        "placeholder_col": int(current_col),
+                        "fitted_col": fitted_col_idx,
                     },
                 )
             )
@@ -375,14 +406,7 @@ def build_smooth_design(
                 except Exception:
                     lambda_re = 1.0
 
-            edf_re = float(
-                effective_df(
-                    jnp.asarray(Z, dtype=jnp.float64),
-                    jnp.asarray(P_re, dtype=jnp.float64),
-                    lambda_re,
-                    jnp.asarray(weights, dtype=jnp.float64),
-                )
-            )
+            edf_re = _edf_numpy(Z, P_re, lambda_re, weights)
             X_re_end = current_col + n_groups
 
             smooth_fits.append(
@@ -460,14 +484,7 @@ def build_smooth_design(
                 except Exception:
                     lambda_c = 1.0
 
-            edf_c = float(
-                effective_df(
-                    jnp.asarray(Z, dtype=jnp.float64),
-                    jnp.asarray(P_custom, dtype=jnp.float64),
-                    lambda_c,
-                    jnp.asarray(weights, dtype=jnp.float64),
-                )
-            )
+            edf_c = _edf_numpy(Z, P_custom, lambda_c, weights)
             X_c_end = current_col + n_cols_c
             smooth_fits.append(
                 SmoothFitInfo(
@@ -516,20 +533,30 @@ def build_smooth_design(
                 degree=int(getattr(result, "degree", info.get("degree", 3))),
                 order=int(getattr(result, "order", info.get("order", 2))),
                 lambda_origin=(
-                    "user_fixed"
-                    if smooth_term.lambda_ is not None
+                    ps_lambda_origin
+                    if smoother_type == "ps"
                     else (
-                        "df_target" if smooth_term.df is not None else "method_selected"
+                        "user_fixed"
+                        if smooth_term.lambda_ is not None
+                        else (
+                            "df_target"
+                            if smooth_term.df is not None
+                            else "method_selected"
+                        )
                     )
                 ),
                 target_df=(
-                    (
-                        float(smooth_term.df) + 2.0
-                        if smoother_type == "ps"
-                        else float(smooth_term.df)
+                    ps_target_df
+                    if smoother_type == "ps"
+                    else (
+                        (
+                            float(smooth_term.df) + 2.0
+                            if smooth_term.smoother in {"ps", "pb"}
+                            else float(smooth_term.df)
+                        )
+                        if smooth_term.df is not None
+                        else None
                     )
-                    if smooth_term.df is not None
-                    else None
                 ),
             )
         )
@@ -545,6 +572,40 @@ def build_smooth_design(
     )
 
 
+def _penalized_wls_numpy(
+    X_np: np.ndarray,
+    z_np: np.ndarray,
+    w_np: np.ndarray,
+    penalties: list[tuple[int, int, Any, float]],
+) -> np.ndarray:
+    """Fast pure-NumPy penalized WLS solver without JAX conversion overhead."""
+    from scipy import linalg as sp_linalg
+
+    p = X_np.shape[1]
+    sqrt_w = np.sqrt(w_np)
+    Xw = X_np * sqrt_w[:, None]
+    XtWX = Xw.T @ Xw
+
+    penalty_total = np.zeros((p, p), dtype=np.float64)
+    for start, end, P, lambda_ in penalties:
+        P_np = np.asarray(P, dtype=np.float64)
+        penalty_total[start:end, start:end] += float(lambda_) * P_np
+
+    A = 0.5 * ((XtWX + penalty_total) + (XtWX + penalty_total).T)
+    b = Xw.T @ (z_np * sqrt_w)
+
+    try:
+        c, low = sp_linalg.cho_factor(A + np.eye(p) * 1e-10, lower=True, check_finite=False)
+        beta_np = sp_linalg.cho_solve((c, low), b, check_finite=False)
+    except sp_linalg.LinAlgError:
+        try:
+            beta_np = sp_linalg.solve(A + np.eye(p) * 1e-10, b, assume_a="pos", check_finite=False)
+        except sp_linalg.LinAlgError:
+            beta_np = sp_linalg.lstsq(A, b)[0]
+
+    return np.asarray(beta_np, dtype=np.float64)
+
+
 def penalized_wls_no_jit(
     X: jnp.ndarray,
     z: jnp.ndarray,
@@ -555,32 +616,12 @@ def penalized_wls_no_jit(
 
     Solves: (X^T W X + sum_i lambda_i P_i) beta = X^T W z
     """
-    from scipy import linalg as sp_linalg
-
-    X_np = np.asarray(X, dtype=np.float64)
-    z_np = np.asarray(z, dtype=np.float64)
-    w_np = np.asarray(w, dtype=np.float64)
-    n, p = X_np.shape
-
-    # Weighted normal equations
-    sqrt_w = np.sqrt(w_np)
-    Xw = X_np * sqrt_w[:, None]
-    XtWX = Xw.T @ Xw
-
-    # Add penalties using numpy block assignment (no JAX scatter)
-    penalty_total = np.zeros((p, p), dtype=np.float64)
-    for start, end, P, lambda_ in penalties:
-        P_np = np.asarray(P, dtype=np.float64)
-        penalty_total[start:end, start:end] += lambda_ * P_np
-
-    A = XtWX + penalty_total
-    b = Xw.T @ (z_np * sqrt_w)
-
-    try:
-        beta_np = sp_linalg.solve(A + np.eye(p) * 1e-10, b, assume_a="pos")
-    except sp_linalg.LinAlgError:
-        beta_np = sp_linalg.lstsq(A, b)[0]
-
+    beta_np = _penalized_wls_numpy(
+        np.asarray(X, dtype=np.float64),
+        np.asarray(z, dtype=np.float64),
+        np.asarray(w, dtype=np.float64),
+        penalties,
+    )
     return jnp.array(beta_np)
 
 
@@ -676,16 +717,10 @@ def fit_penalized_wls(
         beta_np, *_ = np.linalg.lstsq(Xw, zw, rcond=None)
         return np.asarray(beta_np, dtype=np.float64)
 
-    # Convert to JAX arrays
-    X_jax = jnp.array(X)
-    z_jax = jnp.array(z)
-    w_jax = jnp.array(w)
-
-    # Prepare penalties
+    # Prepare penalties and fit directly in pure NumPy
     penalties = []
     for smooth in smooth_fits:
         start, end = smooth.basis_columns
-        # Ensure lambda is positive
         lambda_val = (
             smooth.lambda_ if smooth.lambda_ is not None and smooth.lambda_ > 0 else 1.0
         )
@@ -693,16 +728,17 @@ def fit_penalized_wls(
             (
                 start,
                 end,
-                jnp.array(smooth.penalty),
+                np.asarray(smooth.penalty, dtype=np.float64),
                 float(lambda_val),
             )
         )
 
-    # Fit using JAX (non-JIT version to avoid dynamic slicing issues)
-    beta_jax = penalized_wls_no_jit(X_jax, z_jax, w_jax, penalties)
-
-    # Convert back to numpy
-    return np.array(beta_jax)
+    return _penalized_wls_numpy(
+        np.asarray(X, dtype=np.float64),
+        np.asarray(z, dtype=np.float64),
+        np.asarray(w, dtype=np.float64),
+        penalties,
+    )
 
 
 def _as_square_penalty(penalty: Any, ncols: int) -> np.ndarray:
@@ -767,21 +803,9 @@ def update_smooth_lambdas(
                     from .smoothers.penalties import find_lambda_for_df
 
                     lambda_new = float(
-                        find_lambda_for_df(
-                            jnp.asarray(X_smooth, dtype=jnp.float64),
-                            jnp.asarray(P_sq, dtype=jnp.float64),
-                            float(smooth.target_df),
-                            jnp.asarray(w_eff, dtype=jnp.float64),
-                        )
+                        find_lambda_for_df(X_smooth, P_sq, float(smooth.target_df), w_eff)
                     )
-                    edf_new = float(
-                        effective_df(
-                            jnp.asarray(X_smooth, dtype=jnp.float64),
-                            jnp.asarray(P_sq, dtype=jnp.float64),
-                            lambda_new,
-                            jnp.asarray(w_eff, dtype=jnp.float64),
-                        )
-                    )
+                    edf_new = _edf_numpy(X_smooth, P_sq, lambda_new, w_eff)
                     if not (np.isfinite(lambda_new) and np.isfinite(edf_new)):
                         lambda_new = smooth.lambda_
                         edf_new = smooth.edf
@@ -853,12 +877,7 @@ def update_smooth_lambdas(
                 lambda_new = smooth.lambda_
 
             try:
-                edf_new = effective_df(
-                    jnp.array(X_smooth),
-                    jnp.array(P_sq),
-                    lambda_new,
-                    jnp.array(w_eff),
-                )
+                edf_new = _edf_numpy(X_smooth, P_sq, lambda_new, w_eff)
                 if not np.isfinite(edf_new):
                     edf_new = smooth.edf
             except Exception:
@@ -897,12 +916,7 @@ def update_smooth_lambdas(
                     weights=w_eff,
                 )
 
-                edf_new = effective_df(
-                    jnp.array(X_smooth),
-                    jnp.array(P_sq),
-                    lambda_new,
-                    jnp.array(w_eff),
-                )
+                edf_new = _edf_numpy(X_smooth, P_sq, lambda_new, w_eff)
 
                 if (
                     not np.isfinite(lambda_new)
@@ -952,12 +966,7 @@ def update_smooth_lambdas(
                     weights=w_eff,
                 )
 
-                edf_new = effective_df(
-                    jnp.array(X_smooth),
-                    jnp.array(P_sq),
-                    lambda_new,
-                    jnp.array(w_eff),
-                )
+                edf_new = _edf_numpy(X_smooth, P_sq, lambda_new, w_eff)
 
                 if (
                     not np.isfinite(lambda_new)
@@ -1017,12 +1026,7 @@ def update_smooth_lambdas(
                     residuals_new = y_partial - fv_new
                     deviance = np.sum(w_eff * residuals_new**2)
 
-                    edf_val = effective_df(
-                        jnp.array(X_smooth),
-                        jnp.array(P_sq),
-                        lambda_val,
-                        jnp.array(w_eff),
-                    )
+                    edf_val = _edf_numpy(X_smooth, P_sq, lambda_val, w_eff)
                     if not np.isfinite(edf_val):
                         return 1e10
 
@@ -1042,12 +1046,7 @@ def update_smooth_lambdas(
                 lambda_new = 10**result.x
                 gaic_score = result.fun
 
-                edf_new = effective_df(
-                    jnp.array(X_smooth),
-                    jnp.array(P_sq),
-                    lambda_new,
-                    jnp.array(w_eff),
-                )
+                edf_new = _edf_numpy(X_smooth, P_sq, lambda_new, w_eff)
 
                 if (
                     not np.isfinite(lambda_new)

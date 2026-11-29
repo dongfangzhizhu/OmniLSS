@@ -1,0 +1,6 @@
+apiVersion: v2
+name: omnilss
+description: Enterprise Helm chart for hardened OmniLSS gRPC & REST distributional regression services
+type: application
+version: 0.5.0
+appVersion: "0.4.0"

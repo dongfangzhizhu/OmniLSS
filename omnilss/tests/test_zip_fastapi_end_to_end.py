@@ -48,16 +48,32 @@ def test_zip_fastapi_fit_predict_with_weights(monkeypatch, tmp_path):
     assert len(payload["params"]["mu"]) == 3
 
 
-def test_fastapi_rejects_placeholder_before_fit(monkeypatch):
+def test_fastapi_rejects_non_production_family_before_fit(monkeypatch):
+    """A family that is not production-safe must be refused without fitting.
+
+    The rejection used to be asserted by looking for the word "placeholder" in
+    the message.  ``GIG`` has since been reclassified as ``experimental`` in the
+    capability matrix, so the word disappeared while the behaviour did not —
+    the structured ``production_family_rejected`` payload is the contract.
+    """
+    import omnilss
     from fastapi.testclient import TestClient
     from omnilss.api.http import fastapi_server
 
+    def _must_not_fit(**_kwargs):
+        raise AssertionError("gamlss() was called for a non-production family")
+
+    monkeypatch.setattr(omnilss, "gamlss", _must_not_fit)
     monkeypatch.delenv("OMNILSS_API_TOKEN", raising=False)
-    response = TestClient(fastapi_server.create_app()).post("/fit", json={
-        "formula": "y ~ x", "family": "GIG", "data": {"y": [1.0], "x": [0.0]}
-    })
+
+    response = TestClient(fastapi_server.create_app()).post(
+        "/fit", json={"formula": "y ~ x", "family": "GIG", "data": {"y": [1.0], "x": [0.0]}}
+    )
     assert response.status_code == 400
-    assert "placeholder" in str(response.json()["detail"]).lower()
+    detail = response.json()["detail"]
+    assert detail["type"] == "production_family_rejected"
+    assert detail["family"] == "GIG"
+    assert "experimental" in detail["message"].lower()
 
 
 def test_fastapi_fit_and_predict_require_bearer_token(monkeypatch):

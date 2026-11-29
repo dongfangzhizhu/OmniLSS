@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import io
 import json
 import re
 import zipfile
@@ -392,9 +393,14 @@ def validate_model_json(path: str | Path) -> dict[str, Any]:
                     _artifact_issue("missing_meta", "meta.json", "Missing meta.json")
                 )
                 meta: dict[str, Any] = {}
+                meta_used = 0
             else:
+                raw_meta = _safe_read_zip_member(
+                    zf, "meta.json", _MAX_ZIP_UNCOMPRESSED_BYTES
+                )
+                meta_used = len(raw_meta)
                 try:
-                    decoded_meta = json.loads(zf.read("meta.json").decode("utf-8"))
+                    decoded_meta = json.loads(raw_meta.decode("utf-8"))
                     if not isinstance(decoded_meta, dict):
                         raise TypeError("meta.json must contain a JSON object")
                     meta = decoded_meta
@@ -414,10 +420,11 @@ def validate_model_json(path: str | Path) -> dict[str, Any]:
                     )
                 )
             else:
+                remaining_bytes = max(0, _MAX_ZIP_UNCOMPRESSED_BYTES - meta_used)
+                raw_npz = _safe_read_zip_member(zf, "arrays.npz", remaining_bytes)
+                _validate_nested_npz_zip(raw_npz, remaining_bytes)
                 try:
-                    import io
-
-                    npz = np.load(io.BytesIO(zf.read("arrays.npz")), allow_pickle=False)
+                    npz = np.load(io.BytesIO(raw_npz), allow_pickle=False)
                     arrays = {name: npz[name] for name in npz.files}
                 except Exception as exc:
                     errors.append(
@@ -862,7 +869,51 @@ def save_model_json(
 
 
 _MAX_ZIP_ENTRIES = 1000
+_MAX_NESTED_ZIP_ENTRIES = 1000
 _MAX_ZIP_UNCOMPRESSED_BYTES = 512 * 1024 * 1024  # 512 MiB
+_ZIP_STREAM_CHUNK_BYTES = 64 * 1024
+
+
+def _safe_read_zip_member(zf: zipfile.ZipFile, name: str, max_bytes: int) -> bytes:
+    """Read a ZIP member in chunks, enforcing actual decompressed byte limits."""
+    chunks: list[bytes] = []
+    total = 0
+    with zf.open(name, "r") as stream:
+        while True:
+            chunk = stream.read(_ZIP_STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError(f"archive uncompressed size too large: >{max_bytes}")
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _validate_nested_npz_zip(raw_npz: bytes, max_bytes: int) -> None:
+    """Inspect nested ZIP entries inside ``arrays.npz`` and stream-check their sizes."""
+    if len(raw_npz) > max_bytes:
+        raise ValueError(f"archive uncompressed size too large: >{max_bytes}")
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw_npz), "r") as nested_zf:
+            infos = nested_zf.infolist()
+            if len(infos) > _MAX_NESTED_ZIP_ENTRIES:
+                raise ValueError(
+                    f"nested archive has too many entries: {len(infos)}"
+                )
+            header_total = sum(int(info.file_size) for info in infos)
+            if header_total > max_bytes:
+                raise ValueError(
+                    f"nested archive uncompressed size too large: {header_total}"
+                )
+            used = 0
+            for info in infos:
+                remaining = max(0, max_bytes - used)
+                member_bytes = _safe_read_zip_member(nested_zf, info.filename, remaining)
+                used += len(member_bytes)
+    except zipfile.BadZipFile:
+        # Not a zip archive: allow np.load caller to report invalid_arrays.
+        return
 
 
 def _zip_bomb_guard(zf: zipfile.ZipFile) -> None:
@@ -881,7 +932,8 @@ def load_model_json(path: str | Path):
 
     with zipfile.ZipFile(Path(path), "r") as zf:
         _zip_bomb_guard(zf)
-        decoded_meta = json.loads(zf.read("meta.json").decode("utf-8"))
+        raw_meta = _safe_read_zip_member(zf, "meta.json", _MAX_ZIP_UNCOMPRESSED_BYTES)
+        decoded_meta = json.loads(raw_meta.decode("utf-8"))
         if not isinstance(decoded_meta, dict):
             raise ValueError("Artifact meta.json must contain a JSON object")
         meta = decoded_meta
@@ -911,9 +963,10 @@ def load_model_json(path: str | Path):
         if version_issue is not None:
             raise ValueError(version_issue["message"])
 
-        import io
-
-        npz = np.load(io.BytesIO(zf.read("arrays.npz")), allow_pickle=False)
+        remaining_bytes = max(0, _MAX_ZIP_UNCOMPRESSED_BYTES - len(raw_meta))
+        raw_npz = _safe_read_zip_member(zf, "arrays.npz", remaining_bytes)
+        _validate_nested_npz_zip(raw_npz, remaining_bytes)
+        npz = np.load(io.BytesIO(raw_npz), allow_pickle=False)
         params = tuple(meta["parameters"])
         fitted = {p: npz[f"fit__{p}"] for p in params if f"fit__{p}" in npz}
         coeffs = {p: npz[f"coef__{p}"] for p in params if f"coef__{p}" in npz}

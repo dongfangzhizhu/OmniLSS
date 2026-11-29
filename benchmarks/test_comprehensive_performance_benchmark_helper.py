@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import jax.numpy as jnp
 from unittest.mock import patch
 
 from benchmarks.comprehensive_performance_test import benchmark_jax, honest_benchmark
+import jax.numpy as jnp
 
 
 def test_benchmark_jax_returns_non_negative_cold_and_hot_times():

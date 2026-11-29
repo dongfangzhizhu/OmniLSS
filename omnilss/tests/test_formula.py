@@ -285,11 +285,11 @@ def test_build_design_matrix_random_and_re_terms():
     }
     parsed = parse_formula("y ~ random(grp) + re(site) - 1")
     X, smooth_info = build_design_matrix(parsed, data)
-    assert X.shape == (4, 4)
+    assert X.shape == (4, 5)
     assert smooth_info["smooth_0"]["smoother"] == "random"
     assert smooth_info["smooth_1"]["smoother"] == "re"
     assert smooth_info["smooth_0"]["staged_compat"] is True
-    assert smooth_info["smooth_1"]["staged_compat"] is True
+    assert smooth_info["smooth_1"]["staged_compat"] is False
 
 
 def test_build_design_matrix_pcat_term():

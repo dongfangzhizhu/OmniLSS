@@ -15,8 +15,72 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
+import jax
 import jax.numpy as jnp
 import numpy as np
+
+
+def _bspline_basis_numpy_core(
+    x: np.ndarray,
+    knots: np.ndarray,
+    degree: int,
+) -> np.ndarray:
+    """Vectorized pure-NumPy Cox-de Boor B-spline basis (shape ``(n, m - degree - 1)``)."""
+    n = x.shape[0]
+    m = knots.shape[0]
+    n_basis = m - degree - 1
+    if n_basis <= 0:
+        raise ValueError(f"Not enough knots: need at least {degree + 2}, got {m}")
+    eps = 1e-10
+
+    left_cond = x[:, None] >= knots[:-1][None, :]
+    right_cond = x[:, None] < knots[1:][None, :]
+    at_right = np.abs(x - knots[-1]) < eps
+    ends_at_right = np.abs(knots[1:] - knots[-1]) < eps
+    B = np.where((left_cond & right_cond) | (at_right[:, None] & ends_at_right[None, :]), 1.0, 0.0)
+
+    for p in range(1, degree + 1):
+        m_curr = n_basis + degree - p
+        d_left = knots[p : p + m_curr] - knots[:m_curr]
+        d_right = knots[p + 1 : p + 1 + m_curr] - knots[1 : 1 + m_curr]
+        safe_dl = np.where(d_left > eps, d_left, 1.0)
+        safe_dr = np.where(d_right > eps, d_right, 1.0)
+        w_left = np.where(d_left > eps, (x[:, None] - knots[:m_curr][None, :]) / safe_dl[None, :], 0.0)
+        w_right = np.where(d_right > eps, (knots[p + 1 : p + 1 + m_curr][None, :] - x[:, None]) / safe_dr[None, :], 0.0)
+        B = w_left * B[:, :-1] + w_right * B[:, 1:]
+
+    return np.ascontiguousarray(B, dtype=np.float64)
+
+
+def bspline_basis_numpy(
+    x: np.ndarray,
+    knots: np.ndarray,
+    degree: int = 3,
+    derivative: int = 0,
+) -> np.ndarray:
+    """Vectorized pure-NumPy B-spline basis evaluation without JAX dispatch overhead."""
+    x_arr = np.atleast_1d(np.asarray(x, dtype=np.float64)).ravel()
+    k_arr = np.atleast_1d(np.asarray(knots, dtype=np.float64)).ravel()
+    if derivative > 1:
+        raise NotImplementedError("Higher-order derivatives not yet implemented")
+    if derivative == 0:
+        return _bspline_basis_numpy_core(x_arr, k_arr, degree)
+    if degree == 0:
+        n_basis = k_arr.shape[0] - 1
+        if n_basis <= 0:
+            raise ValueError(f"Not enough knots: need at least 2, got {k_arr.shape[0]}")
+        return np.zeros((x_arr.shape[0], n_basis), dtype=np.float64)
+
+    B_low = _bspline_basis_numpy_core(x_arr, k_arr, degree - 1)
+    n_basis = k_arr.shape[0] - degree - 1
+    eps = 1e-10
+    d_left = k_arr[degree : degree + n_basis] - k_arr[:n_basis]
+    d_right = k_arr[degree + 1 : degree + 1 + n_basis] - k_arr[1 : 1 + n_basis]
+    safe_dl = np.where(d_left > eps, d_left, 1.0)
+    safe_dr = np.where(d_right > eps, d_right, 1.0)
+    t_left = np.where(d_left > eps, degree / safe_dl, 0.0)[None, :] * B_low[:, :-1]
+    t_right = np.where(d_right > eps, degree / safe_dr, 0.0)[None, :] * B_low[:, 1:]
+    return np.ascontiguousarray(t_left - t_right, dtype=np.float64)
 
 
 def bspline_basis(
@@ -25,56 +89,27 @@ def bspline_basis(
     degree: int = 3,
     derivative: int = 0,
 ) -> jnp.ndarray:
-    """Compute B-spline basis functions using Cox-de Boor recursion.
+    """Compute B-spline basis functions using vectorized Cox-de Boor recursion."""
+    if derivative > 1:
+        raise NotImplementedError("Higher-order derivatives not yet implemented")
+    if not isinstance(x, jax.core.Tracer) and not isinstance(knots, jax.core.Tracer):
+        return jnp.asarray(
+            bspline_basis_numpy(np.asarray(x), np.asarray(knots), degree=degree, derivative=derivative),
+            dtype=jnp.float64,
+        )
 
-    Parameters
-    ----------
-    x : jnp.ndarray
-        Evaluation points, shape (n,)
-    knots : jnp.ndarray
-        Knot sequence (including boundary knots), shape (m,)
-        Must be non-decreasing
-    degree : int, default=3
-        Degree of the B-spline (3 for cubic splines)
-    derivative : int, default=0
-        Order of derivative (0 for basis functions, 1 for first derivative, etc.)
+    x = jnp.atleast_1d(jnp.asarray(x, dtype=jnp.float64))
+    knots = jnp.atleast_1d(jnp.asarray(knots, dtype=jnp.float64))
 
-    Returns
-    -------
-    basis : jnp.ndarray
-        B-spline basis matrix, shape (n, m - degree - 1)
-        Each column is a basis function evaluated at x
-
-    Notes
-    -----
-    The Cox-de Boor recursion formula:
-    B_{i,0}(x) = 1 if knots[i] <= x < knots[i+1], else 0
-    B_{i,p}(x) = (x - knots[i]) / (knots[i+p] - knots[i]) * B_{i,p-1}(x)
-                 + (knots[i+p+1] - x) / (knots[i+p+1] - knots[i+1]) * B_{i+1,p-1}(x)
-
-    R equivalent: splines::bs() or mgcv::smoothCon()
-    """
-    x = jnp.atleast_1d(x)
-    knots = jnp.atleast_1d(knots)
-
-    n = len(x)
     m = len(knots)
     n_basis = m - degree - 1
 
     if n_basis <= 0:
         raise ValueError(f"Not enough knots: need at least {degree + 2}, got {m}")
 
-    # Initialize basis matrix
-    basis = jnp.zeros((n, n_basis))
-
-    # Compute basis functions using Cox-de Boor recursion
     if derivative == 0:
-        basis = _bspline_basis_recursive(x, knots, degree, n_basis)
-    else:
-        # For derivatives, use the derivative formula
-        basis = _bspline_derivative(x, knots, degree, derivative, n_basis)
-
-    return basis
+        return _bspline_basis_recursive(x, knots, degree, n_basis)
+    return _bspline_derivative(x, knots, degree, derivative, n_basis)
 
 
 def _bspline_basis_recursive(
@@ -83,59 +118,27 @@ def _bspline_basis_recursive(
     degree: int,
     n_basis: int,
 ) -> jnp.ndarray:
-    """Compute B-spline basis using Cox-de Boor recursion.
-
-    This implementation follows the standard B-spline convention:
-    - Intervals are [knots[i], knots[i+1]) (left-closed, right-open)
-    - At the right boundary knots[-1], we include the point in the last interval
-
-    This is a simplified implementation that works for JAX.
-    For production use, consider using scipy.interpolate.BSpline or similar.
-    """
-    n = len(x)
+    """Vectorized Cox-de Boor B-spline evaluation for traced JAX arrays."""
     eps = 1e-10
+    left_cond = x[:, None] >= knots[:-1][None, :]
+    right_cond = x[:, None] < knots[1:][None, :]
+    at_right_boundary = jnp.abs(x - knots[-1]) < eps
+    interval_ends_at_boundary = jnp.abs(knots[1:] - knots[-1]) < eps
+    basis_prev = jnp.where(
+        (left_cond & right_cond) | (at_right_boundary[:, None] & interval_ends_at_boundary[None, :]),
+        1.0,
+        0.0,
+    )
 
-    # Start with degree 0 (piecewise constant)
-    basis_prev = jnp.zeros((n, n_basis + degree))
-
-    # B_{i,0}(x) = 1 if knots[i] <= x < knots[i+1], else 0
-    # Special case: at right boundary, include points in intervals ending at the boundary
-    for i in range(n_basis + degree):
-        left_cond = x >= knots[i]
-        right_cond = x < knots[i + 1]
-
-        # Check if x is at the right boundary and this interval ends at the boundary
-        at_right_boundary = jnp.abs(x - knots[-1]) < eps
-        interval_ends_at_boundary = jnp.abs(knots[i + 1] - knots[-1]) < eps
-
-        # Include point if: (left_cond AND right_cond) OR (at_right_boundary AND interval_ends_at_boundary)
-        mask = (left_cond & right_cond) | (
-            at_right_boundary & interval_ends_at_boundary
-        )
-        basis_prev = basis_prev.at[:, i].set(jnp.where(mask, 1.0, 0.0))
-
-    # Recursively compute higher degrees
     for p in range(1, degree + 1):
-        basis_curr = jnp.zeros((n, n_basis + degree - p))
-
-        for i in range(n_basis + degree - p):
-            # Left term: (x - knots[i]) / (knots[i+p] - knots[i]) * B_{i,p-1}(x)
-            denom_left = knots[i + p] - knots[i]
-            if denom_left > eps:
-                left_term = (x - knots[i]) / denom_left * basis_prev[:, i]
-            else:
-                left_term = jnp.zeros(n)
-
-            # Right term: (knots[i+p+1] - x) / (knots[i+p+1] - knots[i+1]) * B_{i+1,p-1}(x)
-            denom_right = knots[i + p + 1] - knots[i + 1]
-            if denom_right > eps:
-                right_term = (knots[i + p + 1] - x) / denom_right * basis_prev[:, i + 1]
-            else:
-                right_term = jnp.zeros(n)
-
-            basis_curr = basis_curr.at[:, i].set(left_term + right_term)
-
-        basis_prev = basis_curr
+        m_curr = n_basis + degree - p
+        d_left = knots[p : p + m_curr] - knots[:m_curr]
+        d_right = knots[p + 1 : p + 1 + m_curr] - knots[1 : 1 + m_curr]
+        safe_dl = jnp.where(d_left > eps, d_left, 1.0)
+        safe_dr = jnp.where(d_right > eps, d_right, 1.0)
+        w_left = jnp.where(d_left > eps, (x[:, None] - knots[:m_curr][None, :]) / safe_dl[None, :], 0.0)
+        w_right = jnp.where(d_right > eps, (knots[p + 1 : p + 1 + m_curr][None, :] - x[:, None]) / safe_dr[None, :], 0.0)
+        basis_prev = w_left * basis_prev[:, :-1] + w_right * basis_prev[:, 1:]
 
     return basis_prev
 
@@ -147,45 +150,23 @@ def _bspline_derivative(
     derivative: int,
     n_basis: int,
 ) -> jnp.ndarray:
-    """Compute derivatives of B-spline basis functions.
-
-    The derivative of a B-spline is a linear combination of lower-degree B-splines:
-    B'_{i,p}(x) = p / (knots[i+p] - knots[i]) * B_{i,p-1}(x)
-                  - p / (knots[i+p+1] - knots[i+1]) * B_{i+1,p-1}(x)
-    """
+    """Compute derivatives of B-spline basis functions."""
     if derivative == 0:
         return _bspline_basis_recursive(x, knots, degree, n_basis)
-
-    # Compute lower-degree basis
-    basis_lower = _bspline_basis_recursive(x, knots, degree - 1, n_basis + 1)
-
-    # Compute derivative
-    n = len(x)
-    basis_deriv = jnp.zeros((n, n_basis))
-
-    for i in range(n_basis):
-        # Left term
-        denom_left = knots[i + degree] - knots[i]
-        if denom_left > 1e-10:
-            left_term = degree / denom_left * basis_lower[:, i]
-        else:
-            left_term = jnp.zeros(n)
-
-        # Right term
-        denom_right = knots[i + degree + 1] - knots[i + 1]
-        if denom_right > 1e-10:
-            right_term = degree / denom_right * basis_lower[:, i + 1]
-        else:
-            right_term = jnp.zeros(n)
-
-        basis_deriv = basis_deriv.at[:, i].set(left_term - right_term)
-
-    # Recursively compute higher-order derivatives
     if derivative > 1:
-        # This is a simplified version; full implementation would be more complex
         raise NotImplementedError("Higher-order derivatives not yet implemented")
+    if degree == 0:
+        return jnp.zeros((len(x), n_basis), dtype=jnp.float64)
 
-    return basis_deriv
+    basis_lower = _bspline_basis_recursive(x, knots, degree - 1, n_basis + 1)
+    eps = 1e-10
+    d_left = knots[degree : degree + n_basis] - knots[:n_basis]
+    d_right = knots[degree + 1 : degree + 1 + n_basis] - knots[1 : 1 + n_basis]
+    safe_dl = jnp.where(d_left > eps, d_left, 1.0)
+    safe_dr = jnp.where(d_right > eps, d_right, 1.0)
+    t_left = jnp.where(d_left > eps, degree / safe_dl, 0.0)[None, :] * basis_lower[:, :-1]
+    t_right = jnp.where(d_right > eps, degree / safe_dr, 0.0)[None, :] * basis_lower[:, 1:]
+    return t_left - t_right
 
 
 def create_knots(
@@ -194,6 +175,7 @@ def create_knots(
     degree: int = 3,
     boundary: Optional[Tuple[float, float]] = None,
     inter: Optional[int] = None,
+    spacing: str = "quantile",
 ) -> np.ndarray:
     """Create knot sequence for B-splines.
 
@@ -210,29 +192,41 @@ def create_knots(
     inter : int, optional
         Number of intervals (R gamlss::pb() style). If provided, overrides n_knots.
         R default is inter=20, which creates approximately inter + degree basis functions.
+    spacing : {"quantile", "equidistant"}, default="quantile"
+        Knot placement strategy:
+        - "quantile": repeated boundary knots + quantile interior knots.
+        - "equidistant": Eilers & Marx (1996) / R ``gamlss::pb()`` equidistant
+          extended knots over ``[x_min - 0.01*span, x_max + 0.01*span]``.
 
     Returns
     -------
     knots : np.ndarray
-        Full knot sequence including boundary knots and multiplicities
-
-    Notes
-    -----
-    The knot sequence includes:
-    - degree + 1 copies of the lower boundary knot
-    - n_knots interior knots (evenly spaced quantiles)
-    - degree + 1 copies of the upper boundary knot
-
-    R equivalent: Default knot placement in mgcv::s() or gamlss::pb()
-
-    For R gamlss::pb() compatibility:
-    - inter=20 (default) creates 20 intervals
-    - This gives approximately inter + degree = 23 basis functions for degree=3
+        Full knot sequence including boundary knots
     """
+    if spacing not in ("quantile", "equidistant"):
+        raise ValueError(f"spacing must be 'quantile' or 'equidistant', got {spacing!r}")
+
     if boundary is None:
-        x_min, x_max = np.min(x), np.max(x)
+        x_min, x_max = float(np.min(x)), float(np.max(x))
     else:
-        x_min, x_max = boundary
+        x_min, x_max = float(boundary[0]), float(boundary[1])
+
+    if spacing == "equidistant":
+        if inter is not None:
+            n_inter = int(inter)
+        elif n_knots is not None:
+            n_inter = int(n_knots) + 1
+        else:
+            n_inter = 20
+        if n_inter < 1:
+            raise ValueError(f"inter must be >= 1, got {n_inter}")
+        span = x_max - x_min
+        if not np.isfinite(span) or span <= 0.0:
+            span = 1.0
+        xmin = x_min - 0.01 * span
+        xmax = x_max + 0.01 * span
+        dx = (xmax - xmin) / float(n_inter)
+        return xmin + np.arange(-degree, n_inter + degree + 1, dtype=np.float64) * dx
 
     # If inter is specified (R gamlss::pb() style), use it to determine n_knots
     if inter is not None:
@@ -270,6 +264,7 @@ def bspline_design_matrix(
     boundary: Optional[Tuple[float, float]] = None,
     derivative: int = 0,
     inter: Optional[int] = None,
+    spacing: str = "quantile",
 ) -> Tuple[jnp.ndarray, np.ndarray]:
     """Create B-spline design matrix for regression.
 
@@ -288,6 +283,8 @@ def bspline_design_matrix(
     inter : int, optional
         Number of intervals (R gamlss::pb() style). If provided, overrides n_knots.
         R default is inter=20.
+    spacing : {"quantile", "equidistant"}, default="quantile"
+        Knot placement strategy passed to :func:`create_knots`.
 
     Returns
     -------
@@ -295,24 +292,17 @@ def bspline_design_matrix(
         B-spline design matrix, shape (n, n_basis)
     knots : np.ndarray
         Knot sequence used
-
-    Examples
-    --------
-    >>> x = np.linspace(0, 1, 100)
-    >>> X, knots = bspline_design_matrix(x, n_knots=10, degree=3)
-    >>> X.shape
-    (100, 14)  # 10 interior knots + 3 + 1 = 14 basis functions
-
-    >>> # R gamlss::pb() style with inter=20 (default)
-    >>> X, knots = bspline_design_matrix(x, inter=20, degree=3)
-    >>> X.shape
-    (100, 23)  # approximately inter + degree basis functions
     """
     knots = create_knots(
-        x, n_knots=n_knots, degree=degree, boundary=boundary, inter=inter
+        x,
+        n_knots=n_knots,
+        degree=degree,
+        boundary=boundary,
+        inter=inter,
+        spacing=spacing,
     )
-    design_matrix = bspline_basis(
-        jnp.array(x), jnp.array(knots), degree=degree, derivative=derivative
+    design_matrix = bspline_basis_numpy(
+        np.asarray(x, dtype=np.float64), knots, degree=degree, derivative=derivative
     )
 
-    return design_matrix, knots
+    return jnp.asarray(design_matrix, dtype=jnp.float64), knots

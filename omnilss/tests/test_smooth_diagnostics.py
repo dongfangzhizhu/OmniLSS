@@ -49,9 +49,9 @@ def test_diagnostics_recorded_with_required_fields(smooth_data) -> None:
 
 
 def test_method_selected_smoother_reestimated(smooth_data) -> None:
-    """ps() without df/lambda is re-estimated during RS iterations."""
-    model = gamlss("y ~ ps(x)", family="NO", data=smooth_data)
-    records = [r for r in _diag(model) if r["smoother"] == "ps"]
+    """pb(x) / s(x, bs='ps', method='ML') without df/lambda is re-estimated during RS iterations."""
+    model = gamlss("y ~ s(x, bs='ps', method='ML')", family="NO", data=smooth_data)
+    records = [r for r in _diag(model) if r["smoother"] in {"ps", "s"}]
     assert records
     assert all(r["lambda_origin"] == "method_selected" for r in records)
     # At least one re-estimation changed the lambda.
@@ -75,7 +75,7 @@ def test_fixed_origin_smoother_preserved(smooth_data) -> None:
 
 def test_diagnostics_cover_each_iteration(smooth_data) -> None:
     """Update records span the RS iterations with increasing iteration ids."""
-    model = gamlss("y ~ ps(x)", family="NO", data=smooth_data)
+    model = gamlss("y ~ s(x, bs='ps', method='ML')", family="NO", data=smooth_data)
     records = _diag(model)
     iterations = sorted({r["iteration"] for r in records})
     assert len(iterations) >= 2  # multiple outer iterations performed updates

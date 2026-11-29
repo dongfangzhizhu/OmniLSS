@@ -592,15 +592,92 @@ class PosteriorSamples:
         sub_draws = self._subsample_param_draws(max_draws, seed)
         return _predict_params_from_beta_draws(self.spec, sub_draws, newdata=newdata)
 
+    def predict_posterior_predictive(
+        self,
+        newdata: Any | None = None,
+        *,
+        max_draws: int = 500,
+        n_mc_per_draw: int = 10,
+        seed: int = 0,
+    ) -> np.ndarray:
+        """Draw posterior predictive response samples ``[S * n_mc_per_draw, n_obs]``."""
+        param_draws = self.predict_posterior_params(
+            newdata=newdata, max_draws=max_draws, seed=seed
+        )
+        q_fn = getattr(self.spec.family, "q", None)
+        if q_fn is None:
+            raise ValueError(
+                f"Family '{self.spec.family.name}' has no quantile function 'q'."
+            )
+        fixed_p = {
+            k: np.asarray(v, dtype=np.float64)[None, :]
+            for k, v in self.spec.context["fixed_params"].items()
+        }
+        first_arr = next(iter(param_draws.values()))
+        n_draws_s, n_new = int(first_arr.shape[0]), int(first_arr.shape[1])
+        if newdata is not None and fixed_p:
+            fixed_p = {
+                k: np.full((1, n_new), float(v.ravel()[0]), dtype=np.float64)
+                for k, v in fixed_p.items()
+            }
+
+        m_rep = max(1, int(n_mc_per_draw))
+        total_s = n_draws_s * m_rep
+        rng = np.random.default_rng(int(seed) + 104729)
+        u_strat = (
+            np.arange(m_rep, dtype=np.float64)[:, None, None]
+            + rng.uniform(0.0, 1.0, size=(m_rep, n_draws_s, n_new))
+        ) / float(m_rep)
+        u_flat = np.clip(u_strat.reshape(total_s * n_new), 1e-12, 1.0 - 1e-12)
+
+        flat_params: dict[str, np.ndarray] = {}
+        for k, v in param_draws.items():
+            rep_v = np.repeat(np.asarray(v, dtype=np.float64), m_rep, axis=0)
+            flat_params[k] = rep_v.reshape(total_s * n_new)
+        for k, v in fixed_p.items():
+            b_v = np.broadcast_to(v, (n_draws_s, n_new))
+            rep_v = np.repeat(b_v, m_rep, axis=0)
+            flat_params[k] = rep_v.reshape(total_s * n_new)
+
+        y_flat = np.asarray(q_fn(u_flat, **flat_params), dtype=np.float64)
+        return y_flat.reshape(total_s, n_new)
+
     def predict_posterior_quantiles(
         self,
         probs: Sequence[float] = (0.1, 0.5, 0.9),
         newdata: Any | None = None,
         *,
         max_draws: int = 500,
+        n_mc_per_draw: int = 10,
+        method: str = "predictive",
         seed: int = 0,
     ) -> dict[float, np.ndarray]:
-        """Compute posterior mean of conditional response quantiles for each ``p in probs``."""
+        """Compute posterior predictive quantiles for each ``p in probs``.
+
+        By default (``method='predictive'``) returns marginal quantiles of the true
+        posterior predictive distribution ``p(y* | y, X*)`` incorporating both
+        parameter uncertainty and outcome sampling variance. Pass
+        ``method='conditional_mean'`` for the posterior mean of conditional quantiles.
+        """
+        mode = str(method).lower().strip()
+        if mode == "predictive":
+            y_ppd = self.predict_posterior_predictive(
+                newdata=newdata,
+                max_draws=max_draws,
+                n_mc_per_draw=n_mc_per_draw,
+                seed=seed,
+            )
+            return {
+                float(prob): np.asarray(
+                    np.nanquantile(y_ppd, float(prob), axis=0), dtype=np.float64
+                )
+                for prob in probs
+            }
+        if mode != "conditional_mean":
+            raise ValueError(
+                f"Unsupported quantile method {method!r}; choose 'predictive' or 'conditional_mean'."
+            )
+
         param_draws = self.predict_posterior_params(
             newdata=newdata, max_draws=max_draws, seed=seed
         )
@@ -664,6 +741,26 @@ class PosteriorSamples:
 
     def __str__(self) -> str:
         return self.summary()
+
+
+def _eval_log_posterior_chains(
+    log_posterior_fn: Callable[[jnp.ndarray], jnp.ndarray],
+    flat_chains: np.ndarray,
+    chunk_size: int = 2048,
+) -> np.ndarray:
+    """Vectorized chunked evaluation of ``log_posterior_fn`` over ``[C, D, P]`` draws."""
+    arr = np.asarray(flat_chains, dtype=np.float64)
+    c_dim, d_dim, p_dim = arr.shape
+    flat_2d = arr.reshape((c_dim * d_dim, p_dim))
+    if flat_2d.shape[0] == 0:
+        return np.zeros((c_dim, d_dim), dtype=np.float64)
+    batched_fn = jax.jit(jax.vmap(log_posterior_fn))
+    chunks = []
+    step = max(1, int(chunk_size))
+    for start in range(0, flat_2d.shape[0], step):
+        batch = jnp.asarray(flat_2d[start : start + step], dtype=jnp.float64)
+        chunks.append(np.asarray(batched_fn(batch), dtype=np.float64))
+    return np.concatenate(chunks, axis=0).reshape((c_dim, d_dim))
 
 
 def _package_chains_to_posterior(
@@ -905,7 +1002,11 @@ class BlackJAXBridge:
                     if self.whiten
                     else pos
                 )
-                acc = getattr(info, "acceptance_rate", 0.8)
+                acc = getattr(
+                    info,
+                    "acceptance_rate",
+                    getattr(info, "acceptance_probability", jnp.asarray(jnp.nan, dtype=jnp.float64)),
+                )
                 return st_new, (theta, logdensity(pos), acc)
 
             step_keys = jax.random.split(s_key, int(num_samples))
@@ -1005,7 +1106,11 @@ class NumPyroBridge:
             num_chains=max(1, int(num_chains)),
             progress_bar=False,
         )
-        mcmc.run(jax.random.PRNGKey(int(seed)))
+        rng_key = jax.random.PRNGKey(int(seed))
+        try:
+            mcmc.run(rng_key, extra_fields=("accept_prob",))
+        except TypeError:
+            mcmc.run(rng_key)
         grouped = mcmc.get_samples(group_by_chain=True)
 
         chain_blocks = [
@@ -1014,19 +1119,29 @@ class NumPyroBridge:
         ]
         flat_chains = np.concatenate(chain_blocks, axis=-1)
         c_dim, d_dim, _ = flat_chains.shape
-        lps = np.empty((c_dim, d_dim), dtype=np.float64)
-        for ci in range(c_dim):
-            for di in range(d_dim):
-                lps[ci, di] = float(
-                    self.spec.log_posterior_fn(
-                        jnp.asarray(flat_chains[ci, di], dtype=jnp.float64)
-                    )
-                )
+        lps = _eval_log_posterior_chains(self.spec.log_posterior_fn, flat_chains)
+
+        chain_accept_rates = np.full(c_dim, np.nan, dtype=np.float64)
+        if hasattr(mcmc, "get_extra_fields"):
+            try:
+                extra = mcmc.get_extra_fields(group_by_chain=True)
+            except TypeError:
+                extra = mcmc.get_extra_fields()
+            if isinstance(extra, Mapping):
+                acc_raw = extra.get("accept_prob", extra.get("acceptance_rate"))
+                if acc_raw is not None:
+                    acc_np = np.asarray(acc_raw, dtype=np.float64)
+                    if acc_np.ndim == 2 and acc_np.shape[0] == c_dim:
+                        chain_accept_rates = np.mean(acc_np, axis=1)
+                    elif acc_np.size == c_dim * d_dim:
+                        chain_accept_rates = np.mean(
+                            acc_np.reshape(c_dim, d_dim), axis=1
+                        )
 
         return _package_chains_to_posterior(
             flat_chains=flat_chains,
             log_post_chains=lps,
-            chain_accept_rates=np.full(c_dim, 0.85, dtype=np.float64),
+            chain_accept_rates=chain_accept_rates,
             lap=self.laplace,
             backend="numpyro",
         )
@@ -1167,15 +1282,8 @@ def sample_posterior(
         rng = np.random.default_rng(int(seed))
         z = rng.standard_normal((max(1, int(num_chains)), max(2, int(num_draws)), lap.map_flat.size))
         flat_chains = lap.map_flat[None, None, :] + np.einsum("cdp,qp->cdq", z, lap.chol)
-        c_dim, d_dim, _ = flat_chains.shape
-        lps = np.empty((c_dim, d_dim), dtype=np.float64)
-        for ci in range(c_dim):
-            for di in range(d_dim):
-                lps[ci, di] = float(
-                    lap.spec.log_posterior_fn(
-                        jnp.asarray(flat_chains[ci, di], dtype=jnp.float64)
-                    )
-                )
+        c_dim = flat_chains.shape[0]
+        lps = _eval_log_posterior_chains(lap.spec.log_posterior_fn, flat_chains)
         return _package_chains_to_posterior(
             flat_chains=flat_chains,
             log_post_chains=lps,

@@ -264,7 +264,9 @@ def fit_cg(
                     print("=" * 70)
 
                 # Compute final fitted values
-                fitted_values = _compute_fitted_values(params, design_matrices, family)
+                fitted_values = _compute_fitted_values(
+                    params, design_matrices, family, fixed_parameter_values
+                )
 
                 # Optionally compute final Fisher matrix
                 fisher = None
@@ -366,7 +368,9 @@ def fit_cg(
     )
 
     # Compute final fitted values
-    fitted_values = _compute_fitted_values(params, design_matrices, family)
+    fitted_values = _compute_fitted_values(
+        params, design_matrices, family, fixed_parameter_values
+    )
 
     # Optionally compute final Fisher matrix
     fisher = None
@@ -517,13 +521,23 @@ def _compute_log_likelihood(
     weights = data["weights"]
 
     # Compute linear predictors
-    eta_mu = design_matrices["X_mu"] @ params["beta_mu"]
-
-    # Apply inverse link functions
-    if hasattr(family, "link_inverses") and "mu" in family.link_inverses:
-        mu = family.link_inverses["mu"](eta_mu)
+    if "beta_mu" in params and design_matrices["X_mu"] is not None:
+        eta_mu = design_matrices["X_mu"] @ params["beta_mu"]
+        # Apply inverse link functions
+        if hasattr(family, "link_inverses") and "mu" in family.link_inverses:
+            mu = family.link_inverses["mu"](eta_mu)
+        else:
+            mu = eta_mu
+    elif fixed_parameter_values and "mu" in fixed_parameter_values:
+        # D2.244 follow-up: a fixed mu is not estimated, so there is no
+        # beta_mu; the density still needs its value.  Without this branch CG
+        # raised ``KeyError: 'beta_mu'`` for ``mu_fix=True`` while the same
+        # flag worked for RS (the mapping is family-independent).
+        mu = jnp.asarray(fixed_parameter_values["mu"], dtype=jnp.float64)
     else:
-        mu = eta_mu
+        raise ValueError(
+            "CG received neither a mu coefficient vector nor a fixed mu value"
+        )
 
     # Compute sigma if present
     sigma = None
@@ -592,6 +606,7 @@ def _compute_fitted_values(
     params: Dict[str, jnp.ndarray],
     design_matrices: Dict[str, Optional[jnp.ndarray]],
     family,
+    fixed_parameter_values: Optional[Dict[str, jnp.ndarray]] = None,
 ) -> Dict[str, jnp.ndarray]:
     """Compute fitted values for all distribution parameters.
 
@@ -603,6 +618,10 @@ def _compute_fitted_values(
         Design matrices
     family : FamilyDefinition
         Distribution family
+    fixed_parameter_values : dict, optional
+        Parameter values frozen by ``*.fix``; they have no coefficients and must
+        still show up in the fitted values (otherwise ``fitted_values['mu']``
+        silently disappears for a model with ``mu_fix=True``).
 
     Returns
     -------
@@ -618,6 +637,8 @@ def _compute_fitted_values(
             fitted["mu"] = family.link_inverses["mu"](eta_mu)
         else:
             fitted["mu"] = eta_mu
+    elif fixed_parameter_values and "mu" in fixed_parameter_values:
+        fitted["mu"] = jnp.asarray(fixed_parameter_values["mu"], dtype=jnp.float64)
 
     # Compute sigma
     if "beta_sigma" in params and design_matrices.get("X_sigma") is not None:
@@ -626,6 +647,10 @@ def _compute_fitted_values(
             fitted["sigma"] = family.link_inverses["sigma"](eta_sigma)
         else:
             fitted["sigma"] = jnp.exp(eta_sigma)
+    elif fixed_parameter_values and "sigma" in fixed_parameter_values:
+        fitted["sigma"] = jnp.asarray(
+            fixed_parameter_values["sigma"], dtype=jnp.float64
+        )
 
     # Compute nu
     if "beta_nu" in params and design_matrices.get("X_nu") is not None:
@@ -634,6 +659,8 @@ def _compute_fitted_values(
             fitted["nu"] = family.link_inverses["nu"](eta_nu)
         else:
             fitted["nu"] = eta_nu
+    elif fixed_parameter_values and "nu" in fixed_parameter_values:
+        fitted["nu"] = jnp.asarray(fixed_parameter_values["nu"], dtype=jnp.float64)
 
     # Compute tau
     if "beta_tau" in params and design_matrices.get("X_tau") is not None:
@@ -642,8 +669,11 @@ def _compute_fitted_values(
             fitted["tau"] = family.link_inverses["tau"](eta_tau)
         else:
             fitted["tau"] = jnp.exp(eta_tau)
+    elif fixed_parameter_values and "tau" in fixed_parameter_values:
+        fitted["tau"] = jnp.asarray(fixed_parameter_values["tau"], dtype=jnp.float64)
 
     return fitted
+
 
 
 def _update_params(

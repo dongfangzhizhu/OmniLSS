@@ -578,7 +578,7 @@ def make_bi_spec(bd: float = 1.0) -> FamilyJAXSpec:
         if _bd == 1.0:
             return y * jnp.log(mu) + (1.0 - y) * jnp.log(1.0 - mu)
         bd_arr = jnp.asarray(_bd, dtype=jnp.float64)
-        y_counts = jnp.where(y <= 1.0, jnp.round(y * bd_arr), y)
+        y_counts = jnp.where((y > 0.0) & (y < 1.0), jnp.round(y * bd_arr), y)
         log_comb = (
             gammaln(bd_arr + 1.0)
             - gammaln(y_counts + 1.0)
@@ -593,7 +593,7 @@ def make_bi_spec(bd: float = 1.0) -> FamilyJAXSpec:
         if _bd == 1.0:
             return y / mu - (1.0 - y) / (1.0 - mu)
         bd_arr = jnp.asarray(_bd, dtype=jnp.float64)
-        y_counts = jnp.where(y <= 1.0, jnp.round(y * bd_arr), y)
+        y_counts = jnp.where((y > 0.0) & (y < 1.0), jnp.round(y * bd_arr), y)
         return (y_counts - bd_arr * mu) / (mu * (1.0 - mu))
 
     def hess_mu(y, mu):
@@ -771,8 +771,14 @@ def make_tf_spec() -> FamilyJAXSpec:
 
     def hess_nu(y, mu, sigma, nu):
         y, mu, sigma, nu = _cast(y, mu, sigma, nu)
-        val = -0.5 / jnp.square(nu + 1.0)
-        return jnp.minimum(val, -eps) * jnp.ones_like(y)
+        v2 = 0.5 * nu
+        v3 = 0.5 * (nu + 1.0)
+        val = 0.25 * (
+            polygamma(1, v3)
+            - polygamma(1, v2)
+            + (2.0 * (nu + 5.0)) / (nu * (nu + 1.0) * (nu + 3.0))
+        )
+        return jnp.minimum(val, -1e-15) * jnp.ones_like(y)
 
     # TF nu link: log with clip to avoid extreme values
     def nu_link(nu):
@@ -800,6 +806,29 @@ def make_tf_spec() -> FamilyJAXSpec:
     )
 
 
+from .jax_flagship_specs import (
+    FLAGSHIP_SPEC_BUILDERS,
+    make_bccg_spec,
+    make_bcpe_spec,
+    make_bct_spec,
+    make_be_spec,
+    make_beinf_spec,
+    make_gu_spec,
+    make_ig_spec,
+    make_jsu_spec,
+    make_lo_spec,
+    make_logno_spec,
+    make_nbi_spec,
+    make_nbii_spec,
+    make_pe_spec,
+    make_shash_spec,
+    make_wei3_spec,
+    make_zabi_spec,
+    make_zaga_spec,
+    make_zibi_spec,
+    make_zip_spec,
+)
+
 # ---------------------------------------------------------------------------
 # Registry
 # ---------------------------------------------------------------------------
@@ -811,6 +840,7 @@ _SPEC_BUILDERS: dict[str, Callable[[], FamilyJAXSpec]] = {
     "BI": make_bi_spec,
     "WEI": make_wei_spec,
     "TF": make_tf_spec,
+    **FLAGSHIP_SPEC_BUILDERS,
 }
 
 _SPEC_CACHE: dict[str, FamilyJAXSpec] = {}
@@ -841,12 +871,31 @@ __all__ = [
     "FamilyJAXSpec",
     "family_to_jax_spec",
     "get_jax_spec",
-    "make_no_spec",
-    "make_ga_spec",
-    "make_po_spec",
+    "make_bccg_spec",
+    "make_bcpe_spec",
+    "make_bct_spec",
+    "make_be_spec",
+    "make_beinf_spec",
     "make_bi_spec",
-    "make_wei_spec",
+    "make_ga_spec",
+    "make_gu_spec",
+    "make_ig_spec",
+    "make_jsu_spec",
+    "make_lo_spec",
+    "make_logno_spec",
+    "make_nbi_spec",
+    "make_nbii_spec",
+    "make_no_spec",
+    "make_pe_spec",
+    "make_po_spec",
+    "make_shash_spec",
     "make_tf_spec",
+    "make_wei_spec",
+    "make_wei3_spec",
+    "make_zabi_spec",
+    "make_zaga_spec",
+    "make_zibi_spec",
+    "make_zip_spec",
     "register_jax_spec",
     "supported_families",
     "unregister_jax_spec",

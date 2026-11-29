@@ -181,8 +181,11 @@ if (is.null(fit)) {
     deviance  = fit$G.deviance,
     mu_coef   = as.numeric(fit$mu.coefficients),
     mu_fitted = as.numeric(fit$mu.fv),
+    sigma_fv  = if (!is.null(fit$sigma.fv)) as.numeric(fit$sigma.fv) else NULL,
+    nu_fv     = if (!is.null(fit$nu.fv)) as.numeric(fit$nu.fv) else NULL,
+    tau_fv    = if (!is.null(fit$tau.fv)) as.numeric(fit$tau.fv) else NULL,
     r_time    = elapsed
-  ), auto_unbox=TRUE), "\n")
+  ), auto_unbox=TRUE, null="null"), "\n")
 }
 """
 
@@ -301,41 +304,99 @@ def _safe_correlation(a: np.ndarray, b: np.ndarray) -> float:
         return float(np.corrcoef(a, b)[0, 1])
 
 
-def _errors(py: np.ndarray, r: np.ndarray) -> dict:
+def _errors(
+    py: np.ndarray,
+    r: np.ndarray,
+    abs_tol: float | None = None,
+    rel_tol: float | None = None,
+) -> dict:
     py = np.asarray(py, dtype=np.float64).ravel()
-    r  = np.asarray(r,  dtype=np.float64).ravel()
-    mask = np.isfinite(py) & np.isfinite(r)
-    py, r = py[mask], r[mask]
-    if len(py) == 0:
+    r = np.asarray(r, dtype=np.float64).ravel()
+    if py.shape != r.shape:
         nan = float("nan")
-        return dict(max_absolute_error=nan, max_relative_error=nan,
-                    mean_absolute_error=nan, mean_relative_error=nan,
-                    rmse=nan, correlation=nan)
-    abs_err = np.abs(py - r)
-    rel_err = abs_err / (np.abs(r) + 1e-10)
+        return dict(
+            max_absolute_error=float("inf"),
+            max_relative_error=float("inf"),
+            mean_absolute_error=nan,
+            mean_relative_error=nan,
+            rmse=nan,
+            correlation=nan,
+            nonfinite_mismatch=max(int(py.size), int(r.size)),
+            all_within_tol=False,
+        )
+
+    py_fin = np.isfinite(py)
+    r_fin = np.isfinite(r)
+    both_nonfin = (~py_fin) & (~r_fin)
+    same_nonfin = (
+        (np.isnan(py) & np.isnan(r))
+        | ((~np.isnan(py)) & (~np.isnan(r)) & (np.sign(py) == np.sign(r)))
+    )
+    nonfinite_mismatch = int(np.sum((py_fin != r_fin) | (both_nonfin & (~same_nonfin))))
+
+    if nonfinite_mismatch > 0:
+        nan = float("nan")
+        return dict(
+            max_absolute_error=float("inf"),
+            max_relative_error=float("inf"),
+            mean_absolute_error=nan,
+            mean_relative_error=nan,
+            rmse=nan,
+            correlation=nan,
+            nonfinite_mismatch=nonfinite_mismatch,
+            all_within_tol=False,
+        )
+
+    mask = py_fin & r_fin
+    py_v, r_v = py[mask], r[mask]
+    if len(py_v) == 0:
+        nan = float("nan")
+        return dict(
+            max_absolute_error=float("inf"),
+            max_relative_error=float("inf"),
+            mean_absolute_error=nan,
+            mean_relative_error=nan,
+            rmse=nan,
+            correlation=nan,
+            nonfinite_mismatch=nonfinite_mismatch,
+            all_within_tol=False,
+        )
+    abs_err = np.abs(py_v - r_v)
+    rel_err = abs_err / (np.abs(r_v) + 1e-10)
+    if abs_tol is not None and rel_tol is not None:
+        all_ok = bool(np.all(abs_err <= abs_tol + rel_tol * np.abs(r_v)))
+    else:
+        all_ok = None
     return dict(
-        max_absolute_error  = float(np.max(abs_err)),
-        max_relative_error  = float(np.max(rel_err)),
-        mean_absolute_error = float(np.mean(abs_err)),
-        mean_relative_error = float(np.mean(rel_err)),
-        rmse                = float(np.sqrt(np.mean((py - r) ** 2))),
-        correlation         = _safe_correlation(py, r),
+        max_absolute_error=float(np.max(abs_err)),
+        max_relative_error=float(np.max(rel_err)),
+        mean_absolute_error=float(np.mean(abs_err)),
+        mean_relative_error=float(np.mean(rel_err)),
+        rmse=float(np.sqrt(np.mean((py_v - r_v) ** 2))),
+        correlation=_safe_correlation(py_v, r_v),
+        nonfinite_mismatch=nonfinite_mismatch,
+        all_within_tol=all_ok,
     )
 
 
 def _within_tolerance(errors: dict, abs_tol: float, rel_tol: float) -> bool:
-    """Return True when absolute or relative error is within configured bounds."""
+    """Fail-closed elementwise tolerance check (no NaN skipping, strict bounds)."""
+    if int(errors.get("nonfinite_mismatch", 0)) > 0:
+        return False
     max_abs = errors.get("max_absolute_error", float("inf"))
     max_rel = errors.get("max_relative_error", float("inf"))
-    return bool(np.isfinite(max_abs) and np.isfinite(max_rel) and (
-        max_abs <= abs_tol or max_rel <= rel_tol
-    ))
+    if not (np.isfinite(max_abs) and np.isfinite(max_rel)):
+        return False
+    if errors.get("all_within_tol") is not None:
+        return bool(errors["all_within_tol"])
+    return bool(max_abs <= abs_tol and max_rel <= rel_tol)
 
 
 def _tolerance_note(errors: dict, abs_tol: float, rel_tol: float) -> str:
     return (
         f"max_abs={errors.get('max_absolute_error', float('nan')):.3e}; "
         f"max_rel={errors.get('max_relative_error', float('nan')):.3e}; "
+        f"nonfinite_mismatch={int(errors.get('nonfinite_mismatch', 0))}; "
         f"tolerances abs={abs_tol:.1e}, rel={rel_tol:.1e}"
     )
 
@@ -354,6 +415,8 @@ class ConsistencyResult:
     mean_relative_error: float | None = None
     rmse:                float | None = None
     correlation:         float | None = None
+    nonfinite_mismatch:  int = 0
+    all_within_tol:      bool | None = None
     python_time:         float | None = None
     r_time:              float | None = None
     speedup:             float | None = None
@@ -600,7 +663,7 @@ def test_dpqr(
             continue
 
         if r_val is not None:
-            err = _errors(py_val, r_val)
+            err = _errors(py_val, r_val, abs_tol=abs_tol, rel_tol=rel_tol)
             passed = _within_tolerance(err, abs_tol, rel_tol)
             sp  = (r_time_total / pt) if (r_time_total and pt and pt > 0) else None
             results.append(ConsistencyResult(
@@ -747,23 +810,35 @@ def test_fitting(
     r_fitted = np.array(out["mu_fitted"], dtype=np.float64)
     r_time   = float(out.get("r_time", r_wall))
 
-    coef_err   = _errors(py_coef,   r_coef)
-    fitted_err = _errors(py_fitted, r_fitted)
+    coef_err   = _errors(py_coef,   r_coef,   abs_tol=abs_tol, rel_tol=rel_tol)
+    fitted_err = _errors(py_fitted, r_fitted, abs_tol=abs_tol, rel_tol=rel_tol)
+    extra_errs = []
+    for pname in ("sigma", "nu", "tau"):
+        r_par = out.get(f"{pname}_fv")
+        py_par = getattr(model, "fitted_values", {}).get(pname)
+        if r_par is not None and py_par is not None:
+            extra_errs.append(
+                _errors(
+                    np.asarray(py_par, dtype=np.float64),
+                    np.asarray(r_par, dtype=np.float64),
+                    abs_tol=abs_tol,
+                    rel_tol=rel_tol,
+                )
+            )
+    all_errs = [coef_err, fitted_err, *extra_errs]
     dev_diff   = abs(py_dev - r_dev)
+    dev_ok     = bool(np.isfinite(py_dev) and np.isfinite(r_dev) and (dev_diff <= abs_tol + rel_tol * abs(r_dev)))
     sp = r_time / py_time if py_time > 0 else None
 
     combined_err = {
-        "max_absolute_error": max(coef_err["max_absolute_error"],
-                                  fitted_err["max_absolute_error"],
-                                  dev_diff),
-        "max_relative_error": max(coef_err["max_relative_error"],
-                                  fitted_err["max_relative_error"]),
-        "mean_absolute_error": (coef_err["mean_absolute_error"] +
-                                fitted_err["mean_absolute_error"]) / 2,
-        "mean_relative_error": (coef_err["mean_relative_error"] +
-                                fitted_err["mean_relative_error"]) / 2,
+        "max_absolute_error": max([e["max_absolute_error"] for e in all_errs] + [dev_diff]),
+        "max_relative_error": max(e["max_relative_error"] for e in all_errs),
+        "mean_absolute_error": float(np.mean([e["mean_absolute_error"] for e in all_errs])),
+        "mean_relative_error": float(np.mean([e["mean_relative_error"] for e in all_errs])),
         "rmse": fitted_err["rmse"],
         "correlation": fitted_err["correlation"],
+        "nonfinite_mismatch": sum(int(e.get("nonfinite_mismatch", 0)) for e in all_errs),
+        "all_within_tol": bool(dev_ok and all(_within_tolerance(e, abs_tol, rel_tol) for e in all_errs)),
     }
     passed = _within_tolerance(combined_err, abs_tol, rel_tol)
 
@@ -843,11 +918,16 @@ def test_smoother(
     r_fitted = np.array(out["mu_fitted"], dtype=np.float64)
     r_time   = float(out.get("r_time", 0))
     r_dev    = float(out["deviance"])
-    err = _errors(py_fitted, r_fitted)
+    err = _errors(py_fitted, r_fitted, abs_tol=abs_tol, rel_tol=rel_tol)
     sp  = r_time / py_time if (r_time > 0 and py_time > 0) else None
 
     dev_diff = abs(py_dev - r_dev)
-    combined_err = {**err, "max_absolute_error": max(err["max_absolute_error"], dev_diff)}
+    dev_ok = bool(np.isfinite(py_dev) and np.isfinite(r_dev) and (dev_diff <= abs_tol + rel_tol * abs(r_dev)))
+    combined_err = {
+        **err,
+        "max_absolute_error": max(err["max_absolute_error"], dev_diff),
+        "all_within_tol": bool(dev_ok and _within_tolerance(err, abs_tol, rel_tol)),
+    }
     passed = _within_tolerance(combined_err, abs_tol, rel_tol)
 
     return ConsistencyResult(
@@ -1075,6 +1155,10 @@ def main() -> int:
                         help="Skip model fitting tests")
     parser.add_argument("--no-smooth", action="store_true",
                         help="Skip smoother tests")
+    parser.add_argument("--no-dpqr", action="store_true",
+                        help="Skip d/p/q tests")
+    parser.add_argument("--out-dir", type=Path, default=None,
+                        help="Base directory for raw/ and reports/ outputs")
     parser.add_argument("--require-r", action="store_true",
                         help="Fail immediately if Rscript with gamlss/jsonlite is unavailable")
     parser.add_argument("--dpqr-abs-tol", type=float, default=DEFAULT_DPQR_ABS_TOL,
@@ -1113,19 +1197,20 @@ def main() -> int:
     all_results: list[ConsistencyResult] = []
 
     # ── 1. d/p/q functions ────────────────────────────────────────────────────
-    print("1. Testing d/p/q functions")
-    print("-" * 72)
-    for dist in dists:
-        print(f"  {dist:10s}", end=" ", flush=True)
-        rs = test_dpqr(dist, r_available, args.dpqr_abs_tol, args.dpqr_rel_tol)
-        all_results.extend(rs)
-        ok = sum(1 for r in rs if r.success)
-        errs = [r.max_absolute_error for r in rs
-                if r.success and r.max_absolute_error is not None
-                and np.isfinite(r.max_absolute_error)]
-        err_str = f"  max_err={max(errs):.2e}" if errs else ""
-        print(f"{ok}/{len(rs)} OK{err_str}")
-    print()
+    if not args.no_dpqr:
+        print("1. Testing d/p/q functions")
+        print("-" * 72)
+        for dist in dists:
+            print(f"  {dist:10s}", end=" ", flush=True)
+            rs = test_dpqr(dist, r_available, args.dpqr_abs_tol, args.dpqr_rel_tol)
+            all_results.extend(rs)
+            ok = sum(1 for r in rs if r.success)
+            errs = [r.max_absolute_error for r in rs
+                    if r.success and r.max_absolute_error is not None
+                    and np.isfinite(r.max_absolute_error)]
+            err_str = f"  max_err={max(errs):.2e}" if errs else ""
+            print(f"{ok}/{len(rs)} OK{err_str}")
+        print()
 
     # ── 2. Model fitting ──────────────────────────────────────────────────────
     if not args.no_fit:
@@ -1174,14 +1259,15 @@ def main() -> int:
 
     # ── Save JSON ─────────────────────────────────────────────────────────────
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    raw_dir   = Path(__file__).parent / "results" / "raw"
+    base_results = args.out_dir if args.out_dir is not None else (Path(__file__).parent / "results")
+    raw_dir   = base_results / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     json_path = raw_dir / f"r_consistency_{timestamp}.json"
     payload = {
         "timestamp": timestamp,
         "r_available": r_available,
         "config": {
-            "distributions": dists,
+            "distributions": [] if args.no_dpqr else dists,
             "fit_distributions": [] if args.no_fit else (
                 QUICK_DISTRIBUTIONS[:4] if args.quick else FIT_DISTRIBUTIONS),
             "smoothers": [] if args.no_smooth else SMOOTHERS,
@@ -1199,7 +1285,7 @@ def main() -> int:
     print(f"Raw results  → {json_path}")
 
     # ── Auto-generate Markdown report ─────────────────────────────────────────
-    reports_dir = Path(__file__).parent / "results" / "reports"
+    reports_dir = base_results / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
     report_path = reports_dir / f"consistency_report_{timestamp}.md"
     _generate_report(all_results, report_path, r_available)

@@ -47,6 +47,19 @@ class _SmoothTermPlan:
     col_end: int
     knots: np.ndarray | None
     per_group_knots: dict[Any, np.ndarray] = field(default_factory=dict)
+    contrast: np.ndarray | None = None
+
+
+def _sum_to_zero_contrast(n_basis: int) -> np.ndarray:
+    """Return deterministic orthonormal Helmert contrast C of shape (n_basis, n_basis - 1) with 1^T C = 0."""
+    cols = []
+    for k in range(1, n_basis):
+        v = np.zeros(n_basis, dtype=np.float64)
+        v[:k] = 1.0
+        v[k] = -float(k)
+        v /= float(np.linalg.norm(v))
+        cols.append(v)
+    return np.column_stack(cols)
 
 
 @dataclass
@@ -106,8 +119,8 @@ def _resolve_panel_family_spec(family: Any) -> tuple[Any, FamilyJAXSpec]:
         return fam, family_to_jax_spec(fam)
     if fam.name.upper() in {s.upper() for s in supported_families()}:
         return fam, get_jax_spec(fam.name)
-    if getattr(fam, "d_function", None) is not None or getattr(
-        fam, "log_pdf_function", None
+    if getattr(fam, "d", None) is not None or getattr(
+        fam, "g_dev_inc", None
     ) is not None:
         return fam, family_to_jax_spec(fam)
     raise ValueError(
@@ -198,6 +211,8 @@ def _assemble_group_design(
             else sm.per_group_knots[group_id]
         )
         basis = _build_fast_bspline_basis(ds[sm.variable], knots, degree=sm.degree)
+        if sm.contrast is not None:
+            basis = basis @ sm.contrast
         cols.append(basis)
 
     if not cols:
@@ -214,8 +229,10 @@ def _assemble_penalty_matrix(param_spec: _ParamDesignSpec) -> tuple[np.ndarray |
     P = np.zeros((p_k, p_k), dtype=np.float64)
     has_unfixed = False
     for sm in param_spec.smooth_terms:
-        n_basis = sm.col_end - sm.col_start
-        S_sub = penalty_matrix(n_basis, order=sm.order)
+        n_raw_basis = sm.inter + sm.degree
+        S_sub = penalty_matrix(n_raw_basis, order=sm.order)
+        if sm.contrast is not None:
+            S_sub = sm.contrast.T @ S_sub @ sm.contrast
         if sm.fixed_lambda is not None:
             P[sm.col_start : sm.col_end, sm.col_start : sm.col_end] += (
                 float(sm.fixed_lambda) * S_sub
@@ -489,6 +506,8 @@ def fit_panel_gamlss(
             order = int(s_term.kwargs.get("order", 2))
             inter = int(s_term.kwargs.get("inter", smooth_inter))
             n_basis = inter + degree
+            contrast = _sum_to_zero_contrast(n_basis) if (parsed.has_intercept and n_basis > 1) else None
+            n_eff = n_basis - 1 if contrast is not None else n_basis
             fixed_lam = float(s_term.lambda_) if s_term.lambda_ is not None else None
             if fixed_lam is None:
                 has_unfixed_smooth = True
@@ -513,12 +532,13 @@ def fit_panel_gamlss(
                     inter=inter,
                     fixed_lambda=fixed_lam,
                     col_start=col_cursor,
-                    col_end=col_cursor + n_basis,
+                    col_end=col_cursor + n_eff,
                     knots=global_knots,
                     per_group_knots=per_grp_knots,
+                    contrast=contrast,
                 )
             )
-            col_cursor += n_basis
+            col_cursor += n_eff
 
         param_specs[pname] = _ParamDesignSpec(
             param_name=pname,

@@ -8,6 +8,7 @@ R source reference:
 from __future__ import annotations
 
 from typing import Any
+import warnings
 
 import jax
 import jax.numpy as jnp
@@ -248,20 +249,27 @@ def _numerical_hessian(
 
 
 def _stabilize_covariance_from_hessian(hessian: np.ndarray) -> np.ndarray:
-    """Convert an information/Hessian matrix into a finite covariance matrix."""
+    """Convert an information/Hessian matrix into a finite SPD covariance matrix."""
     hessian_array = np.asarray(hessian, dtype=np.float64)
     if hessian_array.size == 0:
         return hessian_array.reshape(0, 0)
     sym = 0.5 * (hessian_array + hessian_array.T)
     safe_hessian = np.nan_to_num(sym, nan=0.0, posinf=1e12, neginf=-1e12)
-    try:
-        cov = np.linalg.inv(safe_hessian)
-    except np.linalg.LinAlgError:
-        ridge = np.eye(safe_hessian.shape[0], dtype=np.float64) * 1e-6
-        try:
-            cov = np.linalg.inv(safe_hessian + ridge)
-        except np.linalg.LinAlgError:
-            cov = np.linalg.pinv(safe_hessian + ridge, rcond=1e-10)
+    eigvals, evecs = np.linalg.eigh(safe_hessian)
+    if eigvals.size > 0 and float(np.min(eigvals)) > 1e-12:
+        cov = (evecs / eigvals[None, :]) @ evecs.T
+        if np.isfinite(cov).all():
+            return 0.5 * (cov + cov.T)
+
+    warnings.warn(
+        "Observed Hessian is not positive definite; applying eigenvalue floor stabilization.",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+    max_abs = float(np.max(np.abs(eigvals))) if eigvals.size else 1.0
+    floor = max(1e-6, 1e-8 * max_abs)
+    eigvals_safe = np.maximum(eigvals, floor)
+    cov = (evecs / eigvals_safe[None, :]) @ evecs.T
     if np.isfinite(cov).all():
         return 0.5 * (cov + cov.T)
 
@@ -308,7 +316,7 @@ def _robust_meat_matrix(
     G: np.ndarray | None = None
     try:
         jac_np = np.asarray(
-            jax.jacrev(per_obs_fn)(jnp.asarray(flat_coef, dtype=jnp.float64)),
+            jax.jacfwd(per_obs_fn)(jnp.asarray(flat_coef, dtype=jnp.float64)),
             dtype=np.float64,
         )
         if jac_np.shape == (n, k_dim) and np.isfinite(jac_np).all():

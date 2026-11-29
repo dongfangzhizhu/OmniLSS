@@ -16,6 +16,8 @@ iterative procedure, extended to handle multiple distribution parameters.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
+import math
 import time
 import warnings
 from typing import Any, Dict, Optional, Tuple
@@ -23,10 +25,11 @@ from typing import Any, Dict, Optional, Tuple
 import jax.numpy as jnp
 import jax
 import numpy as np
+from scipy import special as sp_special
 
 from ..families import FamilyDefinition
 from ..model import GAMLSSModel
-from ..numerical_stability import sanitize_gradient, step_halving
+from ..numerical_stability import sanitize_gradient
 from ..diagnostic_warnings import evaluate_numerical_warnings
 from ..family_validation import ensure_valid_likelihood_inputs
 from ..controls import GLIMControl, glim_control
@@ -37,9 +40,11 @@ from .backend_protocol import IWLSState, SolverBackend
 from .warm_start_policy import FamilyHeuristicInit, WarmStartPolicy
 
 
+logger = logging.getLogger(__name__)
+
+
 class ConvergenceWarning(UserWarning):
     """Convergence warning for RS updates."""
-
 
 _LINK_ETA_BOUNDS: dict[str, tuple[float, float]] = {
     "log": (-15.0, 15.0),
@@ -57,6 +62,181 @@ def _get_eta_bounds(link_name: str) -> tuple[float, float]:
     return _LINK_ETA_BOUNDS.get(link_name, (-1e8, 1e8))
 
 
+_FAST_NP_FAMILIES = frozenset({"NO", "PO", "GA", "BI"})
+_NP_F64_EPS = float(np.finfo(np.float64).eps)
+_LOG_2PI = math.log(2.0 * math.pi)
+
+
+def _sanitize_gradient_np(grad: np.ndarray, *, clip_value: float = 1e6) -> np.ndarray:
+    g = np.nan_to_num(
+        np.asarray(grad, dtype=np.float64), nan=0.0, posinf=clip_value, neginf=-clip_value
+    )
+    return np.clip(g, -clip_value, clip_value)
+
+
+def _eval_link_np(link_name: str, val: np.ndarray, link_fun: Any) -> np.ndarray:
+    arr = np.asarray(val, dtype=np.float64)
+    if link_name == "identity":
+        return arr
+    if link_name == "log":
+        return np.log(np.maximum(arr, _NP_F64_EPS))
+    if link_name == "logit":
+        clipped = np.clip(arr, _NP_F64_EPS, 1.0 - _NP_F64_EPS)
+        return np.log(clipped / (1.0 - clipped))
+    if link_name == "logshiftto2":
+        return np.log(np.maximum(arr - 2.0, _NP_F64_EPS))
+    if link_name == "inverse":
+        return 1.0 / np.maximum(arr, _NP_F64_EPS)
+    return np.asarray(link_fun(jnp.asarray(arr, dtype=jnp.float64)), dtype=np.float64)
+
+
+def _eval_link_inv_np(link_name: str, eta: np.ndarray, link_inv_fn: Any) -> np.ndarray:
+    arr = np.asarray(eta, dtype=np.float64)
+    if link_name == "identity":
+        return arr
+    if link_name == "log":
+        return np.maximum(np.exp(np.clip(arr, -700.0, 700.0)), _NP_F64_EPS)
+    if link_name == "logit":
+        clipped_eta = np.clip(arr, -500.0, 500.0)
+        sig = 1.0 / (1.0 + np.exp(-clipped_eta))
+        return np.clip(sig, _NP_F64_EPS, 1.0 - _NP_F64_EPS)
+    if link_name == "logshiftto2":
+        return 2.0 + np.maximum(np.exp(np.clip(arr, -700.0, 700.0)), _NP_F64_EPS)
+    if link_name == "inverse":
+        safe_eta = np.where(np.abs(arr) < _NP_F64_EPS, _NP_F64_EPS, arr)
+        return 1.0 / safe_eta
+    return np.asarray(link_inv_fn(jnp.asarray(arr, dtype=jnp.float64)), dtype=np.float64)
+
+
+def _eval_link_deriv_np(link_name: str, eta: np.ndarray, link_deriv_fn: Any) -> np.ndarray:
+    arr = np.asarray(eta, dtype=np.float64)
+    if link_name == "identity":
+        return np.ones_like(arr, dtype=np.float64)
+    if link_name == "log":
+        return np.maximum(np.exp(np.clip(arr, -700.0, 700.0)), _NP_F64_EPS)
+    if link_name == "logit":
+        clipped_eta = np.clip(arr, -500.0, 500.0)
+        sig = np.clip(1.0 / (1.0 + np.exp(-clipped_eta)), _NP_F64_EPS, 1.0 - _NP_F64_EPS)
+        return sig * (1.0 - sig)
+    if link_name == "logshiftto2":
+        return np.maximum(np.exp(np.clip(arr, -700.0, 700.0)), _NP_F64_EPS)
+    if link_name == "inverse":
+        safe_eta = np.where(np.abs(arr) < _NP_F64_EPS, _NP_F64_EPS, arr)
+        return -1.0 / np.square(safe_eta)
+    return np.asarray(link_deriv_fn(jnp.asarray(arr, dtype=jnp.float64)), dtype=np.float64)
+
+
+def _is_fast_builtin_family(family: FamilyDefinition) -> bool:
+    return (
+        getattr(family, "name", "") in _FAST_NP_FAMILIES
+        and type(family).__module__.startswith("omnilss.distributions")
+    )
+
+
+def _fast_np_score_hessian(
+    name: str,
+    parameter: str,
+    y: np.ndarray,
+    fitted: np.ndarray,
+    context: dict[str, np.ndarray],
+) -> tuple[np.ndarray, np.ndarray]:
+    if name == "NO":
+        if parameter == "mu":
+            mu = fitted
+            sigma = np.maximum(np.asarray(context["sigma"], dtype=np.float64), _NP_F64_EPS)
+            inv_s2 = 1.0 / np.square(sigma)
+            return (y - mu) * inv_s2, np.broadcast_to(-inv_s2, y.shape).astype(np.float64)
+        mu = np.asarray(context["mu"], dtype=np.float64)
+        sigma = np.maximum(fitted, _NP_F64_EPS)
+        inv_s2 = 1.0 / np.square(sigma)
+        score = -1.0 / sigma + np.square(y - mu) * (inv_s2 / sigma)
+        hess = np.broadcast_to(-2.0 * inv_s2, y.shape).astype(np.float64)
+        return score, hess
+    if name == "PO":
+        mu_s = np.maximum(fitted, 1e-12)
+        return y / mu_s - 1.0, -np.ones_like(y * 0.0 + mu_s, dtype=np.float64) / mu_s
+    if name == "GA":
+        if parameter == "mu":
+            mu_s = np.maximum(fitted, _NP_F64_EPS)
+            sigma_s = np.maximum(np.asarray(context["sigma"], dtype=np.float64), _NP_F64_EPS)
+            inv_denom = 1.0 / (np.square(mu_s) * np.square(sigma_s))
+            return (y - mu_s) * inv_denom, np.broadcast_to(-inv_denom, y.shape).astype(np.float64)
+        y_s = np.maximum(y, _NP_F64_EPS)
+        mu_s = np.maximum(np.asarray(context["mu"], dtype=np.float64), _NP_F64_EPS)
+        sigma_s = np.maximum(fitted, _NP_F64_EPS)
+        s2 = np.square(sigma_s)
+        shape = 1.0 / s2
+        score = (2.0 / np.power(sigma_s, 3)) * (
+            (y_s / mu_s) - np.log(y_s) + np.log(mu_s) + np.log(s2) - 1.0 + sp_special.digamma(shape)
+        )
+        hess = np.broadcast_to(
+            (4.0 / np.square(s2)) - (4.0 / np.power(sigma_s, 6)) * sp_special.polygamma(1, shape),
+            y.shape,
+        ).astype(np.float64)
+        return score, hess
+    # BI
+    mu_s = np.clip(fitted, _NP_F64_EPS, 1.0 - _NP_F64_EPS)
+    bd = context.get("bd")
+    if bd is None:
+        return (
+            y / mu_s - (1.0 - y) / (1.0 - mu_s),
+            -(y / np.square(mu_s) + (1.0 - y) / np.square(1.0 - mu_s)),
+        )
+    bd_arr = np.asarray(bd, dtype=np.float64)
+    if np.all(bd_arr == 1.0):
+        score = y / mu_s - (1.0 - y) / (1.0 - mu_s)
+    else:
+        score = (y - bd_arr * mu_s) / (mu_s * (1.0 - mu_s))
+    hess = -bd_arr / (mu_s * (1.0 - mu_s))
+    return score, np.broadcast_to(hess, y.shape).astype(np.float64)
+
+
+def _fast_np_deviance_inc(name: str, param_dict: dict[str, Any]) -> np.ndarray:
+    y = np.asarray(param_dict["y"], dtype=np.float64)
+    if name == "NO":
+        mu = np.asarray(param_dict["mu"], dtype=np.float64)
+        sigma = np.maximum(np.asarray(param_dict["sigma"], dtype=np.float64), _NP_F64_EPS)
+        return -2.0 * (-0.5 * _LOG_2PI - np.log(sigma) - 0.5 * np.square((y - mu) / sigma))
+    if name == "PO":
+        mu = np.maximum(np.asarray(param_dict["mu"], dtype=np.float64), _NP_F64_EPS)
+        return -2.0 * (y * np.log(mu) - mu - sp_special.gammaln(y + 1.0))
+    if name == "GA":
+        y_s = np.maximum(y, _NP_F64_EPS)
+        mu_s = np.maximum(np.asarray(param_dict["mu"], dtype=np.float64), _NP_F64_EPS)
+        sigma_s = np.maximum(np.asarray(param_dict["sigma"], dtype=np.float64), _NP_F64_EPS)
+        s2 = np.square(sigma_s)
+        shape = 1.0 / s2
+        scale = mu_s * s2
+        return -2.0 * (
+            (shape - 1.0) * np.log(y_s)
+            - y_s / scale
+            - sp_special.gammaln(shape)
+            - shape * np.log(scale)
+        )
+    # BI
+    mu_s = np.clip(np.asarray(param_dict["mu"], dtype=np.float64), _NP_F64_EPS, 1.0 - _NP_F64_EPS)
+    bd = param_dict.get("bd")
+    if bd is None or np.all(np.asarray(bd) == 1.0):
+        return -2.0 * (y * np.log(mu_s) + (1.0 - y) * np.log(1.0 - mu_s))
+    bd_arr = np.asarray(bd, dtype=np.float64)
+    y_c = np.round(y)
+    log_comb = (
+        sp_special.gammaln(bd_arr + 1.0)
+        - sp_special.gammaln(y_c + 1.0)
+        - sp_special.gammaln(bd_arr - y_c + 1.0)
+    )
+    return -2.0 * (log_comb + y_c * np.log(mu_s) + (bd_arr - y_c) * np.log(1.0 - mu_s))
+
+
+def _eval_deviance_inc(
+    backend: Any, family: FamilyDefinition, param_dict: dict[str, Any]
+) -> np.ndarray:
+    fn = getattr(backend, "compute_deviance_inc", None)
+    if callable(fn):
+        return fn(param_dict)
+    return np.asarray(family.g_dev_inc(**param_dict), dtype=np.float64)
+
+
 class NumpySolverBackend(SolverBackend):
     """Default NumPy backend for RS/IWLS operations."""
 
@@ -64,6 +244,12 @@ class NumpySolverBackend(SolverBackend):
 
     def __init__(self, family: FamilyDefinition) -> None:
         self._family = family
+        self._use_fast_np = _is_fast_builtin_family(family)
+
+    def compute_deviance_inc(self, param_dict: dict[str, Any]) -> np.ndarray:
+        if self._use_fast_np:
+            return _fast_np_deviance_inc(self._family.name, param_dict)
+        return np.asarray(self._family.g_dev_inc(**param_dict), dtype=np.float64)
 
     def compute_score_hessian(
         self,
@@ -73,14 +259,16 @@ class NumpySolverBackend(SolverBackend):
         fitted: np.ndarray,
         context: dict[str, np.ndarray],
     ) -> tuple[np.ndarray, np.ndarray]:
+        if self._use_fast_np:
+            raw_score, hessian = _fast_np_score_hessian(
+                self._family.name, parameter, y, fitted, context
+            )
+            return _sanitize_gradient_np(raw_score), hessian
         score_fn = self._family.score_functions[parameter]
         hess_fn = self._family.hessian_functions[parameter]
         param_dict = {"y": y, parameter: fitted}
         param_dict.update(context)
-        score = np.asarray(
-            sanitize_gradient(jnp.asarray(score_fn(**param_dict), dtype=jnp.float64)),
-            dtype=np.float64,
-        )
+        score = _sanitize_gradient_np(np.asarray(score_fn(**param_dict), dtype=np.float64))
         hessian = np.asarray(hess_fn(**param_dict), dtype=np.float64)
         return score, hessian
 
@@ -409,6 +597,180 @@ def _summary_stats(values: np.ndarray) -> dict[str, float]:
     }
 
 
+def _solve_cs_backfitting(
+    X: np.ndarray,
+    working_response: np.ndarray,
+    W: np.ndarray,
+    smooth_fits: Sequence[Any],
+) -> np.ndarray:
+    """Solve penalized WLS with exact Reinsch natural cubic spline backfitting for ``cs()``."""
+    from ..custom_smoother import is_custom_smoother_registered
+    from ..smooth_fitting import _as_square_penalty, _penalized_wls_numpy
+    from ..smoothers.cs import fit_cubic_spline
+    from ..smoothers.penalties import find_lambda_for_df
+
+    w_eff = np.maximum(np.asarray(W, dtype=np.float64), 0.0)
+    n_obs, n_cols = X.shape
+    cs_info_list = []
+    cs_col_set: set[int] = set()
+    for sf in smooth_fits:
+        if (sf.basis_smoother or sf.smoother) == "cs" and isinstance(
+            getattr(sf, "cs_state", None), dict
+        ):
+            c_state = sf.cs_state
+            ph_col = int(c_state.get("placeholder_col", sf.basis_columns[0]))
+            fit_col = int(c_state.get("fitted_col", n_cols - 1))
+            cs_col_set.add(ph_col)
+            cs_col_set.add(fit_col)
+            cs_info_list.append(
+                (
+                    sf,
+                    np.asarray(c_state["x"], dtype=np.float64),
+                    float(c_state.get("df", 3.0)),
+                    ph_col,
+                    fit_col,
+                )
+            )
+
+    other_cols = [c for c in range(n_cols) if c not in cs_col_set]
+    is_pure_single_cs = (
+        len(cs_info_list) == 1
+        and len(other_cols) == 1
+        and np.allclose(X[:, other_cols[0]], 1.0)
+    )
+
+    if is_pure_single_cs:
+        sf0, x0, df0, _ph0, fit_col0 = cs_info_list[0]
+        if sf0.lambda_origin == "user_fixed" and sf0.lambda_ is not None:
+            cs_res = fit_cubic_spline(
+                x0, working_response, weights=w_eff, lambda_=float(sf0.lambda_)
+            )
+        else:
+            cs_res = fit_cubic_spline(x0, working_response, weights=w_eff, df=df0)
+        X[:, fit_col0] = cs_res.fitted_values
+        coef = np.zeros(n_cols, dtype=np.float64)
+        coef[fit_col0] = 1.0
+        sf0.lambda_ = float(cs_res.lambda_)
+        sf0.edf = float(cs_res.edf)
+        sf0.cs_state["y"] = np.asarray(working_response, dtype=np.float64).tolist()
+        sf0.cs_state["w"] = w_eff.tolist()
+        sf0.cs_state["s"] = float(cs_res.lambda_)
+        return coef
+
+    other_pos = {c: idx for idx, c in enumerate(other_cols)}
+    other_penalties = []
+    for sf in smooth_fits:
+        if (sf.basis_smoother or sf.smoother) == "cs":
+            continue
+        start, end = sf.basis_columns
+        if start not in other_pos or (end - 1) not in other_pos:
+            continue
+        lam_eff = float(sf.lambda_)
+        smoother_kind = sf.basis_smoother or sf.smoother
+        if (
+            sf.lambda_origin == "df_target"
+            and sf.target_df is not None
+            and (
+                smoother_kind in {"ps", "pb", "re"}
+                or is_custom_smoother_registered(str(smoother_kind))
+            )
+        ):
+            ncols = end - start
+            P_sq = _as_square_penalty(sf.penalty, ncols)
+            try:
+                lam_solved = float(
+                    find_lambda_for_df(
+                        np.asarray(X[:, start:end], dtype=np.float64),
+                        np.asarray(P_sq, dtype=np.float64),
+                        float(sf.target_df),
+                        np.asarray(w_eff, dtype=np.float64),
+                    )
+                )
+                if np.isfinite(lam_solved):
+                    lam_eff = lam_solved
+                    sf.lambda_ = lam_eff
+            except Exception:
+                pass
+        loc_s = other_pos[start]
+        loc_e = loc_s + (end - start)
+        other_penalties.append(
+            (loc_s, loc_e, np.asarray(sf.penalty, dtype=np.float64), lam_eff)
+        )
+
+    has_const_other = any(np.allclose(X[:, c], 1.0) for c in other_cols)
+    X_other = (
+        X[:, other_cols] if other_cols else np.zeros((n_obs, 0), dtype=np.float64)
+    )
+    cs_curves = [np.zeros(n_obs, dtype=np.float64) for _ in cs_info_list]
+    beta_other = np.zeros(len(other_cols), dtype=np.float64)
+    w_sum = max(float(np.sum(w_eff)), 1e-12)
+    stored_cs_targets = [working_response.copy() for _ in cs_info_list]
+    last_cs_results: list[Any] = [None for _ in cs_info_list]
+
+    def _solve_other(target_vec: np.ndarray) -> np.ndarray:
+        if not other_cols:
+            return np.zeros(0, dtype=np.float64)
+        if other_penalties:
+            return _penalized_wls_numpy(
+                np.asarray(X_other, dtype=np.float64),
+                np.asarray(target_vec, dtype=np.float64),
+                np.asarray(W, dtype=np.float64),
+                other_penalties,
+            )
+        sqrt_w_o = np.sqrt(w_eff)
+        beta_o, _, _, _ = np.linalg.lstsq(
+            X_other * sqrt_w_o[:, None], target_vec * sqrt_w_o, rcond=None
+        )
+        return np.asarray(beta_o, dtype=np.float64)
+
+    for _bf in range(15):
+        r_other = working_response - sum(cs_curves)
+        beta_other = _solve_other(r_other)
+        eta_other = X_other @ beta_other if other_cols else np.zeros(n_obs, dtype=np.float64)
+
+        max_delta = 0.0
+        for j_idx, (sf_j, x_j, df_j, _ph_j, _fc_j) in enumerate(cs_info_list):
+            other_cs = sum(cs_curves[k] for k in range(len(cs_curves)) if k != j_idx)
+            r_j = working_response - eta_other - other_cs
+            if sf_j.lambda_origin == "user_fixed" and sf_j.lambda_ is not None:
+                res_j = fit_cubic_spline(
+                    x_j, r_j, weights=w_eff, lambda_=float(sf_j.lambda_)
+                )
+            else:
+                res_j = fit_cubic_spline(x_j, r_j, weights=w_eff, df=df_j)
+            curve_j = np.asarray(res_j.fitted_values, dtype=np.float64)
+            target_j = r_j
+            if has_const_other:
+                f_bar = float(np.sum(w_eff * curve_j) / w_sum)
+                curve_j = curve_j - f_bar
+                target_j = r_j - f_bar
+            diff_j = float(np.max(np.abs(curve_j - cs_curves[j_idx])))
+            if diff_j > max_delta:
+                max_delta = diff_j
+            cs_curves[j_idx] = curve_j
+            stored_cs_targets[j_idx] = target_j
+            last_cs_results[j_idx] = res_j
+        if max_delta < 1e-7:
+            break
+
+    beta_other = _solve_other(working_response - sum(cs_curves))
+    coef = np.zeros(n_cols, dtype=np.float64)
+    if other_cols:
+        coef[other_cols] = beta_other
+    for j_idx, (sf_j, _x_j, _df_j, ph_j, fit_col_j) in enumerate(cs_info_list):
+        res_j = last_cs_results[j_idx]
+        X[:, fit_col_j] = cs_curves[j_idx]
+        coef[ph_j] = 0.0
+        coef[fit_col_j] = 1.0
+        if res_j is not None:
+            sf_j.lambda_ = float(res_j.lambda_)
+            sf_j.edf = float(res_j.edf)
+            sf_j.cs_state["s"] = float(res_j.lambda_)
+        sf_j.cs_state["y"] = stored_cs_targets[j_idx].tolist()
+        sf_j.cs_state["w"] = w_eff.tolist()
+    return coef
+
+
 def rs_step(
     y: np.ndarray,
     X: np.ndarray,
@@ -527,11 +889,13 @@ def rs_step(
     link_inv = family.link_inverses[parameter]
 
     backend = solver_backend or NumpySolverBackend(family)
+    link_name = family.links.get(parameter, "identity")
+    link_deriv_func = family.link_derivatives[parameter]
+    eta_lo, eta_hi = _get_eta_bounds(link_name)
 
     # Initialize
-    eta = np.asarray(
-        link_fun(jnp.asarray(fitted_values, dtype=jnp.float64)), dtype=np.float64
-    )
+    eta = _eval_link_np(link_name, fitted_values, link_fun)
+    coef_old: np.ndarray | None = None
     old_deviance = np.inf
     converged = False
     step_halving_count = 0
@@ -546,13 +910,7 @@ def rs_step(
         context=other_parameters,
     )
 
-    # Compute link derivative (dη/dμ) using analytical formula
-    link_deriv_func = family.link_derivatives[parameter]
-    # dμ/dη
-    dmu_deta = np.asarray(
-        link_deriv_func(jnp.asarray(eta, dtype=jnp.float64)), dtype=np.float64
-    )
-    # dη/dμ = 1 / (dμ/dη) with signed denominator guard
+    dmu_deta = _eval_link_deriv_np(link_name, eta, link_deriv_func)
     safe_dmu_deta = np.where(
         np.abs(dmu_deta) < 1e-15,
         np.where(dmu_deta < 0.0, -1e-15, 1e-15),
@@ -577,6 +935,8 @@ def rs_step(
     )
 
     for iteration in range(max_iter):
+        if iteration > 0:
+            coef_old = coef.copy()
         # Check for invalid values
         if np.any(np.isnan(working_weights)) or np.any(np.isnan(working_response)):
             raise ValueError(
@@ -598,27 +958,66 @@ def rs_step(
             and smooth_info.smooth_fits
         ):
             # ── 带惩罚的加权最小二乘（P-IRLS）──
-            # 从 SmoothDesignInfo 提取每个平滑项的惩罚信息
-            from ..smooth_fitting import penalized_wls_no_jit
+            # 从 SmoothDesignInfo 提取每个平滑项的惩罚信息；对于 df_target 平滑项
+            # （ps/pb/re），在当前 IRLS 有效权重 W 下即时求解 lambda，消除 1 步滞后振荡。
+            from ..custom_smoother import is_custom_smoother_registered
+            from ..smooth_fitting import _as_square_penalty, _penalized_wls_numpy
+            from ..smoothers.penalties import find_lambda_for_df
 
-            penalties = [
-                (
-                    sf.basis_columns[0],
-                    sf.basis_columns[1],
-                    jnp.asarray(sf.penalty, dtype=jnp.float64),
-                    float(sf.lambda_),
-                )
+            w_eff = np.maximum(np.asarray(W, dtype=np.float64), 0.0)
+            has_cs = any(
+                (sf.basis_smoother or sf.smoother) == "cs"
+                and isinstance(getattr(sf, "cs_state", None), dict)
                 for sf in smooth_info.smooth_fits
-            ]
-            coef = np.asarray(
-                penalized_wls_no_jit(
-                    jnp.asarray(X, dtype=jnp.float64),
-                    jnp.asarray(working_response, dtype=jnp.float64),
-                    jnp.asarray(W, dtype=jnp.float64),
-                    penalties,
-                ),
-                dtype=np.float64,
             )
+            if has_cs:
+                coef = _solve_cs_backfitting(
+                    X, working_response, W, smooth_info.smooth_fits
+                )
+            else:
+                penalties = []
+                for sf in smooth_info.smooth_fits:
+                    lam_eff = float(sf.lambda_)
+                    smoother_kind = sf.basis_smoother or sf.smoother
+                    if (
+                        sf.lambda_origin == "df_target"
+                        and sf.target_df is not None
+                        and (
+                            smoother_kind in {"ps", "pb", "re"}
+                            or is_custom_smoother_registered(str(smoother_kind))
+                        )
+                    ):
+                        start, end = sf.basis_columns
+                        ncols = end - start
+                        P_sq = _as_square_penalty(sf.penalty, ncols)
+                        try:
+                            lam_solved = float(
+                                find_lambda_for_df(
+                                    np.asarray(X[:, start:end], dtype=np.float64),
+                                    np.asarray(P_sq, dtype=np.float64),
+                                    float(sf.target_df),
+                                    np.asarray(w_eff, dtype=np.float64),
+                                )
+                            )
+                            if np.isfinite(lam_solved):
+                                lam_eff = lam_solved
+                                sf.lambda_ = lam_eff
+                        except Exception:
+                            pass
+                    penalties.append(
+                        (
+                            sf.basis_columns[0],
+                            sf.basis_columns[1],
+                            np.asarray(sf.penalty, dtype=np.float64),
+                            lam_eff,
+                        )
+                    )
+                coef = _penalized_wls_numpy(
+                    np.asarray(X, dtype=np.float64),
+                    np.asarray(working_response, dtype=np.float64),
+                    np.asarray(W, dtype=np.float64),
+                    penalties,
+                )
         else:
             # ── 标准加权最小二乘（无平滑项）──
             sqrt_W = np.sqrt(W)
@@ -646,8 +1045,12 @@ def rs_step(
                 skip_stabilize=True,
             )
 
-        # Update linear predictor with damped step size
+        # Update linear predictor with damped step size (and sync coef)
         eta_old = eta.copy()
+        if coef_old is None and (step_size != 1.0 or auto_step):
+            coef_old, _, _, _ = np.linalg.lstsq(X, eta_old - offset, rcond=None)
+        if step_size != 1.0 and coef_old is not None:
+            coef = step_size * coef + (1.0 - step_size) * coef_old
         eta_new = X @ coef + offset
         eta_candidate = step_size * eta_new + (1 - step_size) * eta_old
         link_name = family.links.get(parameter, "identity")
@@ -673,39 +1076,23 @@ def rs_step(
         eta = eta_clipped
 
         # Update fitted values
-        fitted_values = np.asarray(
-            link_inv(jnp.asarray(eta, dtype=jnp.float64)), dtype=np.float64
-        )
+        fitted_values = _eval_link_inv_np(link_name, eta, link_inv)
 
-        # Compute deviance with all parameters (including the fixed ones in
-        # other_parameters -- see the D2.22 note at the other_params call
-        # site; omitting `bd` here scores the binomial as a Bernoulli).
         dev_param_dict = {"y": y, parameter: fitted_values}
         dev_param_dict.update(other_parameters)
-        dev_incr = np.asarray(family.g_dev_inc(**dev_param_dict), dtype=np.float64)
+        dev_incr = _eval_deviance_inc(backend, family, dev_param_dict)
         deviance = np.sum(weights * dev_incr)
 
-        # Auto step-halving if deviance increases.  Break criterion is R's
-        # glim.fit one (D2.36): stop halving as soon as the deviance improves
-        # on the pre-step value by more than cc -- not merely when it stops
-        # increasing (`deviance <= old_deviance`), which keeps halving past
-        # the point R would have accepted and so walks a different trajectory
-        # even when max_iter matches.
         if auto_step and deviance > old_deviance and iteration >= 1:
             for _ in range(5):
-                eta = np.asarray(
-                    step_halving(jnp.asarray(eta_old), jnp.asarray(eta), factor=0.5),
-                    dtype=np.float64,
-                )
+                eta = eta_old + 0.5 * (eta - eta_old)
+                if coef_old is not None:
+                    coef = 0.5 * (coef_old + coef)
                 step_halving_count += 1
-                fitted_values = np.asarray(
-                    link_inv(jnp.asarray(eta, dtype=jnp.float64)), dtype=np.float64
-                )
+                fitted_values = _eval_link_inv_np(link_name, eta, link_inv)
                 dev_param_dict = {"y": y, parameter: fitted_values}
                 dev_param_dict.update(other_parameters)
-                dev_incr = np.asarray(
-                    family.g_dev_inc(**dev_param_dict), dtype=np.float64
-                )
+                dev_incr = _eval_deviance_inc(backend, family, dev_param_dict)
                 deviance = np.sum(weights * dev_incr)
                 if (old_deviance - deviance) > tol:
                     break
@@ -713,7 +1100,6 @@ def rs_step(
         if verbose:
             print(f"  Inner iteration {iteration + 1}: deviance = {deviance:.6f}")
 
-        # Check convergence (guard against inf - inf -> nan RuntimeWarning)
         if (
             np.isfinite(old_deviance)
             and np.isfinite(deviance)
@@ -724,8 +1110,6 @@ def rs_step(
 
         old_deviance = deviance
 
-        # Recompute derivatives at NEW fitted values for NEXT iteration
-        # This follows R's glim.fit structure (lines 262-271)
         first_deriv, second_deriv = backend.compute_score_hessian(
             parameter=parameter,
             y=y,
@@ -734,10 +1118,7 @@ def rs_step(
         )
         last_gradient_norm = float(np.linalg.norm(first_deriv))
 
-        # Recompute link derivative with signed denominator guard
-        dmu_deta = np.asarray(
-            link_deriv_func(jnp.asarray(eta, dtype=jnp.float64)), dtype=np.float64
-        )
+        dmu_deta = _eval_link_deriv_np(link_name, eta, link_deriv_func)
         safe_dmu_deta = np.where(
             np.abs(dmu_deta) < 1e-15,
             np.where(dmu_deta < 0.0, -1e-15, 1e-15),
@@ -856,33 +1237,86 @@ def eta_gradient_norms(
     step, so it cannot answer "is the point we are returning stationary".
     """
     norms: Dict[str, float] = {}
+    use_fast_np = _is_fast_builtin_family(family)
+    y_np = np.asarray(y, dtype=np.float64)
+    fitted_np = {
+        p: np.asarray(v, dtype=np.float64)
+        for p, v in fitted_values.items()
+    }
     for parameter in family.estimable_parameters:
-        if parameter not in fitted_values or parameter not in design_matrices:
+        if parameter not in fitted_np or parameter not in design_matrices:
             continue
         context = {
-            p: np.asarray(v, dtype=np.float64)
-            for p, v in fitted_values.items()
+            p: v
+            for p, v in fitted_np.items()
             if p != parameter
         }
         try:
-            score = np.asarray(
-                family.score_functions[parameter](
-                    y=y,
-                    **{parameter: np.asarray(fitted_values[parameter], np.float64)},
-                    **context,
-                ),
-                dtype=np.float64,
-            )
             eta = np.asarray(linear_predictors.get(parameter), dtype=np.float64)
-            link_deriv = np.asarray(
-                family.link_derivatives[parameter](eta), dtype=np.float64
-            )
+            if use_fast_np:
+                # The fast path takes the *fitted value of this parameter* plus
+                # the dict of the others; passing the whole fitted dict as
+                # ``fitted`` (and dropping ``context``) raises a TypeError that
+                # the handler below used to swallow into a NaN norm, which made
+                # every NO/PO/GA/BI fit report "gradient un-measured".
+                score_h = _fast_np_score_hessian(
+                    family.name,
+                    parameter,
+                    y_np,
+                    fitted_np[parameter],
+                    context,
+                )
+                if score_h is not None:
+                    score = np.asarray(score_h[0], dtype=np.float64)
+                else:
+                    score = np.asarray(
+                        family.score_functions[parameter](
+                            y=y_np,
+                            **{parameter: fitted_np[parameter]},
+                            **context,
+                        ),
+                        dtype=np.float64,
+                    )
+                link_deriv = np.asarray(
+                    _eval_link_deriv_np(
+                        family.links[parameter],
+                        eta,
+                        family.link_derivatives[parameter],
+                    ),
+                    dtype=np.float64,
+                )
+            else:
+                score = np.asarray(
+                    family.score_functions[parameter](
+                        y=y,
+                        **{parameter: fitted_np[parameter]},
+                        **context,
+                    ),
+                    dtype=np.float64,
+                )
+                link_deriv = np.asarray(
+                    family.link_derivatives[parameter](eta), dtype=np.float64
+                )
             X = np.asarray(design_matrices[parameter], dtype=np.float64)
             grad = X.T @ (weights * score * link_deriv)
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - see comment
             # A family whose score cannot be re-evaluated must not make the fit
             # itself fail; report it as un-measured rather than as zero.
+            #
+            # This handler used to hide a broken *call* here (wrong arity, the
+            # fitted dict passed where an array belonged), which NaN'd the
+            # diagnostic for every NO/PO/GA/BI fit without any test noticing.
+            # The broad catch stays so third-party families degrade to NaN, but
+            # the fast-path families now have a finite-norm test of their own
+            # (test_rs_eta_gradient_diagnostic), so this cannot silently recur.
             norms[parameter] = float("nan")
+            logger.debug(
+                "eta_gradient_norms: %s score not re-evaluable: %s: %s",
+                parameter,
+                type(exc).__name__,
+                exc,
+                exc_info=True,
+            )
             continue
         finite = grad[np.isfinite(grad)]
         norms[parameter] = float(np.abs(finite).max()) if finite.size else float("nan")
@@ -1321,11 +1755,9 @@ def rs_fit(
                 smooth_info=param_smooth_info,
             )
             eta_param = param_X @ beta_param + param_offset
-            param_value = np.asarray(
-                family.link_inverses[parameter](
-                    jnp.asarray(eta_param, dtype=jnp.float64)
-                ),
-                dtype=np.float64,
+            param_link = family.links.get(parameter, "identity")
+            param_value = _eval_link_inv_np(
+                param_link, eta_param, family.link_inverses[parameter]
             )
             # Ensure sigma is not too small to avoid numerical issues
             if parameter == "sigma":
@@ -1363,7 +1795,7 @@ def rs_fit(
     # Bernoulli on a raw count.  Kept in one dict so the inner-step-halving
     # deviance below and the per-cycle deviance here cannot drift apart.
     dev_kwargs = {"y": y, **parameter_values, **fixed_parameter_values}
-    g_dev_incr = np.asarray(family.g_dev_inc(**dev_kwargs), dtype=np.float64)
+    g_dev_incr = _eval_deviance_inc(solver_backend, family, dev_kwargs)
     g_dev = np.sum(w * g_dev_incr)
     g_dev_old = g_dev + 1
     timing_split["warm_start"] = float(time.perf_counter() - warm_start_t0)
@@ -1390,6 +1822,10 @@ def rs_fit(
     # Outer loop: iterate until convergence
     iteration = 0
     converged = False
+    prev_coefficients = {
+        k: np.array(v, dtype=np.float64, copy=True)
+        for k, v in coefficients.items()
+    }
     deviance_history = [float(g_dev)]
     # Deliberately NOT seeded with the initial deviance: SEP3's first RS step
     # moves the deviance *up* (107.52 at the start, 141.86 after cycle 1) and
@@ -1419,6 +1855,10 @@ def rs_fit(
     while not _has_converged(g_dev_old, g_dev, tol) and iteration < max_iter:
         iteration += 1
         g_dev_old = g_dev
+        prev_coefficients = {
+            k: np.array(v, dtype=np.float64, copy=True)
+            for k, v in coefficients.items()
+        }
 
         if verbose:
             print(f"\nOuter Iteration {iteration}:")
@@ -1505,7 +1945,7 @@ def rs_fit(
 
         # Compute global deviance
         dev_kwargs = {"y": y, **parameter_values, **fixed_parameter_values}
-        g_dev_incr = np.asarray(family.g_dev_inc(**dev_kwargs), dtype=np.float64)
+        g_dev_incr = _eval_deviance_inc(solver_backend, family, dev_kwargs)
         g_dev = np.sum(w * g_dev_incr)
         deviance_history.append(float(g_dev))
         if np.isfinite(g_dev) and (best_deviance is None or g_dev < best_deviance):
@@ -1795,15 +2235,38 @@ def rs_fit(
     _delta_deviance = float("nan")
     if len(deviance_history) >= 2:
         _delta_deviance = float(deviance_history[-1] - deviance_history[-2])
-    _beta_l2_delta = float("nan")
-    if family.estimable_parameters:
-        _norms = []
+    _beta_l2_delta = 0.0
+    if family.estimable_parameters and iteration > 0:
+        _deltas = []
         for _p in family.estimable_parameters:
-            _coef = np.asarray(coefficients.get(_p, np.array([])), dtype=np.float64)
-            if _coef.size:
-                _norms.append(float(np.linalg.norm(_coef)))
-        if _norms:
-            _beta_l2_delta = float(max(_norms))
+            _cur = np.asarray(coefficients.get(_p, np.array([])), dtype=np.float64)
+            _prv = np.asarray(prev_coefficients.get(_p, np.array([])), dtype=np.float64)
+            if _cur.size and _cur.shape == _prv.shape:
+                _deltas.append(float(np.linalg.norm(_cur - _prv)))
+        if _deltas:
+            _beta_l2_delta = float(max(_deltas))
+    _smooth_penalty_total = 0.0
+    for _p in family.estimable_parameters:
+        _sinfo = smooth_infos.get(_p)
+        _sfits = getattr(_sinfo, "smooth_fits", None) or []
+        if not _sfits:
+            continue
+        _beta_p = np.asarray(coefficients.get(_p, np.array([])), dtype=np.float64)
+        for _sf in _sfits:
+            _lam = float(getattr(_sf, "lambda_", 0.0) or 0.0)
+            if _lam <= 0.0:
+                continue
+            _s_col, _e_col = _sf.basis_columns
+            _b_sub = _beta_p[_s_col:_e_col]
+            _P_mat = np.asarray(_sf.penalty, dtype=np.float64)
+            if (
+                _P_mat.ndim == 2
+                and _P_mat.shape[0] != _b_sub.size
+                and _P_mat.shape[1] == _b_sub.size
+            ):
+                _P_mat = _P_mat.T @ _P_mat
+            _smooth_penalty_total += _lam * float(_b_sub @ (_P_mat @ _b_sub))
+    p_dev = float(g_dev + _smooth_penalty_total)
     _max_abs_score = _phase1_slots_seed["gradient_norm"]
 
     model = GAMLSSModel(
@@ -1858,7 +2321,7 @@ def rs_fit(
             "method_routing": routing_decision,
             "noObs": int(n),
             "G.deviance": g_dev,
-            "P.deviance": g_dev,
+            "P.deviance": p_dev,
             "aic": g_dev + 2.0 * df_fit_val,
             "sbc": g_dev + np.log(max(n, 1)) * df_fit_val,
             "df.residual": float(n - df_fit_val),

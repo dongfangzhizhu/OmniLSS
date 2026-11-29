@@ -306,3 +306,47 @@ def test_no_new_termination_reason_is_introduced():
         reloaded = load_model_json(path)
     assert reloaded.termination_reason == model.termination_reason
     assert reloaded.convergence_status() == model.convergence_status()
+
+# ---------------------------------------------------------------------------
+# The fast NumPy path must actually be measured, not silently NaN'd
+# ---------------------------------------------------------------------------
+
+_FAST_PATH_CASES = {
+    # family -> (data builder, expectation note)
+    "NO": lambda y, x: {"y": y, "x": x},
+    "PO": lambda y, x: {"y": np.round(np.abs(y)), "x": x},
+    "GA": lambda y, x: {"y": y, "x": x},
+    "BI": lambda y, x: {"y": np.round(np.abs(y)) % 4, "x": x, "bd": np.full(y.shape, 5.0)},
+}
+
+
+@pytest.mark.parametrize("family_name", sorted(_FAST_PATH_CASES))
+def test_fast_path_families_report_a_finite_eta_gradient(family_name):
+    """``_FAST_NP_FAMILIES`` bypasses ``family.score_functions``.
+
+    The diagnostic used to call ``_fast_np_score_hessian`` with the wrong arity
+    and ``_eval_link_deriv_np`` with the family object in place of the link
+    name.  Both raised inside the per-parameter ``try`` and were swallowed into
+    ``nan``, so every NO/PO/GA/BI fit reported "gradient un-measured" while the
+    fit itself looked healthy.  NaN is only acceptable for a family that
+    genuinely cannot re-evaluate its score.
+    """
+    from omnilss.algorithms.rs_algorithm import _FAST_NP_FAMILIES
+
+    assert family_name in _FAST_NP_FAMILIES
+
+    y, x = _positive_data()
+    data = _FAST_PATH_CASES[family_name](y, x)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = gamlss(
+            "y ~ x", family=family_name, data=data, sigma_formula="~1", method="RS"
+        )
+
+    norms = _slot_norms(model)
+    assert norms, "no per-parameter norms were published"
+    missing = [param for param, value in norms.items() if not np.isfinite(value)]
+    assert not missing, (
+        f"{family_name}: eta gradient not measurable for {missing} -- the fast "
+        f"path raised and the error was swallowed; all norms: {norms}"
+    )

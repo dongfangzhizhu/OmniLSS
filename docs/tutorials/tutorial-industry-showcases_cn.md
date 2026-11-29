@@ -1,5 +1,7 @@
 # 垂直行业实战样板（精算定价、临床生长曲线与新能源面板预测）
 
+[English version](tutorial-industry-showcases.md)
+
 本指南介绍位于 `examples/` 下的两个端到端垂直行业可运行样板，展示如何将传统 GAMLSS 可解释统计建模（Phase 0/1）与 OmniLSS 的 JAX 批量面板、Wide & Deep 与贝叶斯引擎（Phase 2）串联落地。
 
 ---

@@ -28,57 +28,45 @@ def test_grpc_batch_cg_smooth_error_is_structured():
     assert error["code"] == "smooth_terms_unsupported_for_method"
 
 
-def _load_server_module():
-    """Import ``omnilss-server/main.py`` for the HTTP helper assertions.
-
-    ``main.py`` uses ``from __future__ import annotations``, so pydantic sees
-    its field annotations as strings.  Under ``spec_from_file_location`` the
-    freshly created module namespace is not the one pydantic resolves names
-    against, and instantiating ``FitRequest`` fails with
-    "not fully defined; you should define ``Any``".  A normal import (how the
-    service actually runs) has no such problem, so this is a test-harness
-    artefact rather than a service defect -- hence the explicit
-    ``model_rebuild()`` instead of editing the service source.
-    """
-    import importlib.util
-    import sys
-    from pathlib import Path
-
-    path = Path(__file__).resolve().parents[2] / "omnilss-server" / "main.py"
-    server_dir = str(path.parent)
-    if server_dir not in sys.path:
-        sys.path.insert(0, server_dir)
-    spec = importlib.util.spec_from_file_location("omnilss_server_main", path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    # Resolve the stringified annotations against the module's own globals.
-    # Under ``spec_from_file_location`` pydantic cannot infer that namespace,
-    # so ``Any`` (imported at main.py top level) must be handed over explicitly.
-    module.FitRequest.model_rebuild(
-        _types_namespace=vars(module),
-    )
-    return module
-
-
 def test_http_helper_rejects_cg_smooth_structured():
+    """The HTTP tier must reject CG + smooth terms with a structured 400.
+
+    The standalone ``_reject_unsupported_smooth_method`` helper that
+    ``omnilss-server/main.py`` used to expose is gone: the Stage-3A
+    consolidation moved the guard inside the ``/distributions/select`` handler
+    of ``omnilss.api.http.fastapi_server``.  Driving the registered handler is
+    therefore the only assertion that still tests the deployed path.
+    """
     pytest.importorskip("fastapi")
-    module = _load_server_module()
-    FitRequest, _reject_unsupported_smooth_method = module.FitRequest, module._reject_unsupported_smooth_method
     from fastapi import HTTPException
+
+    from omnilss.api.http.fastapi_server import DistributionSelectRequest, create_app
+
+    app = create_app(auth_dependency=lambda: None)
+    handler = app._omnilss_handlers["distributions_select"]
+
     with pytest.raises(HTTPException) as caught:
-        _reject_unsupported_smooth_method(FitRequest(
-            formula="y ~ x", family="NO", data={"y":[1.],"x":[0.]},
-            nu_formula="~ s(x)", method="CG"))
+        handler(
+            DistributionSelectRequest(
+                formula="y ~ x",
+                data={"y": [1.0], "x": [0.0]},
+                candidate_families=["NO"],
+                sigma_formula="~ s(x)",
+                method="CG",
+            ),
+            None,
+        )
     assert caught.value.status_code == 400
     assert caught.value.detail["code"] == "smooth_terms_unsupported_for_method"
+    assert caught.value.detail["method"] == "CG"
 
 
 def test_server_fit_request_instantiates_under_normal_import():
     """The same model must work through a plain import (the deployed path).
 
-    Guards the diagnosis above: if this ever fails, the service itself broke
-    and the ``model_rebuild()`` in ``_load_server_module`` would be masking it.
+    Guards the delegator: ``main.py`` re-exports ``FitRequest`` from
+    ``omnilss.api.http.fastapi_server``.  If this fails, the consolidation broke
+    the entry point rather than the test harness.
     """
     pytest.importorskip("fastapi")
     import importlib

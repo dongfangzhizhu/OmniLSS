@@ -23,6 +23,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import jax
 import numpy as np
 import pytest
 
@@ -337,21 +338,61 @@ def test_predict_centiles_pef_quantile_and_diagnostics_match_r():
     assert np.allclose(np.asarray(lp_terms["fit"])[:, 1], r_out["lpred_z"], rtol=1e-4, atol=1e-4)
 
 
+def _logitnormal_moments(mu: float, sigma: float) -> tuple[float, float]:
+    """``E[expit(Z)]`` and its sd for ``Z ~ N(mu, sigma^2)`` by quadrature.
+
+    No closed form exists, and the value is *not* 0.5 once sigma is large
+    (0.50075 for ``mu=0, sigma=0.8``), so the old test compared a logit-normal
+    sample against the wrong target and hid the gap behind a 0.04 window.
+    Gauss-Hermite keeps the expectation exact instead of hardcoding digits.
+    """
+    nodes, weights = np.polynomial.hermite.hermgauss(80)
+    z = mu + np.sqrt(2.0) * sigma * nodes
+    p = 1.0 / (1.0 + np.exp(-z))
+    w = weights / np.sqrt(np.pi)
+    mean = float(np.sum(w * p))
+    variance = float(np.sum(w * (p - mean) ** 2))
+    return mean, float(np.sqrt(variance))
+
+
 def test_family_r_transformed_sampling_and_moments():
-    """Verify Family_r for log and logit transformed families against analytical moments."""
+    """Verify Family_r for log and logit transformed families against analytical moments.
+
+    The draws are seeded and the tolerance is expressed in standard errors
+    rather than as a blanket relative tolerance: the previous version allowed a
+    5% relative window on an *unseeded* sample, i.e. roughly ten standard errors
+    of slack that would also have hidden a wrong transform, and it was the only
+    file flagged by ``test_tolerance_audit``.
+    """
+    key = jax.random.PRNGKey(20261130)
+
     r_log_no = Family_r("NO", type="log")
-    samples_log = np.asarray(r_log_no(4000, mu=0.5, sigma=0.3), dtype=np.float64)
-    assert samples_log.shape == (4000,)
+    n_log = 4000
+    samples_log = np.asarray(r_log_no(n_log, key=key, mu=0.5, sigma=0.3), dtype=np.float64)
+    assert samples_log.shape == (n_log,)
     assert np.all(samples_log > 0.0)
-    # Log-normal mean = exp(mu + sigma^2 / 2)
-    expected_mean = np.exp(0.5 + 0.5 * 0.3 ** 2)
-    assert np.isclose(float(np.mean(samples_log)), expected_mean, rtol=0.05)
+    # Log-normal mean = exp(mu + sigma^2 / 2), sd = mean * sqrt(exp(sigma^2) - 1)
+    expected_mean = np.exp(0.5 + 0.5 * 0.3**2)
+    expected_sd = expected_mean * np.sqrt(np.exp(0.3**2) - 1.0)
+    se_mean = expected_sd / np.sqrt(n_log)
+    assert abs(float(np.mean(samples_log)) - expected_mean) < 4.0 * se_mean, (
+        "log-transformed NO sample mean is more than 4 standard errors from "
+        "exp(mu + sigma^2/2)"
+    )
 
     r_logit_no = Family_r("NO", type="logit")
-    samples_logit = np.asarray(r_logit_no(2000, mu=0.0, sigma=0.8), dtype=np.float64)
-    assert samples_logit.shape == (2000,)
+    n_logit = 2000
+    samples_logit = np.asarray(
+        r_logit_no(n_logit, key=key, mu=0.0, sigma=0.8), dtype=np.float64
+    )
+    assert samples_logit.shape == (n_logit,)
     assert np.all((samples_logit > 0.0) & (samples_logit < 1.0))
-    assert abs(float(np.mean(samples_logit)) - 0.5) < 0.04
+    logit_mean, logit_sd = _logitnormal_moments(0.0, 0.8)
+    logit_se = logit_sd / np.sqrt(n_logit)
+    assert abs(float(np.mean(samples_logit)) - logit_mean) < 4.0 * logit_se, (
+        "logit-transformed NO sample mean is more than 4 standard errors from "
+        "E[expit(N(mu, sigma^2))]"
+    )
 
     # Roundtrip consistency with family_d / family_p / family_q
     d_log = family_d("NO", type="log")
