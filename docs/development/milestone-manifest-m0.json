@@ -81,7 +81,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-11-30T22:11:07Z",
+  "generated_at_utc": "2026-11-30T22:13:29Z",
   "milestone": "M0",
   "notes": "M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.",
   "pinned_expected": {
@@ -125,7 +125,7 @@
   },
   "source": {
     "branch": "main",
-    "commit": "88c507aeb2aa3567f721e01e772bc17ad178dace",
+    "commit": "df28d6eabfa06404aba9e03b33ac0617baea0436",
     "dirty": true
   },
   "tolerances": {
