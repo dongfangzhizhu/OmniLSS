@@ -20,7 +20,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import jax.numpy as jnp
 import numpy as np
 
 _PARAMETERS = ("mu", "sigma", "nu", "tau")
@@ -70,7 +69,9 @@ def smooth_term_edf(obj: Any, parameter: str = "mu") -> dict[str, float]:
         if iter_arr.shape == weight_vector.shape and np.all(np.isfinite(iter_arr)):
             weight_vector = weight_vector * np.maximum(iter_arr, 0.0)
 
-    has_columns = all(getattr(entry, "basis_columns", None) is not None for entry in fits)
+    has_columns = all(
+        getattr(entry, "basis_columns", None) is not None for entry in fits
+    )
     if not has_columns:
         return {
             str(getattr(entry, "variable", index)): float(getattr(entry, "edf", 0.0))

@@ -835,7 +835,9 @@ def _initial_sigma(
     custom_map = _custom_init_map(family, y)
     eps = np.finfo(np.float64).eps
     if custom_map is not None and "sigma" in custom_map:
-        return max(float(np.mean(np.asarray(custom_map["sigma"], dtype=np.float64))), eps)
+        return max(
+            float(np.mean(np.asarray(custom_map["sigma"], dtype=np.float64))), eps
+        )
     if getattr(family, "log_prob_fn", None) is not None:
         rss = float(np.sqrt(np.sum(w * np.square(y - mu)) / np.sum(w)))
         y_sd = float(np.std(y, ddof=1)) if y.size > 1 else rss

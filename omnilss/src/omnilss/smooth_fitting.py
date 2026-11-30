@@ -22,7 +22,7 @@ from .smoother_admission import (
     check_smoother_admission,
 )
 from .smoothers.pb import fit_pspline
-from .smoothers.penalties import _edf_numpy, effective_df, find_lambda_for_df, penalty_matrix
+from .smoothers.penalties import _edf_numpy
 
 
 @dataclass
@@ -380,7 +380,9 @@ def build_smooth_design(
                 sel_method_re = "fixed_lambda"
             elif smooth_term.df is not None:
                 target_df_re = float(
-                    np.clip(float(smooth_term.df), 0.5, max(float(n_groups) - 1e-3, 0.5))
+                    np.clip(
+                        float(smooth_term.df), 0.5, max(float(n_groups) - 1e-3, 0.5)
+                    )
                 )
                 lambda_re = float(
                     find_lambda_for_df(
@@ -445,9 +447,11 @@ def build_smooth_design(
             n_cols_c = int(Z.shape[1])
             custom_state = dict(info.get("custom_state") or {})
             P_custom = np.asarray(
-                info.get("penalty")
-                if info.get("penalty") is not None
-                else custom_spec.build_penalty(n_cols_c, custom_state),
+                (
+                    info.get("penalty")
+                    if info.get("penalty") is not None
+                    else custom_spec.build_penalty(n_cols_c, custom_state)
+                ),
                 dtype=np.float64,
             )
             target_df_c: Optional[float] = None
@@ -458,7 +462,9 @@ def build_smooth_design(
                 sel_method_c = "fixed_lambda"
             elif smooth_term.df is not None:
                 target_df_c = float(
-                    np.clip(float(smooth_term.df), 0.5, max(float(n_cols_c) - 1e-3, 0.5))
+                    np.clip(
+                        float(smooth_term.df), 0.5, max(float(n_cols_c) - 1e-3, 0.5)
+                    )
                 )
                 lambda_c = float(
                     find_lambda_for_df(
@@ -472,7 +478,11 @@ def build_smooth_design(
                 sel_method_c = "fixed_df"
             else:
                 lambda_origin_c = "method_selected"
-                req = fit_method if fit_method in {"GCV", "REML", "ML"} else custom_spec.default_method
+                req = (
+                    fit_method
+                    if fit_method in {"GCV", "REML", "ML"}
+                    else custom_spec.default_method
+                )
                 sel_method_c = str(req).upper()
                 try:
                     if sel_method_c == "GCV":
@@ -595,11 +605,15 @@ def _penalized_wls_numpy(
     b = Xw.T @ (z_np * sqrt_w)
 
     try:
-        c, low = sp_linalg.cho_factor(A + np.eye(p) * 1e-10, lower=True, check_finite=False)
+        c, low = sp_linalg.cho_factor(
+            A + np.eye(p) * 1e-10, lower=True, check_finite=False
+        )
         beta_np = sp_linalg.cho_solve((c, low), b, check_finite=False)
     except sp_linalg.LinAlgError:
         try:
-            beta_np = sp_linalg.solve(A + np.eye(p) * 1e-10, b, assume_a="pos", check_finite=False)
+            beta_np = sp_linalg.solve(
+                A + np.eye(p) * 1e-10, b, assume_a="pos", check_finite=False
+            )
         except sp_linalg.LinAlgError:
             beta_np = sp_linalg.lstsq(A, b)[0]
 
@@ -803,7 +817,9 @@ def update_smooth_lambdas(
                     from .smoothers.penalties import find_lambda_for_df
 
                     lambda_new = float(
-                        find_lambda_for_df(X_smooth, P_sq, float(smooth.target_df), w_eff)
+                        find_lambda_for_df(
+                            X_smooth, P_sq, float(smooth.target_df), w_eff
+                        )
                     )
                     edf_new = _edf_numpy(X_smooth, P_sq, lambda_new, w_eff)
                     if not (np.isfinite(lambda_new) and np.isfinite(edf_new)):
@@ -859,12 +875,16 @@ def update_smooth_lambdas(
             # ML / Fellner-Schall update: lambda = sigma^2 / tau^2
             n_eff = max(int(np.count_nonzero(w_eff > 0)), 1)
 
-            sig2 = float(np.sum(w_eff * (residuals**2))) / max(float(n_eff) - smooth.edf, 1.0)
+            sig2 = float(np.sum(w_eff * (residuals**2))) / max(
+                float(n_eff) - smooth.edf, 1.0
+            )
             sig2 = max(sig2, 1e-10)
 
             eig_P = np.linalg.eigvalsh(P_sq)
             largest_P = float(np.max(np.abs(eig_P))) if eig_P.size else 0.0
-            rank_P = int(np.count_nonzero(eig_P > largest_P * 1e-10)) if largest_P > 0 else 0
+            rank_P = (
+                int(np.count_nonzero(eig_P > largest_P * 1e-10)) if largest_P > 0 else 0
+            )
             fallback_order = int(smooth.order) if smooth.order is not None else 2
             null_dim = max(ncols - rank_P, 0) if rank_P > 0 else fallback_order
 
@@ -1124,7 +1144,12 @@ def compute_joint_smooth_edf(
         ncols = end - start
         smooth_col_indices.update(range(start, end))
         smoother_kind = smooth.basis_smoother or smooth.smoother
-        if smoother_kind == "cs" and ncols == 1 and smooth.edf is not None and np.isfinite(smooth.edf):
+        if (
+            smoother_kind == "cs"
+            and ncols == 1
+            and smooth.edf is not None
+            and np.isfinite(smooth.edf)
+        ):
             cs_edfs[idx] = float(smooth.edf)
             continue
         P_sq = _as_square_penalty(smooth.penalty, ncols)
@@ -1138,9 +1163,11 @@ def compute_joint_smooth_edf(
     lin_cols = [idx for idx in range(p_total) if idx not in smooth_col_indices]
     if cs_edfs and not sm_matrices:
         per_term = [
-            max(cs_edfs[idx] - (1.0 if lin_cols else 0.0), 1.0)
-            if idx in cs_edfs
-            else 0.0
+            (
+                max(cs_edfs[idx] - (1.0 if lin_cols else 0.0), 1.0)
+                if idx in cs_edfs
+                else 0.0
+            )
             for idx in range(len(smooth_fits))
         ]
         return float(sum(per_term)), per_term
@@ -1171,9 +1198,11 @@ def compute_joint_smooth_edf(
     max_eig = float(np.max(eigvals)) if eigvals.size else 0.0
     if max_eig <= 0.0:
         per_term = [
-            max(cs_edfs[idx] - (1.0 if lin_cols else 0.0), 1.0)
-            if idx in cs_edfs
-            else 0.0
+            (
+                max(cs_edfs[idx] - (1.0 if lin_cols else 0.0), 1.0)
+                if idx in cs_edfs
+                else 0.0
+            )
             for idx in range(len(smooth_fits))
         ]
         return float(sum(per_term)), per_term

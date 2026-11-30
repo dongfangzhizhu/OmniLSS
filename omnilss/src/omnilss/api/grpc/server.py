@@ -144,7 +144,11 @@ class _ModelRegistry:
         self._paths: dict[str, tuple[Path, float]] = {}
         self._max_models_per_tenant = max(
             1,
-            int(os.getenv("OMNILSS_MAX_MODELS_PER_TENANT", str(self.MAX_MODELS_PER_TENANT))),
+            int(
+                os.getenv(
+                    "OMNILSS_MAX_MODELS_PER_TENANT", str(self.MAX_MODELS_PER_TENANT)
+                )
+            ),
         )
         env_store = os.getenv("OMNILSS_MODEL_STORE_DIR")
         if MODEL_STORE != _INITIAL_MODEL_STORE:
@@ -1006,11 +1010,17 @@ def create_service():
                         arr = np.asarray(fitted[p], dtype=np.float64).reshape(-1)
                         if arr.size > 0:
                             param_arrays[p] = arr
-                            n_fit = int(arr.size) if n_fit is None else min(n_fit, int(arr.size))
+                            n_fit = (
+                                int(arr.size)
+                                if n_fit is None
+                                else min(n_fit, int(arr.size))
+                            )
 
                 if param_arrays and n_fit and n_fit > 0:
                     obs_idx = rng.integers(0, n_fit, size=n)
-                    sampled_params = {p: arr[obs_idx] for p, arr in param_arrays.items()}
+                    sampled_params = {
+                        p: arr[obs_idx] for p, arr in param_arrays.items()
+                    }
                 else:
                     sampled_params = {}
 
@@ -1059,7 +1069,10 @@ def create_service():
                             float(
                                 q_fn(
                                     float(u[i]),
-                                    **{p: float(v[i]) for p, v in sampled_params.items()},
+                                    **{
+                                        p: float(v[i])
+                                        for p, v in sampled_params.items()
+                                    },
                                 )
                             )
                             for i in range(n)

@@ -675,7 +675,6 @@ def _compute_fitted_values(
     return fitted
 
 
-
 def _update_params(
     params: Dict[str, jnp.ndarray], delta: jnp.ndarray, step_size: float
 ) -> Dict[str, jnp.ndarray]:

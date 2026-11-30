@@ -38,7 +38,7 @@ from __future__ import annotations
 from collections import OrderedDict
 import math
 import threading
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -569,7 +569,12 @@ def _get_compiled_rs_kernel(
                 return jax.lax.cond(
                     outer_rev,
                     lambda _: (params, etas, g_dev, jnp.array(True)),
-                    lambda _: (halved_params, halved_etas, halved_gdev, jnp.array(False)),
+                    lambda _: (
+                        halved_params,
+                        halved_etas,
+                        halved_gdev,
+                        jnp.array(False),
+                    ),
                     operand=None,
                 )
 
@@ -581,7 +586,9 @@ def _get_compiled_rs_kernel(
             )
 
             failed = jnp.logical_not(jnp.isfinite(final_gdev))
-            step_stagnated = jnp.logical_or(jnp.logical_not(any_accepted), outer_reverted)
+            step_stagnated = jnp.logical_or(
+                jnp.logical_not(any_accepted), outer_reverted
+            )
             return (
                 final_params,
                 final_etas,
@@ -735,7 +742,9 @@ def _get_compiled_penalized_rs_kernel(
                 old_params_k = new_params
                 old_etas_k = new_etas
                 old_betas_k = new_betas
-                old_pdev_k = compute_gdev(old_params_k) + compute_penalty_quad(old_betas_k)
+                old_pdev_k = compute_gdev(old_params_k) + compute_penalty_quad(
+                    old_betas_k
+                )
 
                 eta_k_new, candidate_params, beta_k_new = _irls_step_penalized_inline(
                     y=y,
@@ -824,19 +833,35 @@ def _get_compiled_penalized_rs_kernel(
                 return jax.lax.cond(
                     outer_rev,
                     lambda _: (params, etas, betas, p_dev, jnp.array(True)),
-                    lambda _: (halved_params, halved_etas, halved_betas, halved_pdev, jnp.array(False)),
+                    lambda _: (
+                        halved_params,
+                        halved_etas,
+                        halved_betas,
+                        halved_pdev,
+                        jnp.array(False),
+                    ),
                     operand=None,
                 )
 
-            final_params, final_etas, final_betas, final_pdev, outer_reverted = jax.lax.cond(
-                new_pdev > p_dev + 1e-6,
-                halve_step,
-                lambda _: (new_params, new_etas, new_betas, new_pdev, jnp.array(False)),
-                operand=None,
+            final_params, final_etas, final_betas, final_pdev, outer_reverted = (
+                jax.lax.cond(
+                    new_pdev > p_dev + 1e-6,
+                    halve_step,
+                    lambda _: (
+                        new_params,
+                        new_etas,
+                        new_betas,
+                        new_pdev,
+                        jnp.array(False),
+                    ),
+                    operand=None,
+                )
             )
 
             failed = jnp.logical_not(jnp.isfinite(final_pdev))
-            step_stagnated = jnp.logical_or(jnp.logical_not(any_accepted), outer_reverted)
+            step_stagnated = jnp.logical_or(
+                jnp.logical_not(any_accepted), outer_reverted
+            )
             return (
                 final_params,
                 final_etas,
@@ -900,7 +925,9 @@ def _get_compiled_penalized_rs_kernel(
             eta_clip_ratio,
         )
 
-    _lru_cache_put(_COMPILED_PENALIZED_RS_KERNELS, _KERNEL_CACHE_LOCK, key, _penalized_kernel)
+    _lru_cache_put(
+        _COMPILED_PENALIZED_RS_KERNELS, _KERNEL_CACHE_LOCK, key, _penalized_kernel
+    )
     return _penalized_kernel
 
 
@@ -1231,12 +1258,17 @@ def _get_compiled_auto_lambda_kernel(
 
     @jax.jit
     def _auto_lam_kernel(
-        y, Xs, base_Ps, init_lambdas, init_params, init_etas, obs_weights, tol_arr, lam_tol_arr
+        y,
+        Xs,
+        base_Ps,
+        init_lambdas,
+        init_params,
+        init_etas,
+        obs_weights,
+        tol_arr,
+        lam_tol_arr,
     ):
         w_pos = jnp.maximum(obs_weights, 0.0)
-        init_betas = tuple(
-            jnp.zeros((Xs[k].shape[1],), dtype=jnp.float64) for k in range(n_params)
-        )
 
         # Initial RS solve at init_lambdas so outer loop starts on the IRLS manifold
         init_Ps = tuple(
@@ -1280,7 +1312,9 @@ def _get_compiled_auto_lambda_kernel(
             )
 
         def body_fn(st):
-            lambdas, params, etas, betas, _g, _pd, _edf, tot_it, lam_it, _lc, _c, _f = st
+            lambdas, params, etas, betas, _g, _pd, _edf, tot_it, lam_it, _lc, _c, _f = (
+                st
+            )
             Ps_cur = tuple(
                 (lambdas[k] if slice_meta[k][0] else 0.0) * base_Ps[k]
                 for k in range(n_params)
@@ -1307,12 +1341,17 @@ def _get_compiled_auto_lambda_kernel(
                 XtWX_k = (Xs[k] * W_k[:, None]).T @ Xs[k]
                 A_k = XtWX_k + Ps_cur[k] + 1e-8 * jnp.eye(p_k, dtype=jnp.float64)
                 hat_k = jnp.linalg.solve(A_k, XtWX_k)
-                edf_k = jnp.clip(jnp.trace(hat_k[s_col:e_col, s_col:e_col]), 0.0, float(e_col - s_col))
+                edf_k = jnp.clip(
+                    jnp.trace(hat_k[s_col:e_col, s_col:e_col]),
+                    0.0,
+                    float(e_col - s_col),
+                )
 
                 resid_k = z_k - etas[k]
                 n_eff_k = jnp.maximum(jnp.sum(W_k > 0.0), 1.0)
                 sig2_k = jnp.maximum(
-                    jnp.sum(W_k * jnp.square(resid_k)) / jnp.maximum(n_eff_k - edf_k, 1.0),
+                    jnp.sum(W_k * jnp.square(resid_k))
+                    / jnp.maximum(n_eff_k - edf_k, 1.0),
                     1e-10,
                 )
                 pen_quad_k = jnp.maximum(betas[k] @ (base_Ps[k] @ betas[k]), 0.0)
@@ -1322,7 +1361,9 @@ def _get_compiled_auto_lambda_kernel(
                 )
                 lam_next_k = jnp.clip(sig2_k / tau2_k, 1e-7, 1e7)
                 lam_next_k = jnp.where(jnp.isfinite(lam_next_k), lam_next_k, lambdas[k])
-                dlog_k = jnp.abs(jnp.log(lam_next_k) - jnp.log(jnp.maximum(lambdas[k], 1e-12)))
+                dlog_k = jnp.abs(
+                    jnp.log(lam_next_k) - jnp.log(jnp.maximum(lambdas[k], 1e-12))
+                )
                 max_dlog = jnp.maximum(max_dlog, dlog_k)
                 new_lam_list.append(lam_next_k)
 
@@ -1331,8 +1372,8 @@ def _get_compiled_auto_lambda_kernel(
                 (next_lambdas[k] if slice_meta[k][0] else 0.0) * base_Ps[k]
                 for k in range(n_params)
             )
-            p_n, e_n, b_n, g_n, pd_n, edf_n, it_n, failed_n, conv_n, _clip_n = pen_kernel(
-                y, Xs, Ps_next, params, etas, w_pos, tol_arr
+            p_n, e_n, b_n, g_n, pd_n, edf_n, it_n, failed_n, conv_n, _clip_n = (
+                pen_kernel(y, Xs, Ps_next, params, etas, w_pos, tol_arr)
             )
             lam_conv = max_dlog <= lam_tol_arr
             return (
@@ -1352,7 +1393,9 @@ def _get_compiled_auto_lambda_kernel(
 
         return jax.lax.while_loop(cond_fn, body_fn, init_state)
 
-    _lru_cache_put(_COMPILED_AUTO_LAMBDA_KERNELS, _KERNEL_CACHE_LOCK, key, _auto_lam_kernel)
+    _lru_cache_put(
+        _COMPILED_AUTO_LAMBDA_KERNELS, _KERNEL_CACHE_LOCK, key, _auto_lam_kernel
+    )
     return _auto_lam_kernel
 
 
@@ -1383,7 +1426,11 @@ def jax_rs_fit_penalized_auto_lambda(
     meta_list: list[tuple[bool, int, int, int]] = []
     for k in range(n_params):
         p_k = int(Xs_jax[k].shape[1])
-        if smooth_slices is not None and k < len(smooth_slices) and smooth_slices[k] is not None:
+        if (
+            smooth_slices is not None
+            and k < len(smooth_slices)
+            and smooth_slices[k] is not None
+        ):
             s_col, e_col, ndim = smooth_slices[k]
             meta_list.append((True, int(s_col), int(e_col), int(ndim)))
         else:
@@ -1392,7 +1439,9 @@ def jax_rs_fit_penalized_auto_lambda(
             if active_k:
                 eig_P = np.linalg.eigvalsh(0.5 * (P_np + P_np.T))
                 largest = float(np.max(np.abs(eig_P))) if eig_P.size else 0.0
-                rank_P = int(np.count_nonzero(eig_P > largest * 1e-10)) if largest > 0 else 0
+                rank_P = (
+                    int(np.count_nonzero(eig_P > largest * 1e-10)) if largest > 0 else 0
+                )
                 ndim = max(p_k - rank_P, 0)
             else:
                 ndim = 0

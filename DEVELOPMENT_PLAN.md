@@ -1034,7 +1034,7 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   CI run 45278253640 Group C success；同轮 Group B 的 R1a lock 安装步骤也 success。
 - [ ] **E11/E12/E13**：三篇发布教程、CPU 基线、发版仍未开始。
 
-## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.321）
+## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.322）
 
 按 `docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md` 推进 Stage 3A/3B，同时全量复测未提交工作区
 （101 删除 / 90 修改 / 32 新增）。以下每条都带实测数字，未验证项单列在末尾。
@@ -1164,22 +1164,27 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   整个 `test_http_server.py` 12/12、连续 10 次重复 10/10 全过 → 判为**负载相关的
   Windows socket flake**，不是回归；**不改超时、不加重试**，保持门禁严格，
   并把现象登记在此，避免下次误判成「本来就过」或「永久失败」。
-- [ ] **新发现：格式门禁不可能通过（需单项决策，未动）**：
-  `release.yml` 的 `Lint / type gate` 是 fail-closed，里面 `black --check src/omnilss/` 无
-  `continue-on-error`；而实测 **42 个文件不合 black 默认 88 列**（`black 26.10.1`）。
-  同时 `omnilss/pyproject.toml` 只声明了 `[tool.ruff] line-length = 100`，**没有 `[tool.black]`**，
-  两套标准并存：代码主体是 88 列格式，近期新写的文件按 100 列，所以换成 100 列再查会变成
-  **202 个文件**要重排（`ruff format` 同样 202）。即 `ci.yml` 的 lint job 一直是红的，
-  只因它有 `continue-on-error: true` 才没暴露。处置建议（择一，需单独提交）：
-  ① 加 `[tool.black] line-length = 100` + 一次性 `black src/` 全量重排（大 diff，且要防
-  源码字符串断言类测试被打断，例如 `test_dos_limits` 断言 `"_send_json_error(send, 413"`）；
-  ② 把 `ruff format --check` 定为唯一格式门禁、移除 black。**本次不动**，因为全量重排会
-  覆盖工件里的 `python_source_commit` 并让「哪些是本次功能改动」不可读。
+- [x] **D2.322 格式门禁统一到 black 88 列，ruff E/W/F 净空（用户定向决策：选 88）**：
+  背景：`release.yml` 的 `Lint / type gate` 是 fail-closed，`black --check src/omnilss/`
+  实测 42 文件红；`omnilss/pyproject.toml` 只有 `[tool.ruff] line-length=100`、没有
+  `[tool.black]`，按 100 列则 202 文件红（`ruff format` 同数）。代码主体本来就是 88 列，
+  所以取 88（与 black 默认一致）为唯一格式标准，不新增 `[tool.black]` 配置。
+  - `black src/omnilss/` 重排 42 个文件；`black --check` 与 `ruff check --select E,W,F
+    --ignore E501` 均全绿。
+  - ruff 原有的 27 处 E/W/F 也一并净空（不止格式）：
+    `Any`/`Sequence` 补 typing 导入；`_solve_cs_backfitting` 的 `coef` 显式初始化为
+    `None`（原代码靠 `iteration > 0` 才隐式存在，是潜在 NameError 路径）；4 处
+    lambda 赋值改 `def`（保留默认参数绑定）；`jax_family_specs` 的延迟旗舰导入加
+    `# noqa: E402` 并写明循环依赖理由；清掉 7 处未使用导入与 4 处未使用局部变量。
+    删除前逐个核过：没有外部 re-export 消费者（`smooth_fitting` 的 3 个 penalties
+    符号、`pb.bspline_design_matrix` 均无人 import）。
+  - 回归：lint 改动涉及的 20 个模块测试 **543 passed / 5 skipped**；源码文本断言与
+    门禁相关 12 文件 **121 passed**，仅 2 例因工件 `python_source_commit` 未重生而 stale
+    （按链重生后复验）。`test_dos_limits` 的源码字符串断言未被重排打断。
 - [ ] **等环境 / 未完成**：
   - **P6 GPU parity 仍未验证**：`docs/development/p6-gpu-parity-2026-11-21.json` 是 CPU 生成，
     `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。
   - **Stage 3A 净室拆分未落地**（见 D2.315），这是许可证路径的前置。
-  - **格式门禁标准未统一**（见上条，42 文件 / 202 文件两种口径）。
   - **`omnilss-server/Dockerfile` 基础镜像 SHA256 摘要未固定**（Week 19–21 原计划项）：
     当前只有注释 `# FROM python:3.11-slim@sha256:<digest>`，实际仍是浮动 tag。
     本机无 docker CLI、容器 registry 请求被沙箱拦截（无具体资源返回，未重试），

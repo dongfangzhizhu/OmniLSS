@@ -45,7 +45,9 @@ def _significance_code(pval: float) -> str:
     return ""
 
 
-def _resolve_coefficient_names(object: GAMLSSModel, parameter: str, count: int) -> list[str]:
+def _resolve_coefficient_names(
+    object: GAMLSSModel, parameter: str, count: int
+) -> list[str]:
     """Resolve readable coefficient labels without breaking schema contracts."""
     if count <= 0:
         return []
@@ -70,7 +72,9 @@ def _resolve_coefficient_names(object: GAMLSSModel, parameter: str, count: int) 
     has_intercept = bool(param_schema.get("has_intercept", True))
     if has_intercept:
         names.append("(Intercept)")
-    raw_labels = list((getattr(object, "terms", {}) or {}).get(parameter, {}).get("term_labels") or [])
+    raw_labels = list(
+        (getattr(object, "terms", {}) or {}).get(parameter, {}).get("term_labels") or []
+    )
     names.extend(str(lbl) for lbl in raw_labels)
 
     if smooth_fits:
@@ -179,11 +183,7 @@ class SummaryResult:
                 )
                 if pval is not None and np.isfinite(pval[idx]):
                     p_num = float(pval[idx])
-                    p_str = (
-                        f"{'< 2e-16':>11}"
-                        if p_num < 2e-16
-                        else f"{p_num:11.4g}"
-                    )
+                    p_str = f"{'< 2e-16':>11}" if p_num < 2e-16 else f"{p_num:11.4g}"
                     sig = _significance_code(p_num)
                 else:
                     p_str = f"{'NA':>11}"
@@ -192,7 +192,9 @@ class SummaryResult:
                     f"  {term:<22} {float(est[idx]):11.5g} {se_str} {t_str} {p_str} {sig}".rstrip()
                 )
             if est.size > max_rows:
-                lines.append(f"  ... ({est.size - max_rows} more basis/group coefficients omitted)")
+                lines.append(
+                    f"  ... ({est.size - max_rows} more basis/group coefficients omitted)"
+                )
             lines.append("")
 
         lines.append("-" * 74)

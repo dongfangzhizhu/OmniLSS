@@ -198,7 +198,10 @@ def register(name: str, factory: Resolver | FamilyDefinition) -> None:
     """
     if isinstance(factory, FamilyDefinition):
         instance = factory
-        factory = lambda inst=instance: inst
+
+        def factory(inst=instance):
+            return inst
+
     elif not callable(factory):
         raise TypeError("factory must be callable or a FamilyDefinition instance")
     _REGISTRY[str(name).upper()] = factory

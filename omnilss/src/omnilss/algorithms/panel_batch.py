@@ -23,7 +23,12 @@ from ..distributions import resolve_family
 from ..formula_parser import parse_formula
 from ..smoother_admission import check_smoother_admission
 from ..smoothers.penalties import penalty_matrix
-from .jax_family_specs import FamilyJAXSpec, family_to_jax_spec, get_jax_spec, supported_families
+from .jax_family_specs import (
+    FamilyJAXSpec,
+    family_to_jax_spec,
+    get_jax_spec,
+    supported_families,
+)
 from .jax_rs_batch import (
     DEFAULT_BUCKETS,
     BucketedBatchStats,
@@ -119,9 +124,10 @@ def _resolve_panel_family_spec(family: Any) -> tuple[Any, FamilyJAXSpec]:
         return fam, family_to_jax_spec(fam)
     if fam.name.upper() in {s.upper() for s in supported_families()}:
         return fam, get_jax_spec(fam.name)
-    if getattr(fam, "d", None) is not None or getattr(
-        fam, "g_dev_inc", None
-    ) is not None:
+    if (
+        getattr(fam, "d", None) is not None
+        or getattr(fam, "g_dev_inc", None) is not None
+    ):
         return fam, family_to_jax_spec(fam)
     raise ValueError(
         f"Family '{fam.name}' is not supported by panel JAX batch fitting."
@@ -143,7 +149,8 @@ def _extract_group_slices(
         groups_raw = np.asarray(data[group_col])
         n_total = int(groups_raw.shape[0])
         col_arrays: dict[str, np.ndarray] = {
-            var: np.asarray(data[var], dtype=np.float64) for var in sorted(required_vars)
+            var: np.asarray(data[var], dtype=np.float64)
+            for var in sorted(required_vars)
         }
         for var, arr in col_arrays.items():
             if arr.shape[0] != n_total:
@@ -175,7 +182,10 @@ def _extract_group_slices(
         if not isinstance(ds, Mapping) and not hasattr(ds, "columns"):
             raise TypeError(f"data[{g_idx}] must be a mapping or DataFrame.")
         dataset_list.append(
-            {var: np.asarray(ds[var], dtype=np.float64) for var in sorted(required_vars)}
+            {
+                var: np.asarray(ds[var], dtype=np.float64)
+                for var in sorted(required_vars)
+            }
         )
 
     if group_ids is not None:
@@ -205,11 +215,7 @@ def _assemble_group_design(
     for var in param_spec.linear_vars:
         cols.append(np.asarray(ds[var], dtype=np.float64).reshape(n_g, 1))
     for sm in param_spec.smooth_terms:
-        knots = (
-            sm.knots
-            if sm.knots is not None
-            else sm.per_group_knots[group_id]
-        )
+        knots = sm.knots if sm.knots is not None else sm.per_group_knots[group_id]
         basis = _build_fast_bspline_basis(ds[sm.variable], knots, degree=sm.degree)
         if sm.contrast is not None:
             basis = basis @ sm.contrast
@@ -220,7 +226,9 @@ def _assemble_group_design(
     return np.hstack(cols)
 
 
-def _assemble_penalty_matrix(param_spec: _ParamDesignSpec) -> tuple[np.ndarray | None, bool]:
+def _assemble_penalty_matrix(
+    param_spec: _ParamDesignSpec,
+) -> tuple[np.ndarray | None, bool]:
     """Assemble base block-diagonal penalty matrix for one parameter."""
     if not param_spec.smooth_terms:
         return None, False
@@ -358,7 +366,9 @@ class PanelBatchResult:
                 beta_k = np.asarray(self.betas[pname][idx], dtype=np.float64)
                 eta_k = X_new @ beta_k
                 theta_k = np.asarray(
-                    self._family_spec.link_inv_fns[k](jnp.asarray(eta_k, dtype=jnp.float64)),
+                    self._family_spec.link_inv_fns[k](
+                        jnp.asarray(eta_k, dtype=jnp.float64)
+                    ),
                     dtype=np.float64,
                 )
                 group_preds[pname] = theta_k
@@ -447,7 +457,9 @@ def fit_panel_gamlss(
 
     def _parse_param_formula(fml_str: str):
         stripped = fml_str.strip()
-        lhs_fml = f"{response_name} {stripped}" if stripped.startswith("~") else stripped
+        lhs_fml = (
+            f"{response_name} {stripped}" if stripped.startswith("~") else stripped
+        )
         return parse_formula(lhs_fml)
 
     parsed_map = {pname: _parse_param_formula(formulas[pname]) for pname in param_names}
@@ -469,7 +481,9 @@ def fit_panel_gamlss(
         for s_term in parsed.smooth_terms:
             smoother = s_term.smoother
             if smoother == "s":
-                smoother = str(s_term.kwargs.get("bs", s_term.kwargs.get("smoother", "pb")))
+                smoother = str(
+                    s_term.kwargs.get("bs", s_term.kwargs.get("smoother", "pb"))
+                )
             if smoother not in ("pb", "ps"):
                 check_smoother_admission(smoother)
                 raise ValueError(
@@ -501,12 +515,18 @@ def fit_panel_gamlss(
         for s_term in parsed.smooth_terms:
             smoother = s_term.smoother
             if smoother == "s":
-                smoother = str(s_term.kwargs.get("bs", s_term.kwargs.get("smoother", "pb")))
+                smoother = str(
+                    s_term.kwargs.get("bs", s_term.kwargs.get("smoother", "pb"))
+                )
             degree = int(s_term.kwargs.get("degree", 3))
             order = int(s_term.kwargs.get("order", 2))
             inter = int(s_term.kwargs.get("inter", smooth_inter))
             n_basis = inter + degree
-            contrast = _sum_to_zero_contrast(n_basis) if (parsed.has_intercept and n_basis > 1) else None
+            contrast = (
+                _sum_to_zero_contrast(n_basis)
+                if (parsed.has_intercept and n_basis > 1)
+                else None
+            )
             n_eff = n_basis - 1 if contrast is not None else n_basis
             fixed_lam = float(s_term.lambda_) if s_term.lambda_ is not None else None
             if fixed_lam is None:
@@ -612,7 +632,11 @@ def fit_panel_gamlss(
                 else 1.0
             )
             warm_pen = tuple(
-                None if p_mat is None else jnp.asarray(p_mat * lam_warm, dtype=jnp.float64)
+                (
+                    None
+                    if p_mat is None
+                    else jnp.asarray(p_mat * lam_warm, dtype=jnp.float64)
+                )
                 for p_mat in base_penalties
             )
 
@@ -631,7 +655,9 @@ def fit_panel_gamlss(
         for g in range(k_groups):
             eta_rows = []
             for k in range(len(param_names)):
-                lo, hi = spec.eta_bounds[k] if k < len(spec.eta_bounds) else (-10.0, 10.0)
+                lo, hi = (
+                    spec.eta_bounds[k] if k < len(spec.eta_bounds) else (-10.0, 10.0)
+                )
                 eta_raw = Xs_list[g][k] @ global_betas[k]
                 eta_rows.append(np.clip(eta_raw, lo, hi))
             init_etas_list.append(np.stack(eta_rows, axis=0))
@@ -691,7 +717,9 @@ def fit_panel_gamlss(
                 else:
                     w_pad[local_i, :n_i] = 1.0
                 for k in range(n_params):
-                    xp = np.zeros((bucket_n, param_specs[param_names[k]].n_cols), dtype=np.float64)
+                    xp = np.zeros(
+                        (bucket_n, param_specs[param_names[k]].n_cols), dtype=np.float64
+                    )
                     xp[:n_i, :] = Xs_list[idx][k]
                     X_pad_lists[k].append(xp)
                 if eta_pad_arr is not None and init_etas_list is not None:
@@ -759,7 +787,9 @@ def fit_panel_gamlss(
             r for r in fit_results if r is not None
         ]
     else:
-        penalties_for_groups = [base_penalties for _ in range(k_groups)] if any_smooth else None
+        penalties_for_groups = (
+            [base_penalties for _ in range(k_groups)] if any_smooth else None
+        )
         raw_results, bucket_stats = batch_jax_rs_fit_bucketed(
             ys_list=ys_list,
             Xs_list=Xs_list,

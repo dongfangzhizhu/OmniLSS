@@ -24,7 +24,11 @@ import numpy as np
 from .formula_parser import evaluate_formula_offset, parse_formula
 from .model import GAMLSSModel
 from .prediction import _normalize_newdata, build_prediction_design_matrix
-from .vcov_gamlss import _extract_vcov_context, _flatten_coefficients, _require_gamlss_method
+from .vcov_gamlss import (
+    _extract_vcov_context,
+    _flatten_coefficients,
+    _require_gamlss_method,
+)
 
 
 def _clip_eta_for_link(link_name: str, eta: jnp.ndarray) -> jnp.ndarray:
@@ -106,7 +110,9 @@ class BayesianModelSpec:
     prior_log_norm: float
     context: dict[str, Any] = field(repr=False, default_factory=dict)
 
-    def unpack_flat(self, flat_theta: np.ndarray | jnp.ndarray) -> dict[str, np.ndarray]:
+    def unpack_flat(
+        self, flat_theta: np.ndarray | jnp.ndarray
+    ) -> dict[str, np.ndarray]:
         arr = np.asarray(flat_theta, dtype=np.float64).ravel()
         out: dict[str, np.ndarray] = {}
         cursor = 0
@@ -169,9 +175,15 @@ def build_bayesian_spec(
 
     y_jax = jnp.asarray(ctx["y"], dtype=jnp.float64)
     w_jax = jnp.asarray(ctx["weights"], dtype=jnp.float64)
-    designs_jax = {k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["designs"].items()}
-    offsets_jax = {k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["offsets"].items()}
-    fixed_jax = {k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["fixed_params"].items()}
+    designs_jax = {
+        k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["designs"].items()
+    }
+    offsets_jax = {
+        k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["offsets"].items()
+    }
+    fixed_jax = {
+        k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["fixed_params"].items()
+    }
     Q0_jax = jnp.asarray(Q0, dtype=jnp.float64)
     mu0_jax = jnp.asarray(mu0, dtype=jnp.float64)
 
@@ -190,12 +202,15 @@ def build_bayesian_spec(
     use_d = False
     if callable(d_fn):
         try:
+
             def _probe(fc):
                 pv = _eval_params(fc)
                 ll = jnp.asarray(d_fn(x=y_jax, log=True, **pv), dtype=jnp.float64)
                 return jnp.sum(w_jax * ll)
 
-            val, grad = jax.value_and_grad(_probe)(jnp.asarray(rs_theta, dtype=jnp.float64))
+            val, grad = jax.value_and_grad(_probe)(
+                jnp.asarray(rs_theta, dtype=jnp.float64)
+            )
             use_d = bool(jnp.isfinite(val) and jnp.all(jnp.isfinite(grad)))
         except Exception:
             use_d = False
@@ -205,12 +220,12 @@ def build_bayesian_spec(
         if use_d:
             ll = jnp.asarray(d_fn(x=y_jax, log=True, **pvals), dtype=jnp.float64)
         else:
-            dev_inc = jnp.asarray(
-                family.g_dev_inc(y=y_jax, **pvals), dtype=jnp.float64
-            )
+            dev_inc = jnp.asarray(family.g_dev_inc(y=y_jax, **pvals), dtype=jnp.float64)
             ll = -0.5 * dev_inc
         total_ll = jnp.sum(w_jax * ll)
-        return jnp.where(jnp.all(jnp.isfinite(ll)) & jnp.isfinite(total_ll), total_ll, -jnp.inf)
+        return jnp.where(
+            jnp.all(jnp.isfinite(ll)) & jnp.isfinite(total_ll), total_ll, -jnp.inf
+        )
 
     def log_prior_fn(flat_theta: jnp.ndarray) -> jnp.ndarray:
         diff = flat_theta - mu0_jax
@@ -287,7 +302,9 @@ def _predict_params_from_beta_draws(
         X_p = np.asarray(designs[p], dtype=np.float64)
         off_p = np.asarray(offsets[p], dtype=np.float64)
         eta_draws = b_draws @ X_p.T + off_p[None, :]
-        eta_safe = _clip_eta_for_link(str(links.get(p, "identity")), jnp.asarray(eta_draws, dtype=jnp.float64))
+        eta_safe = _clip_eta_for_link(
+            str(links.get(p, "identity")), jnp.asarray(eta_draws, dtype=jnp.float64)
+        )
         theta_draws = np.asarray(family.link_inverses[p](eta_safe), dtype=np.float64)
         out[p] = theta_draws
     return out
@@ -324,7 +341,9 @@ class LaplacePosterior:
             cursor += size
         return out
 
-    def credible_intervals(self, level: float = 0.95) -> dict[str, dict[str, np.ndarray]]:
+    def credible_intervals(
+        self, level: float = 0.95
+    ) -> dict[str, dict[str, np.ndarray]]:
         """Compute symmetric Gaussian credible intervals per parameter."""
         from scipy.special import ndtri
 
@@ -412,7 +431,9 @@ def laplace_approximation(
         for it in range(int(max_map_iter)):
             if np.max(np.abs(cur_grad)) < float(map_tol):
                 break
-            H_np = np.asarray(hess_fn(jnp.asarray(theta, dtype=jnp.float64)), dtype=np.float64)
+            H_np = np.asarray(
+                hess_fn(jnp.asarray(theta, dtype=jnp.float64)), dtype=np.float64
+            )
             H_sym = 0.5 * (H_np + H_np.T)
             if not np.all(np.isfinite(H_sym)):
                 break
@@ -427,7 +448,11 @@ def laplace_approximation(
                 v_cand, g_cand = val_grad_fn(jnp.asarray(cand, dtype=jnp.float64))
                 v_c = float(v_cand)
                 g_c = np.asarray(g_cand, dtype=np.float64)
-                if np.isfinite(v_c) and np.all(np.isfinite(g_c)) and v_c <= cur_val + 1e-9:
+                if (
+                    np.isfinite(v_c)
+                    and np.all(np.isfinite(g_c))
+                    and v_c <= cur_val + 1e-9
+                ):
                     theta = cand
                     cur_val = v_c
                     cur_grad = g_c
@@ -529,7 +554,9 @@ def _effective_sample_size(chains_arr: np.ndarray) -> np.ndarray:
             if pair_sum <= 0.0:
                 break
             tau += 2.0 * pair_sum
-        ess_out[j] = min(float(c_chains * n_draws), float(c_chains * n_draws) / max(tau, 1.0))
+        ess_out[j] = min(
+            float(c_chains * n_draws), float(c_chains * n_draws) / max(tau, 1.0)
+        )
     return ess_out
 
 
@@ -555,7 +582,9 @@ class PosteriorSamples:
     laplace: LaplacePosterior
     spec: BayesianModelSpec
 
-    def credible_intervals(self, level: float = 0.95) -> dict[str, dict[str, np.ndarray]]:
+    def credible_intervals(
+        self, level: float = 0.95
+    ) -> dict[str, dict[str, np.ndarray]]:
         """Empirical posterior mean, std, and equal-tailed credible intervals."""
         alpha = (1.0 - float(level)) / 2.0
         out: dict[str, dict[str, np.ndarray]] = {}
@@ -569,7 +598,9 @@ class PosteriorSamples:
             }
         return out
 
-    def _subsample_param_draws(self, max_draws: int, seed: int) -> dict[str, np.ndarray]:
+    def _subsample_param_draws(
+        self, max_draws: int, seed: int
+    ) -> dict[str, np.ndarray]:
         rng = np.random.default_rng(seed)
         c_chains, n_draws, _ = self.flat_samples.shape
         total = c_chains * n_draws
@@ -866,9 +897,7 @@ def sample_hmc(
                 r_next = r_lf + eps * g_next
                 return z_next, r_next
 
-            z_prop, r_mid = jax.lax.fori_loop(
-                0, L_steps - 1, _lf_body, (z_cur, r_half)
-            )
+            z_prop, r_mid = jax.lax.fori_loop(0, L_steps - 1, _lf_body, (z_cur, r_half))
             z_prop = z_prop + eps * r_mid
             lp_prop, grad_prop = whitened_val_grad(z_prop)
             r_prop = r_mid + 0.5 * eps * grad_prop
@@ -953,7 +982,9 @@ class BlackJAXBridge:
     laplace: LaplacePosterior
     spec: BayesianModelSpec
 
-    def unpack_position(self, position: np.ndarray | jnp.ndarray) -> dict[str, np.ndarray]:
+    def unpack_position(
+        self, position: np.ndarray | jnp.ndarray
+    ) -> dict[str, np.ndarray]:
         pos = np.asarray(position, dtype=np.float64).ravel()
         if self.whiten:
             pos = self.laplace.map_flat + self.laplace.chol @ pos
@@ -1005,7 +1036,11 @@ class BlackJAXBridge:
                 acc = getattr(
                     info,
                     "acceptance_rate",
-                    getattr(info, "acceptance_probability", jnp.asarray(jnp.nan, dtype=jnp.float64)),
+                    getattr(
+                        info,
+                        "acceptance_probability",
+                        jnp.asarray(jnp.nan, dtype=jnp.float64),
+                    ),
                 )
                 return st_new, (theta, logdensity(pos), acc)
 
@@ -1169,7 +1204,9 @@ def to_numpyro_model(
     mean_map: dict[str, jnp.ndarray] = {}
     cursor = 0
     for param, size in spec.layout:
-        mean_map[param] = jnp.asarray(spec.prior_mean[cursor : cursor + size], dtype=jnp.float64)
+        mean_map[param] = jnp.asarray(
+            spec.prior_mean[cursor : cursor + size], dtype=jnp.float64
+        )
         s_vec = (
             scales[cursor : cursor + size]
             if scales is not None
@@ -1194,12 +1231,20 @@ def to_numpyro_model(
             p_end = p_start + size
             if s_col >= p_start and e_col <= p_end:
                 smooth_by_param[param].append(
-                    (s_col - p_start, e_col - p_start, jnp.asarray(pen_mat, dtype=jnp.float64))
+                    (
+                        s_col - p_start,
+                        e_col - p_start,
+                        jnp.asarray(pen_mat, dtype=jnp.float64),
+                    )
                 )
                 break
 
-    designs_jax = {k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["designs"].items()}
-    offsets_jax = {k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["offsets"].items()}
+    designs_jax = {
+        k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["designs"].items()
+    }
+    offsets_jax = {
+        k: jnp.asarray(v, dtype=jnp.float64) for k, v in ctx["offsets"].items()
+    }
     links = getattr(spec.family, "links", None) or {}
 
     def model_fn() -> None:
@@ -1229,7 +1274,9 @@ def to_numpyro_model(
                 str(links.get(param, "identity")),
                 designs_jax[param] @ beta_p + offsets_jax[param],
             )
-            numpyro.deterministic(f"fitted_{param}", spec.family.link_inverses[param](eta_p))
+            numpyro.deterministic(
+                f"fitted_{param}", spec.family.link_inverses[param](eta_p)
+            )
 
         flat_theta = jnp.concatenate(sampled_blocks, axis=-1)
         numpyro.factor("obs_loglik", spec.loglik_fn(flat_theta))
@@ -1280,8 +1327,12 @@ def sample_posterior(
             include_smooth_prior=include_smooth_prior,
         )
         rng = np.random.default_rng(int(seed))
-        z = rng.standard_normal((max(1, int(num_chains)), max(2, int(num_draws)), lap.map_flat.size))
-        flat_chains = lap.map_flat[None, None, :] + np.einsum("cdp,qp->cdq", z, lap.chol)
+        z = rng.standard_normal(
+            (max(1, int(num_chains)), max(2, int(num_draws)), lap.map_flat.size)
+        )
+        flat_chains = lap.map_flat[None, None, :] + np.einsum(
+            "cdp,qp->cdq", z, lap.chol
+        )
         c_dim = flat_chains.shape[0]
         lps = _eval_log_posterior_chains(lap.spec.log_posterior_fn, flat_chains)
         return _package_chains_to_posterior(

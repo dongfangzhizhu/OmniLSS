@@ -448,9 +448,7 @@ def evaluate_formula_offset(
     for expr in parsed.offset_terms:
         term_val = np.asarray(_eval_linear_term(expr, data, n), dtype=np.float64)
         if not np.all(np.isfinite(term_val)):
-            raise ValueError(
-                f"offset({expr}) evaluated to non-finite values"
-            )
+            raise ValueError(f"offset({expr}) evaluated to non-finite values")
         offset = offset + term_val
     return offset
 
@@ -935,7 +933,9 @@ def _build_smooth_basis(term: SmoothTerm, x: np.ndarray) -> dict[str, Any]:
         degree = int(term.kwargs.get("degree", 3))
 
         knots = _create_ps_knots(x, ps_intervals=ps_intervals, degree=degree)
-        basis = bspline_basis_numpy(np.asarray(x, dtype=np.float64), knots, degree=degree)
+        basis = bspline_basis_numpy(
+            np.asarray(x, dtype=np.float64), knots, degree=degree
+        )
 
         return {
             "basis": basis,

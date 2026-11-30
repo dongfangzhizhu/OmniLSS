@@ -26,7 +26,6 @@ def _bspline_basis_numpy_core(
     degree: int,
 ) -> np.ndarray:
     """Vectorized pure-NumPy Cox-de Boor B-spline basis (shape ``(n, m - degree - 1)``)."""
-    n = x.shape[0]
     m = knots.shape[0]
     n_basis = m - degree - 1
     if n_basis <= 0:
@@ -37,7 +36,11 @@ def _bspline_basis_numpy_core(
     right_cond = x[:, None] < knots[1:][None, :]
     at_right = np.abs(x - knots[-1]) < eps
     ends_at_right = np.abs(knots[1:] - knots[-1]) < eps
-    B = np.where((left_cond & right_cond) | (at_right[:, None] & ends_at_right[None, :]), 1.0, 0.0)
+    B = np.where(
+        (left_cond & right_cond) | (at_right[:, None] & ends_at_right[None, :]),
+        1.0,
+        0.0,
+    )
 
     for p in range(1, degree + 1):
         m_curr = n_basis + degree - p
@@ -45,8 +48,14 @@ def _bspline_basis_numpy_core(
         d_right = knots[p + 1 : p + 1 + m_curr] - knots[1 : 1 + m_curr]
         safe_dl = np.where(d_left > eps, d_left, 1.0)
         safe_dr = np.where(d_right > eps, d_right, 1.0)
-        w_left = np.where(d_left > eps, (x[:, None] - knots[:m_curr][None, :]) / safe_dl[None, :], 0.0)
-        w_right = np.where(d_right > eps, (knots[p + 1 : p + 1 + m_curr][None, :] - x[:, None]) / safe_dr[None, :], 0.0)
+        w_left = np.where(
+            d_left > eps, (x[:, None] - knots[:m_curr][None, :]) / safe_dl[None, :], 0.0
+        )
+        w_right = np.where(
+            d_right > eps,
+            (knots[p + 1 : p + 1 + m_curr][None, :] - x[:, None]) / safe_dr[None, :],
+            0.0,
+        )
         B = w_left * B[:, :-1] + w_right * B[:, 1:]
 
     return np.ascontiguousarray(B, dtype=np.float64)
@@ -94,7 +103,9 @@ def bspline_basis(
         raise NotImplementedError("Higher-order derivatives not yet implemented")
     if not isinstance(x, jax.core.Tracer) and not isinstance(knots, jax.core.Tracer):
         return jnp.asarray(
-            bspline_basis_numpy(np.asarray(x), np.asarray(knots), degree=degree, derivative=derivative),
+            bspline_basis_numpy(
+                np.asarray(x), np.asarray(knots), degree=degree, derivative=derivative
+            ),
             dtype=jnp.float64,
         )
 
@@ -125,7 +136,8 @@ def _bspline_basis_recursive(
     at_right_boundary = jnp.abs(x - knots[-1]) < eps
     interval_ends_at_boundary = jnp.abs(knots[1:] - knots[-1]) < eps
     basis_prev = jnp.where(
-        (left_cond & right_cond) | (at_right_boundary[:, None] & interval_ends_at_boundary[None, :]),
+        (left_cond & right_cond)
+        | (at_right_boundary[:, None] & interval_ends_at_boundary[None, :]),
         1.0,
         0.0,
     )
@@ -136,8 +148,14 @@ def _bspline_basis_recursive(
         d_right = knots[p + 1 : p + 1 + m_curr] - knots[1 : 1 + m_curr]
         safe_dl = jnp.where(d_left > eps, d_left, 1.0)
         safe_dr = jnp.where(d_right > eps, d_right, 1.0)
-        w_left = jnp.where(d_left > eps, (x[:, None] - knots[:m_curr][None, :]) / safe_dl[None, :], 0.0)
-        w_right = jnp.where(d_right > eps, (knots[p + 1 : p + 1 + m_curr][None, :] - x[:, None]) / safe_dr[None, :], 0.0)
+        w_left = jnp.where(
+            d_left > eps, (x[:, None] - knots[:m_curr][None, :]) / safe_dl[None, :], 0.0
+        )
+        w_right = jnp.where(
+            d_right > eps,
+            (knots[p + 1 : p + 1 + m_curr][None, :] - x[:, None]) / safe_dr[None, :],
+            0.0,
+        )
         basis_prev = w_left * basis_prev[:, :-1] + w_right * basis_prev[:, 1:]
 
     return basis_prev
@@ -164,8 +182,12 @@ def _bspline_derivative(
     d_right = knots[degree + 1 : degree + 1 + n_basis] - knots[1 : 1 + n_basis]
     safe_dl = jnp.where(d_left > eps, d_left, 1.0)
     safe_dr = jnp.where(d_right > eps, d_right, 1.0)
-    t_left = jnp.where(d_left > eps, degree / safe_dl, 0.0)[None, :] * basis_lower[:, :-1]
-    t_right = jnp.where(d_right > eps, degree / safe_dr, 0.0)[None, :] * basis_lower[:, 1:]
+    t_left = (
+        jnp.where(d_left > eps, degree / safe_dl, 0.0)[None, :] * basis_lower[:, :-1]
+    )
+    t_right = (
+        jnp.where(d_right > eps, degree / safe_dr, 0.0)[None, :] * basis_lower[:, 1:]
+    )
     return t_left - t_right
 
 
@@ -204,7 +226,9 @@ def create_knots(
         Full knot sequence including boundary knots
     """
     if spacing not in ("quantile", "equidistant"):
-        raise ValueError(f"spacing must be 'quantile' or 'equidistant', got {spacing!r}")
+        raise ValueError(
+            f"spacing must be 'quantile' or 'equidistant', got {spacing!r}"
+        )
 
     if boundary is None:
         x_min, x_max = float(np.min(x)), float(np.max(x))

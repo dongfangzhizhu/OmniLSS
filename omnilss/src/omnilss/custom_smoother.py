@@ -50,7 +50,9 @@ class CustomSmootherSpec:
     """Protocol for registering custom additive smoother terms in OmniLSS."""
 
     name: str
-    build_basis: Callable[[np.ndarray, Mapping[str, Any]], tuple[np.ndarray, dict[str, Any]]]
+    build_basis: Callable[
+        [np.ndarray, Mapping[str, Any]], tuple[np.ndarray, dict[str, Any]]
+    ]
     build_penalty: Callable[[int, Mapping[str, Any]], np.ndarray]
     predict_basis: Callable[[np.ndarray, Mapping[str, Any]], np.ndarray]
     default_order: int = 2
@@ -62,7 +64,10 @@ _CUSTOM_SMOOTHERS: dict[str, CustomSmootherSpec] = {}
 
 def register_smoother(
     spec_or_name: CustomSmootherSpec | str,
-    build_basis: Callable[[np.ndarray, Mapping[str, Any]], tuple[np.ndarray, dict[str, Any]]] | None = None,
+    build_basis: (
+        Callable[[np.ndarray, Mapping[str, Any]], tuple[np.ndarray, dict[str, Any]]]
+        | None
+    ) = None,
     build_penalty: Callable[[int, Mapping[str, Any]], np.ndarray] | None = None,
     predict_basis: Callable[[np.ndarray, Mapping[str, Any]], np.ndarray] | None = None,
     *,
@@ -89,7 +94,9 @@ def register_smoother(
 
     sname = spec.name.strip()
     if not sname or not sname.isidentifier():
-        raise ValueError(f"Custom smoother name must be a valid identifier, got {spec.name!r}")
+        raise ValueError(
+            f"Custom smoother name must be a valid identifier, got {spec.name!r}"
+        )
     if sname in _RESERVED_NAMES:
         raise ValueError(
             f"Cannot override built-in or reserved smoother name {sname!r}"

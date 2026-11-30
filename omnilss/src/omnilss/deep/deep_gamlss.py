@@ -41,7 +41,13 @@ def _safe_clip_eta_for_family(family: Any, param: str, eta: jnp.ndarray) -> jnp.
     link_name = str(links.get(param, "identity")).lower().strip()
     if "identity" in link_name:
         return jnp.clip(eta, -1e6, 1e6)
-    if "logshiftto2" in link_name or link_name == "log" or "log" in link_name and "logit" not in link_name and "cloglog" not in link_name:
+    if (
+        "logshiftto2" in link_name
+        or link_name == "log"
+        or "log" in link_name
+        and "logit" not in link_name
+        and "cloglog" not in link_name
+    ):
         return jnp.clip(eta, -10.0, 10.0)
     if "logit" in link_name:
         return jnp.clip(eta, -12.0, 12.0)
@@ -162,7 +168,9 @@ class DeepGAMLSS(nn.Module):
         self._act_fn = _resolve_activation(self.activation)
         bb = str(self.backbone).lower().strip()
         if bb not in ("mlp", "resnet"):
-            raise ValueError(f"Unsupported backbone {self.backbone!r}; choose 'mlp' or 'resnet'.")
+            raise ValueError(
+                f"Unsupported backbone {self.backbone!r}; choose 'mlp' or 'resnet'."
+            )
 
         if bb == "resnet":
             res_dim = int(self.hidden_dims[0]) if self.hidden_dims else 64
@@ -242,7 +250,9 @@ class DeepGAMLSS(nn.Module):
             if self.shared_layers:
                 h = self.shared_resnet(x, training=training)
                 for param in self.param_names:
-                    eta = self._safe_clip_eta(param, self.param_heads[param](h).squeeze(-1))
+                    eta = self._safe_clip_eta(
+                        param, self.param_heads[param](h).squeeze(-1)
+                    )
                     params[param] = self.family.link_inverses[param](eta)
             else:
                 for param in self.param_names:
@@ -343,7 +353,10 @@ def fit_deep_gamlss(
     key = jax.random.PRNGKey(random_seed)
     init_key, loop_key = jax.random.split(key)
     if dropout_rate > 0:
-        init_rngs: Any = {"params": init_key, "dropout": jax.random.fold_in(init_key, 1)}
+        init_rngs: Any = {
+            "params": init_key,
+            "dropout": jax.random.fold_in(init_key, 1),
+        }
         variables = model.init(init_rngs, X_train[:1], training=True)
     else:
         variables = model.init(init_key, X_train[:1], training=False)

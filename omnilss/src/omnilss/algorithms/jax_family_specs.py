@@ -80,7 +80,9 @@ def _resolve_eta_bounds_for_family(
 def family_to_jax_spec(
     family: Any,
     *,
-    eta_bounds: Sequence[tuple[float, float]] | Mapping[str, tuple[float, float]] | None = None,
+    eta_bounds: (
+        Sequence[tuple[float, float]] | Mapping[str, tuple[float, float]] | None
+    ) = None,
     init_etas: Sequence[float] | None = None,
 ) -> FamilyJAXSpec:
     """Convert any ``CustomFamily`` or ``FamilyDefinition`` into a ``FamilyJAXSpec``."""
@@ -120,9 +122,11 @@ def family_to_jax_spec(
 
             def est_scalar_logprob(y_i, *est_vals):
                 full = [
-                    est_vals[est_indices_lp[p]]
-                    if p in est_indices_lp
-                    else jnp.asarray(fixed_defaults.get(p, 1.0), dtype=jnp.float64)
+                    (
+                        est_vals[est_indices_lp[p]]
+                        if p in est_indices_lp
+                        else jnp.asarray(fixed_defaults.get(p, 1.0), dtype=jnp.float64)
+                    )
                     for p in all_params
                 ]
                 return log_prob_scalar(y_i, *full)
@@ -146,9 +150,11 @@ def family_to_jax_spec(
 
             def wrapped(y_arr, *est_params):
                 full = [
-                    est_params[est_indices[p]]
-                    if p in est_indices
-                    else jnp.full_like(y_arr, fixed_defaults.get(p, 1.0))
+                    (
+                        est_params[est_indices[p]]
+                        if p in est_indices
+                        else jnp.full_like(y_arr, fixed_defaults.get(p, 1.0))
+                    )
                     for p in all_params
                 ]
                 return fn(y_arr, *full)
@@ -165,19 +171,25 @@ def family_to_jax_spec(
             if pname in score_overrides:
                 s_fn = _with_full_params(score_overrides[pname])
             else:
+
                 def s_fn(y_arr, *est_params, _vg=vmap_grad_k):
                     return _vg(y_arr, *est_params)
 
             if pname in hess_overrides:
                 h_fn = _with_full_params(hess_overrides[pname])
             elif hessian_mode == "observed":
+
                 def h_fn(y_arr, *est_params, _vh=vmap_hess_k):
                     return _vh(y_arr, *est_params)
+
             elif hessian_mode == "scoring":
+
                 def h_fn(y_arr, *est_params, _s=s_fn):
                     sv = _s(y_arr, *est_params)
                     return -jnp.maximum(sv * sv, 1e-12)
+
             else:
+
                 def h_fn(y_arr, *est_params, _s=s_fn, _vh=vmap_hess_k):
                     hv = _vh(y_arr, *est_params)
                     sv = _s(y_arr, *est_params)
@@ -234,15 +246,20 @@ def family_to_jax_spec(
 
                 hess_fns_list.append(_h)
             if pname not in s_map or pname not in h_map:
+
                 def _scalar_ll(y_s, *est_vals):
                     kw = {"y": y_s}
                     for p in all_params:
                         kw[p] = (
                             est_vals[est_indices[p]]
                             if p in est_indices
-                            else jnp.asarray(fixed_defaults.get(p, 1.0), dtype=jnp.float64)
+                            else jnp.asarray(
+                                fixed_defaults.get(p, 1.0), dtype=jnp.float64
+                            )
                         )
-                    return -0.5 * jnp.reshape(jnp.asarray(g_dev_inc(**kw), dtype=jnp.float64), ())
+                    return -0.5 * jnp.reshape(
+                        jnp.asarray(g_dev_inc(**kw), dtype=jnp.float64), ()
+                    )
 
                 s_ad, h_ad = _make_ad_score_hessian(_scalar_ll, k, n_est)
                 if pname not in s_map:
@@ -284,6 +301,7 @@ def unregister_jax_spec(name: str) -> None:
     _SPEC_BUILDERS.pop(key, None)
     for cache_key in [k for k in _SPEC_CACHE if k == key or k.startswith(f"{key}_")]:
         _SPEC_CACHE.pop(cache_key, None)
+
 
 # ---------------------------------------------------------------------------
 # Data structure
@@ -806,7 +824,10 @@ def make_tf_spec() -> FamilyJAXSpec:
     )
 
 
-from .jax_flagship_specs import (
+# Deliberately imported after the core spec definitions: the flagship builders
+# use function-local imports of ``FamilyJAXSpec`` to break the cycle when this
+# module is imported first.  Keep the late import.
+from .jax_flagship_specs import (  # noqa: E402
     FLAGSHIP_SPEC_BUILDERS,
     make_bccg_spec,
     make_bcpe_spec,
@@ -848,7 +869,11 @@ _SPEC_CACHE: dict[str, FamilyJAXSpec] = {}
 
 def get_jax_spec(family_name: str, **kwargs) -> FamilyJAXSpec:
     """Return a cached ``FamilyJAXSpec`` for the given family name."""
-    lookup = str(family_name).upper() if str(family_name).upper() in _SPEC_BUILDERS else family_name
+    lookup = (
+        str(family_name).upper()
+        if str(family_name).upper() in _SPEC_BUILDERS
+        else family_name
+    )
     key = lookup if not kwargs else f"{lookup}_{kwargs}"
     if key not in _SPEC_CACHE:
         if lookup not in _SPEC_BUILDERS:

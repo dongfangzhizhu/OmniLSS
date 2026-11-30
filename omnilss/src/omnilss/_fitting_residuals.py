@@ -306,9 +306,7 @@ def _build_rqres_callable(family: FamilyDefinition) -> Any | None:
         **kwargs: Any,
     ) -> jnp.ndarray:
         try:
-            values = _generic_rqres(
-                family, kwargs, randomized=randomized, seed=seed
-            )
+            values = _generic_rqres(family, kwargs, randomized=randomized, seed=seed)
         except Exception as exc:  # pragma: no cover - defensive
             warnings.warn(
                 f"rqres failed for family {family.name!r}: "

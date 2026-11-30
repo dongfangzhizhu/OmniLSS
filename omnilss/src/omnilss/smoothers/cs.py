@@ -23,7 +23,9 @@ from scipy import linalg as sp_linalg
 from scipy.interpolate import CubicSpline
 from scipy.optimize import minimize_scalar
 
-_CS_SVD_CACHE: OrderedDict[tuple[bytes, bytes], tuple[np.ndarray, np.ndarray]] = OrderedDict()
+_CS_SVD_CACHE: OrderedDict[tuple[bytes, bytes], tuple[np.ndarray, np.ndarray]] = (
+    OrderedDict()
+)
 _CS_SVD_LOCK = threading.Lock()
 _CS_SVD_CACHE_MAX = 16
 
@@ -142,7 +144,9 @@ class CSResult:
 
     def predict(self, x_new: np.ndarray) -> np.ndarray:
         """Predict at new x values using natural linear boundary extrapolation."""
-        return np.asarray(self.spline(np.asarray(x_new, dtype=np.float64).ravel()), dtype=np.float64)
+        return np.asarray(
+            self.spline(np.asarray(x_new, dtype=np.float64).ravel()), dtype=np.float64
+        )
 
 
 def _collapse_sorted_points(
@@ -165,8 +169,12 @@ def _collapse_sorted_points(
 
     m = gid + 1
     W = np.bincount(group_ids, weights=w_sorted, minlength=m).astype(np.float64)
-    u = (np.bincount(group_ids, weights=w_sorted * x_sorted, minlength=m) / W).astype(np.float64)
-    y_bar = (np.bincount(group_ids, weights=w_sorted * y_sorted, minlength=m) / W).astype(np.float64)
+    u = (np.bincount(group_ids, weights=w_sorted * x_sorted, minlength=m) / W).astype(
+        np.float64
+    )
+    y_bar = (
+        np.bincount(group_ids, weights=w_sorted * y_sorted, minlength=m) / W
+    ).astype(np.float64)
     rss_pure = float(np.sum(w_sorted * np.square(y_sorted - y_bar[group_ids])))
     return u, y_bar, W, group_ids, rss_pure
 
@@ -343,7 +351,9 @@ def fit_cubic_spline(
         residuals = y_arr - fv
         res.residuals = residuals
         res.rss = float(np.sum(w_arr * np.square(residuals)))
-        ss_tot = float(np.sum(w_arr * np.square(y_arr - np.average(y_arr, weights=w_arr))))
+        ss_tot = float(
+            np.sum(w_arr * np.square(y_arr - np.average(y_arr, weights=w_arr)))
+        )
         res.r_squared = 1.0 - res.rss / ss_tot if ss_tot > 0 else 0.0
         return res
 
@@ -372,11 +382,17 @@ def fit_cubic_spline(
                 denom = max(1.0 - edf_val / float(n), 1e-8)
                 return float((wrss / float(n)) / (denom * denom))
             if crit == "AIC":
-                return float(np.log(max(wrss / float(n), 1e-300)) + 2.0 * edf_val / float(n))
+                return float(
+                    np.log(max(wrss / float(n), 1e-300)) + 2.0 * edf_val / float(n)
+                )
             # REML objective following Wood (2011) / Wahba marginal likelihood
             ld_pos = lam * d_pos
-            log_det = float(np.sum(np.log1p(ld_pos))) - float(m - 2) * float(np.log(max(lam, 1e-300)))
-            pen_rss = rss_pure + float(np.sum((ld_pos / (1.0 + ld_pos)) * np.square(z[: m - 2])))
+            log_det = float(np.sum(np.log1p(ld_pos))) - float(m - 2) * float(
+                np.log(max(lam, 1e-300))
+            )
+            pen_rss = rss_pure + float(
+                np.sum((ld_pos / (1.0 + ld_pos)) * np.square(z[: m - 2]))
+            )
             dof_eff = max(float(n) - 2.0, 1.0)
             return 0.5 * (log_det + dof_eff * float(np.log(max(pen_rss, 1e-300))))
 
@@ -444,7 +460,7 @@ def fit_cubic_spline(
             selection_method = "fixed_lambda"
         elif spar is not None:
             h_mean = float(np.mean(np.diff(u)))
-            lam_opt = float((h_mean ** 3) * (10.0 ** (6.0 * (float(spar) - 0.5))))
+            lam_opt = float((h_mean**3) * (10.0 ** (6.0 * (float(spar) - 0.5))))
             f_hat, edf = _solve_reinsch_banded(u, y_bar, W, lam_opt)
             selection_method = "fixed_spar"
         elif df is not None:
@@ -465,7 +481,7 @@ def fit_cubic_spline(
         else:
             crit = "GCV" if method == "auto" else str(method).upper()
             h_mean = float(np.mean(np.diff(u)))
-            grid = np.log(max(h_mean ** 3, 1e-12)) + np.linspace(-14.0, 14.0, 25)
+            grid = np.log(max(h_mean**3, 1e-12)) + np.linspace(-14.0, 14.0, 25)
             best_score = float("inf")
             lam_opt = float(np.exp(grid[len(grid) // 2]))
             f_hat = y_bar.copy()
@@ -475,7 +491,9 @@ def fit_cubic_spline(
                 f_c, edf_c = _solve_reinsch_banded(u, y_bar, W, cand_lam)
                 wrss_c = rss_pure + float(np.sum(W * np.square(y_bar - f_c)))
                 if crit == "AIC":
-                    score = float(np.log(max(wrss_c / float(n), 1e-300)) + 2.0 * edf_c / float(n))
+                    score = float(
+                        np.log(max(wrss_c / float(n), 1e-300)) + 2.0 * edf_c / float(n)
+                    )
                 else:
                     denom = max(1.0 - edf_c / float(n), 1e-8)
                     score = float((wrss_c / float(n)) / (denom * denom))

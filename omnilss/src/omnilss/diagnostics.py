@@ -21,7 +21,7 @@ References
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 import warnings
 
 import numpy as np
@@ -242,15 +242,21 @@ def quantile_residuals(
             fitted_map = getattr(model, "fitted_values", None) or {}
             for pname in model.family.parameters:
                 if pname in fitted_map:
-                    params[pname] = np.asarray(fitted_map[pname], dtype=np.float64).ravel()
+                    params[pname] = np.asarray(
+                        fitted_map[pname], dtype=np.float64
+                    ).ravel()
                 else:
-                    params[pname] = np.asarray(fitted(model, what=pname), dtype=np.float64).ravel()
+                    params[pname] = np.asarray(
+                        fitted(model, what=pname), dtype=np.float64
+                    ).ravel()
             data_map = (getattr(model, "call", None) or {}).get("data")
             for fparam in getattr(model.family, "fixed_parameters", ()) or ():
                 if fparam in params:
                     continue
                 if fparam in fitted_map:
-                    params[fparam] = np.asarray(fitted_map[fparam], dtype=np.float64).ravel()
+                    params[fparam] = np.asarray(
+                        fitted_map[fparam], dtype=np.float64
+                    ).ravel()
                 elif isinstance(data_map, dict) and fparam in data_map:
                     params[fparam] = np.broadcast_to(
                         np.asarray(data_map[fparam], dtype=np.float64), y_arr.shape

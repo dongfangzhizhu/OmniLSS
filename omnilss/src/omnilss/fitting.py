@@ -920,7 +920,9 @@ def gamlss_ml(
         "mu": {
             "term_labels": predictor_labels,
             "response": response_name,
-            "intercept": bool(_parse_formula_core(resolved_formulas["mu"]).has_intercept),
+            "intercept": bool(
+                _parse_formula_core(resolved_formulas["mu"]).has_intercept
+            ),
             "formula": resolved_formulas["mu"],
         }
     }
@@ -1337,7 +1339,10 @@ def gamlss(
                 f"Unknown parameter keys in formula mapping: {sorted(extra_keys)}"
             )
         if "sigma" in lowered:
-            if sigma_formula != "~1" and sigma_formula.strip() != lowered["sigma"].strip():
+            if (
+                sigma_formula != "~1"
+                and sigma_formula.strip() != lowered["sigma"].strip()
+            ):
                 raise ValueError(
                     f"Conflicting sigma formulas: formula['sigma']={lowered['sigma']!r} "
                     f"vs sigma_formula={sigma_formula!r}"
@@ -2197,7 +2202,9 @@ def gamlss(
             mu = np.asarray(cg_result.fitted_values["mu"], dtype=np.float64)
             link_mu = getattr(family, "link_functions", {}).get("mu")
             eta_mu = (
-                np.asarray(link_mu(jnp.asarray(mu, dtype=jnp.float64)), dtype=np.float64)
+                np.asarray(
+                    link_mu(jnp.asarray(mu, dtype=jnp.float64)), dtype=np.float64
+                )
                 if link_mu is not None
                 else mu.copy()
             )
@@ -2228,7 +2235,6 @@ def gamlss(
             )
 
         g_dev = float(cg_result.final_deviance)
-        old_g_dev = deviance_history[-1] if deviance_history else g_dev
         iteration = int(cg_result.n_iter)
         deviance_history = [float(value) for value in cg_result.deviance_history]
         converged = bool(cg_result.converged)
@@ -2268,7 +2274,9 @@ def gamlss(
         "mu": {
             "term_labels": predictor_labels,
             "response": response_name,
-            "intercept": bool(_parse_formula_core(resolved_formulas["mu"]).has_intercept),
+            "intercept": bool(
+                _parse_formula_core(resolved_formulas["mu"]).has_intercept
+            ),
             "formula": resolved_formulas["mu"],
         }
     }
@@ -2293,7 +2301,9 @@ def gamlss(
         term_map["sigma"] = {
             "term_labels": parameter_labels.get("sigma", []),
             "response": response_name,
-            "intercept": bool(_parse_formula_core(resolved_formulas["sigma"]).has_intercept),
+            "intercept": bool(
+                _parse_formula_core(resolved_formulas["sigma"]).has_intercept
+            ),
             "formula": resolved_formulas["sigma"],
         }
         design_matrices["sigma"] = jnp.asarray(
@@ -2325,7 +2335,9 @@ def gamlss(
         term_map[parameter] = {
             "term_labels": term_labels,
             "response": response_name,
-            "intercept": bool(_parse_formula_core(resolved_formulas[parameter]).has_intercept),
+            "intercept": bool(
+                _parse_formula_core(resolved_formulas[parameter]).has_intercept
+            ),
             "formula": resolved_formulas[parameter],
         }
         if parameter in parameter_designs:

@@ -207,8 +207,14 @@ class WideDeepGAMLSS(nn.Module):
                         self.deep_nets[p](X_deep, training=training), dtype=jnp.float64
                     )
                 if project_orthogonal:
-                    eta_deep = _orthogonal_project_deep(X_w_p, eta_deep_raw, sample_weights)
-                elif orth_proj_betas is not None and p in orth_proj_betas and X_w_p.shape[1] > 0:
+                    eta_deep = _orthogonal_project_deep(
+                        X_w_p, eta_deep_raw, sample_weights
+                    )
+                elif (
+                    orth_proj_betas is not None
+                    and p in orth_proj_betas
+                    and X_w_p.shape[1] > 0
+                ):
                     eta_deep = eta_deep_raw - X_w_p @ jnp.asarray(
                         orth_proj_betas[p], dtype=jnp.float64
                     )
@@ -330,7 +336,9 @@ def _parse_wide_specs(
     n_rows = int(len(train_data[response_name]))
     for pname, raw_fml in formulas.items():
         stripped = raw_fml.strip()
-        lhs_fml = f"{response_name} {stripped}" if stripped.startswith("~") else stripped
+        lhs_fml = (
+            f"{response_name} {stripped}" if stripped.startswith("~") else stripped
+        )
         parsed = parse_formula(lhs_fml)
 
         offset_terms = tuple(getattr(parsed, "offset_terms", None) or ())
@@ -421,7 +429,9 @@ def _parse_wide_specs(
             inter = int(s_term.kwargs.get("inter", smooth_inter))
             n_basis = inter + degree
             fixed_lam = float(s_term.lambda_) if s_term.lambda_ is not None else None
-            knots = _make_safe_knots(train_data[s_term.variable], inter=inter, degree=degree)
+            knots = _make_safe_knots(
+                train_data[s_term.variable], inter=inter, degree=degree
+            )
             for j in range(n_basis):
                 col_names.append(f"{smoother}({s_term.variable})_{j}")
             smooth_plans.append(
@@ -481,10 +491,14 @@ def _assemble_wide_matrix(
         for lt in spec.linear_terms:
             if lt.is_factor and lt.base_var is not None:
                 if lt.base_var not in data:
-                    raise KeyError(f"Factor predictor '{lt.base_var}' missing from data.")
+                    raise KeyError(
+                        f"Factor predictor '{lt.base_var}' missing from data."
+                    )
                 arr = np.asarray(data[lt.base_var])
                 if len(arr) != n_rows:
-                    raise ValueError(f"Variable '{lt.base_var}' has length {len(arr)}, expected {n_rows}.")
+                    raise ValueError(
+                        f"Variable '{lt.base_var}' has length {len(arr)}, expected {n_rows}."
+                    )
                 unknown = sorted(set(arr.tolist()) - set(lt.levels))
                 if unknown:
                     raise ValueError(
@@ -494,7 +508,9 @@ def _assemble_wide_matrix(
                     cols.append((arr == lvl).astype(np.float64).reshape(n_rows, 1))
             else:
                 cols.append(
-                    np.asarray(_eval_linear_term(lt.expr, data, n_rows), dtype=np.float64).reshape(n_rows, 1)
+                    np.asarray(
+                        _eval_linear_term(lt.expr, data, n_rows), dtype=np.float64
+                    ).reshape(n_rows, 1)
                 )
     else:
         for var in spec.linear_vars:
@@ -584,7 +600,10 @@ def _resolve_deep_features(
     if deep_features is not None:
         if len(deep_features) == 0:
             return None, (), False
-        cols = [np.asarray(data[col], dtype=np.float64).reshape(n_samples) for col in deep_features]
+        cols = [
+            np.asarray(data[col], dtype=np.float64).reshape(n_samples)
+            for col in deep_features
+        ]
         return np.column_stack(cols), tuple(deep_features), True
 
     # Default: all 1D numeric predictor columns present in data except response
@@ -664,7 +683,9 @@ class WideDeepGAMLSSResult:
     _response_name: str = field(repr=False, default="y")
     _orth_proj_betas: dict[str, np.ndarray] = field(repr=False, default_factory=dict)
 
-    def _infer_n_rows(self, newdata: Mapping[str, Any], X_deep: Any | None = None) -> int:
+    def _infer_n_rows(
+        self, newdata: Mapping[str, Any], X_deep: Any | None = None
+    ) -> int:
         if self._response_name in newdata:
             return len(newdata[self._response_name])
         for spec in self._param_specs.values():
@@ -745,7 +766,9 @@ class WideDeepGAMLSSResult:
         self, newdata: Mapping[str, Any], X_deep: Any | None = None
     ) -> dict[str, dict[str, np.ndarray]]:
         """Predict additive decomposition ``wide``, ``deep``, ``offset``, ``total_eta``, ``fitted`` per parameter."""
-        X_w, X_d, offs = self._prepare_predict_inputs_with_offsets(newdata, X_deep=X_deep)
+        X_w, X_d, offs = self._prepare_predict_inputs_with_offsets(
+            newdata, X_deep=X_deep
+        )
         _, comps = self.model.apply(
             self.variables,
             X_w,
@@ -765,7 +788,9 @@ class WideDeepGAMLSSResult:
         self, newdata: Mapping[str, Any], X_deep: Any | None = None
     ) -> dict[str, np.ndarray]:
         """Predict fitted distribution parameters on response scale."""
-        X_w, X_d, offs = self._prepare_predict_inputs_with_offsets(newdata, X_deep=X_deep)
+        X_w, X_d, offs = self._prepare_predict_inputs_with_offsets(
+            newdata, X_deep=X_deep
+        )
         preds = self.model.apply(
             self.variables,
             X_w,
@@ -794,7 +819,9 @@ class WideDeepGAMLSSResult:
         params = self.predict_params(newdata, X_deep=X_deep)
         q_fn = getattr(self.family, "q", None)
         if q_fn is None:
-            raise ValueError(f"Family '{self.family_name}' has no quantile function 'q'.")
+            raise ValueError(
+                f"Family '{self.family_name}' has no quantile function 'q'."
+            )
         n_obs = len(params[self.param_names[0]])
         probs_arr = np.asarray(probs, dtype=np.float64)
         out = np.empty((n_obs, probs_arr.size), dtype=np.float64)
@@ -817,7 +844,9 @@ class WideDeepGAMLSSResult:
             **{k: jnp.asarray(v) for k, v in self._fixed_defaults.items()},
             **{k: jnp.asarray(v, dtype=jnp.float64) for k, v in params.items()},
         }
-        ll = jnp.asarray(self.family.d(x=y_arr, log=True, **call_params), dtype=jnp.float64)
+        ll = jnp.asarray(
+            self.family.d(x=y_arr, log=True, **call_params), dtype=jnp.float64
+        )
         if weights is None:
             return float(-jnp.mean(ll))
         w = jnp.maximum(jnp.asarray(weights, dtype=jnp.float64), 0.0)
@@ -864,13 +893,9 @@ class WideDeepGAMLSSResult:
             s1_va = self.history.get("stage1_val_nll")
             tr_end = self.history["nll"][-1] if self.history["nll"] else s1_tr
             va_best = (
-                min(self.history["val_nll"])
-                if self.history.get("val_nll")
-                else s1_va
+                min(self.history["val_nll"]) if self.history.get("val_nll") else s1_va
             )
-            lines.append(
-                f"  Train NLL      : Stage1={s1_tr:.4f} -> Final={tr_end:.4f}"
-            )
+            lines.append(f"  Train NLL      : Stage1={s1_tr:.4f} -> Final={tr_end:.4f}")
             if s1_va is not None and va_best is not None:
                 lines.append(
                     f"  Val NLL        : Stage1={s1_va:.4f} -> Best={va_best:.4f}"
@@ -1025,7 +1050,9 @@ def fit_wide_deep_gamlss(
     }
     X_wide_val = (
         {
-            p: _assemble_wide_matrix(val_data_np, wide_specs[p], n_rows=int(val_idx.size))
+            p: _assemble_wide_matrix(
+                val_data_np, wide_specs[p], n_rows=int(val_idx.size)
+            )
             for p in param_names
         }
         if val_idx.size > 0
@@ -1050,7 +1077,9 @@ def fit_wide_deep_gamlss(
         deep_mean = np.mean(deep_tr_raw, axis=0)
         deep_std_raw = np.std(deep_tr_raw, axis=0)
         deep_std = np.where(deep_std_raw < 1e-8, 1.0, deep_std_raw)
-        X_deep_train_jnp = jnp.asarray((deep_tr_raw - deep_mean) / deep_std, dtype=jnp.float64)
+        X_deep_train_jnp = jnp.asarray(
+            (deep_tr_raw - deep_mean) / deep_std, dtype=jnp.float64
+        )
         if val_idx.size > 0:
             X_deep_val_jnp = jnp.asarray(
                 (deep_mat_raw[val_idx] - deep_mean) / deep_std, dtype=jnp.float64
@@ -1133,9 +1162,7 @@ def fit_wide_deep_gamlss(
             val = getattr(fam, fp)
             if val is not None:
                 fixed_defaults[fp] = val
-    fixed_defaults_jnp = {
-        k: jnp.asarray(v) for k, v in fixed_defaults.items()
-    }
+    fixed_defaults_jnp = {k: jnp.asarray(v) for k, v in fixed_defaults.items()}
 
     # Build Flax model & initialize variables
     wide_dims_tuple = tuple((p, wide_specs[p].n_cols) for p in param_names)
@@ -1164,9 +1191,7 @@ def fit_wide_deep_gamlss(
     }
     y_train_jnp = jnp.asarray(y_train, dtype=jnp.float64)
     w_train_jnp = jnp.asarray(w_train, dtype=jnp.float64)
-    P_dict_jnp = {
-        p: jnp.asarray(P_dict_np[p], dtype=jnp.float64) for p in param_names
-    }
+    P_dict_jnp = {p: jnp.asarray(P_dict_np[p], dtype=jnp.float64) for p in param_names}
 
     X_wide_val_jnp = (
         {p: jnp.asarray(X_wide_val[p], dtype=jnp.float64) for p in param_names}
@@ -1259,7 +1284,12 @@ def fit_wide_deep_gamlss(
             "sample_weights": w_b,
             "orth_proj_betas": orth_gammas,
         }
-        if is_training and dropout_rate > 0 and eff_deep_params and dropout_key is not None:
+        if (
+            is_training
+            and dropout_rate > 0
+            and eff_deep_params
+            and dropout_key is not None
+        ):
             apply_kwargs["rngs"] = {"dropout": dropout_key}
 
         pred_params, comps = wd_model.apply(vars_in, X_w_b, X_d_b, **apply_kwargs)
@@ -1283,7 +1313,11 @@ def fit_wide_deep_gamlss(
 
         # Exact orthogonal projection enforces zero wide-deep inner product structurally;
         # no soft correlation penalty needed when project_orth=True.
-        total_loss = nll + pen_quad + (jnp.zeros((), dtype=jnp.float64) if project_orth else orth_metric)
+        total_loss = (
+            nll
+            + pen_quad
+            + (jnp.zeros((), dtype=jnp.float64) if project_orth else orth_metric)
+        )
         return total_loss, (nll, pen_quad, orth_metric)
 
     # Multi-transform optimizer (separate wide & deep learning rates / weight decay)
@@ -1316,7 +1350,9 @@ def fit_wide_deep_gamlss(
             ),
             "deep": optax.chain(
                 optax.clip_by_global_norm(clip_grad_norm),
-                optax.adamw(learning_rate=deep_schedule, weight_decay=float(weight_decay)),
+                optax.adamw(
+                    learning_rate=deep_schedule, weight_decay=float(weight_decay)
+                ),
             ),
         },
         param_labels,
@@ -1360,7 +1396,11 @@ def fit_wide_deep_gamlss(
             scaled_grads, opt_state_in, vars_in["params"]
         )
         new_weights = optax.apply_updates(vars_in["params"], updates)
-        return {**vars_in, "params": new_weights}, new_opt_state, jnp.stack([loss, aux[0], aux[1], aux[2]])
+        return (
+            {**vars_in, "params": new_weights},
+            new_opt_state,
+            jnp.stack([loss, aux[0], aux[1], aux[2]]),
+        )
 
     @jax.jit
     def train_full_epoch(vars_in, opt_state_in, step_key, wide_grad_scale):
@@ -1403,7 +1443,9 @@ def fit_wide_deep_gamlss(
                 X_w_b = {p: X_wide_train_jnp[p][b_idx] for p in param_names}
                 X_orth_b = {p: X_orth_train_jnp[p][b_idx] for p in param_names}
                 off_b = {p: offsets_train_jnp[p][b_idx] for p in param_names}
-                X_d_b = X_deep_train_jnp[b_idx] if X_deep_train_jnp is not None else None
+                X_d_b = (
+                    X_deep_train_jnp[b_idx] if X_deep_train_jnp is not None else None
+                )
                 y_b = y_train_jnp[b_idx]
                 w_b = w_train_jnp[b_idx] * b_mask
                 v_n, opt_n, metrics = _one_update(
@@ -1441,7 +1483,11 @@ def fit_wide_deep_gamlss(
             project_orth=False,
             orth_gammas=gammas,
         )
-        if X_wide_val_jnp is not None and y_val_jnp is not None and w_val_jnp is not None:
+        if (
+            X_wide_val_jnp is not None
+            and y_val_jnp is not None
+            and w_val_jnp is not None
+        ):
             va_loss, (va_nll, _, _) = _compute_loss(
                 vars_in["params"],
                 X_wide_val_jnp,
@@ -1527,7 +1573,11 @@ def fit_wide_deep_gamlss(
         if not np.isfinite(ep_loss):
             break
 
-        if X_wide_val_jnp is not None and y_val_jnp is not None and w_val_jnp is not None:
+        if (
+            X_wide_val_jnp is not None
+            and y_val_jnp is not None
+            and w_val_jnp is not None
+        ):
             v_metrics = np.asarray(eval_val_only(variables), dtype=np.float64)
             v_loss = float(v_metrics[0])
             v_nll = float(v_metrics[1])
@@ -1569,15 +1619,15 @@ def fit_wide_deep_gamlss(
         )
         for p in eff_deep_params:
             f_raw_np = np.asarray(final_comps_tr[p]["deep_raw"], dtype=np.float64)
-            orth_proj_betas[p] = _solve_weighted_proj_np(X_wide_train[p], f_raw_np, w_train)
+            orth_proj_betas[p] = _solve_weighted_proj_np(
+                X_wide_train[p], f_raw_np, w_train
+            )
 
     structured_betas = {
         p: np.asarray(variables["params"][f"wide_{p}"], dtype=np.float64)
         for p in param_names
     }
-    wide_col_names = {
-        p: list(wide_specs[p].col_names) for p in param_names
-    }
+    wide_col_names = {p: list(wide_specs[p].col_names) for p in param_names}
 
     return WideDeepGAMLSSResult(
         family=fam,

@@ -81,7 +81,9 @@ class ModelComparisonResult:
         for r in self.rows:
             nm = (r.name or f"Model {r.index}")[:20]
             g_val = r.gaic if r.gaic is not None else r.aic
-            dg_str = f"{r.delta_gaic:8.2f}" if r.delta_gaic is not None else f"{'--':>8}"
+            dg_str = (
+                f"{r.delta_gaic:8.2f}" if r.delta_gaic is not None else f"{'--':>8}"
+            )
             w_str = f"{r.weight:7.3f}" if r.weight is not None else f"{'--':>7}"
             p_str = (
                 f"{r.lr_p_value:10.4g}"
@@ -187,7 +189,11 @@ def compare_models(
         entries.append(
             {
                 "index": index,
-                "name": str(names[index - 1]) if names is not None else f"Model {index} ({family_name})",
+                "name": (
+                    str(names[index - 1])
+                    if names is not None
+                    else f"Model {index} ({family_name})"
+                ),
                 "family": family_name,
                 "df_fit": df_fit,
                 "deviance": dev,
@@ -209,7 +215,9 @@ def compare_models(
     if sort_by is not None:
         valid_sort = {"gaic", "aic", "sbc", "deviance", "df_fit", "weight"}
         if sort_by not in valid_sort:
-            raise ValueError(f"sort_by must be one of {sorted(valid_sort)}, got {sort_by!r}")
+            raise ValueError(
+                f"sort_by must be one of {sorted(valid_sort)}, got {sort_by!r}"
+            )
         reverse = sort_by == "weight"
         entries.sort(key=lambda e: e[sort_by], reverse=reverse)
 
@@ -282,7 +290,11 @@ def gaic_weights(
                 criterion=float(criterion),
                 delta=float(d_value),
                 weight=float(weight),
-                name=str(names[index - 1]) if names is not None else f"Model {index} ({family_name})",
+                name=(
+                    str(names[index - 1])
+                    if names is not None
+                    else f"Model {index} ({family_name})"
+                ),
             )
         )
     return GAICWeightsResult(rows=tuple(rows), k=float(k))

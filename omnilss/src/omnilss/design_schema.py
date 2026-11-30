@@ -78,8 +78,7 @@ def _normalized_term_order(formula: str, fallback_terms: list[str]) -> list[str]
     terms = [
         term
         for term in _split_formula_terms(rhs)
-        if term not in {"1", "0", "-1"}
-        and not re.fullmatch(r"offset\s*\(.*\)", term)
+        if term not in {"1", "0", "-1"} and not re.fullmatch(r"offset\s*\(.*\)", term)
     ]
     return terms or list(fallback_terms)
 
@@ -238,7 +237,9 @@ def build_design_matrix_schema(model: Any) -> dict[str, Any]:
         term_order = _normalized_term_order(formula, raw_labels)
         column_names = _column_names(raw_labels, has_intercept, n_columns)
         try:
-            offset_terms = list(parse_formula(formula).offset_terms) if "~" in formula else []
+            offset_terms = (
+                list(parse_formula(formula).offset_terms) if "~" in formula else []
+            )
         except Exception:
             offset_terms = []
         schema["parameters"][parameter] = {
@@ -268,7 +269,8 @@ def build_design_matrix_schema(model: Any) -> dict[str, Any]:
             },
             "smooth_metadata_required": any(
                 "(" in term
-                and term.split("(", 1)[0] in {"pb", "ps", "cs", "re", "s", "lo", "te", "ti"}
+                and term.split("(", 1)[0]
+                in {"pb", "ps", "cs", "re", "s", "lo", "te", "ti"}
                 for term in term_order
             ),
             "smooth_basis_metadata": _smooth_basis_metadata(parameter, smooth_infos),

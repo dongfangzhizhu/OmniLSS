@@ -48,7 +48,9 @@ class CustomFamily(FamilyDefinition):
     def to_jax_spec(
         self,
         *,
-        eta_bounds: Sequence[tuple[float, float]] | Mapping[str, tuple[float, float]] | None = None,
+        eta_bounds: (
+            Sequence[tuple[float, float]] | Mapping[str, tuple[float, float]] | None
+        ) = None,
         init_etas: Sequence[float] | None = None,
     ) -> Any:
         """Convert this custom family to a JIT/vmap-ready ``FamilyJAXSpec``."""
@@ -65,13 +67,19 @@ def _normalize_scalar_log_prob(
     try:
         sig = inspect.signature(log_prob)
         params = list(sig.parameters.values())
-        accepts_var_pos = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
+        accepts_var_pos = any(
+            p.kind == inspect.Parameter.VAR_POSITIONAL for p in params
+        )
         accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params)
         kw_only = {p.name for p in params if p.kind == inspect.Parameter.KEYWORD_ONLY}
         pos_names = [
             p.name
             for p in params
-            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            if p.kind
+            in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            )
         ]
     except (TypeError, ValueError):
         accepts_var_pos = True
@@ -86,7 +94,11 @@ def _normalize_scalar_log_prob(
         and (accepts_var_pos or len(pos_names) == len(expected_order))
         and (not pos_names or pos_names[0] == "y" or accepts_var_pos)
     )
-    if pos_names and len(pos_names) == len(expected_order) and tuple(pos_names) == expected_order:
+    if (
+        pos_names
+        and len(pos_names) == len(expected_order)
+        and tuple(pos_names) == expected_order
+    ):
         use_positional = True
 
     if use_positional:
@@ -131,7 +143,11 @@ def _resolve_custom_links(
             link_functions[param] = lfn
             link_inverses[param] = linv
             link_derivatives[param] = lderiv
-        elif isinstance(spec, tuple) and len(spec) == 3 and all(callable(f) for f in spec):
+        elif (
+            isinstance(spec, tuple)
+            and len(spec) == 3
+            and all(callable(f) for f in spec)
+        ):
             link_names[param] = f"custom_{param}"
             link_functions[param] = spec[0]
             link_inverses[param] = spec[1]
@@ -235,7 +251,9 @@ def _wrap_optional_distribution_fn(
     def _wrapped(*args: Any, **kwargs: Any) -> Any:
         lower_tail = bool(kwargs.pop("lower_tail", True))
         log_p = bool(kwargs.pop("log_p", False))
-        ordered = _unpack_call_args(first_name, all_parameters, fixed_defaults, args, kwargs)
+        ordered = _unpack_call_args(
+            first_name, all_parameters, fixed_defaults, args, kwargs
+        )
         val = jnp.asarray(fn(*ordered), dtype=jnp.float64)
         if is_cdf:
             if not lower_tail:
@@ -300,7 +318,9 @@ def make_custom_family(
 
     fixed_tuple = tuple(str(p) for p in fixed_parameters) if fixed_parameters else None
     fixed_set = set(fixed_tuple or ())
-    all_parameters = param_tuple + tuple(p for p in (fixed_tuple or ()) if p not in param_tuple)
+    all_parameters = param_tuple + tuple(
+        p for p in (fixed_tuple or ()) if p not in param_tuple
+    )
     fixed_defaults = dict(fixed_parameter_defaults or {})
     estimable = tuple(p for p in all_parameters if p not in fixed_set)
     if not estimable:
@@ -311,12 +331,16 @@ def make_custom_family(
         all_parameters, fixed_set, links
     )
 
-    _vmap_log_prob = jax.jit(jax.vmap(scalar_log_prob, in_axes=(0,) * (1 + len(all_parameters))))
+    _vmap_log_prob = jax.jit(
+        jax.vmap(scalar_log_prob, in_axes=(0,) * (1 + len(all_parameters)))
+    )
 
     def _scalar_g_dev_inc(y: Any, *param_vals: Any) -> jnp.ndarray:
         return -2.0 * scalar_log_prob(y, *param_vals)
 
-    g_dev_inc_fn = _make_vectorized_caller(_scalar_g_dev_inc, all_parameters, fixed_defaults)
+    g_dev_inc_fn = _make_vectorized_caller(
+        _scalar_g_dev_inc, all_parameters, fixed_defaults
+    )
 
     def _d_fn(*args: Any, log: bool = False, **kwargs: Any) -> jnp.ndarray:
         raw = _unpack_call_args("y", all_parameters, fixed_defaults, args, kwargs)
@@ -523,14 +547,22 @@ def register_family(
 
     instance: FamilyDefinition | None = None
     if factory is None:
-        if isinstance(name_or_family, type) and issubclass(name_or_family, JAXDistribution):
+        if isinstance(name_or_family, type) and issubclass(
+            name_or_family, JAXDistribution
+        ):
             instance = name_or_family.to_family(register=False)
             reg_name = instance.name
-            builder: Callable[[], FamilyDefinition] = lambda inst=instance: inst
+
+            def builder(inst=instance):
+                return inst
+
         elif isinstance(name_or_family, FamilyDefinition):
             instance = name_or_family
             reg_name = instance.name
-            builder = lambda inst=instance: inst
+
+            def builder(inst=instance):
+                return inst
+
         else:
             raise TypeError(
                 "register_family(obj) expects a FamilyDefinition or JAXDistribution subclass, "
@@ -540,14 +572,22 @@ def register_family(
         reg_name = str(name_or_family)
         if isinstance(factory, FamilyDefinition):
             instance = factory
-            builder = lambda inst=factory: inst
+
+            def builder(inst=factory):
+                return inst
+
         elif isinstance(factory, type) and issubclass(factory, JAXDistribution):
             instance = factory.to_family(register=False)
-            builder = lambda inst=instance: inst
+
+            def builder(inst=instance):
+                return inst
+
         elif callable(factory):
             builder = factory
         else:
-            raise TypeError("factory must be a FamilyDefinition, JAXDistribution subclass, or callable")
+            raise TypeError(
+                "factory must be a FamilyDefinition, JAXDistribution subclass, or callable"
+            )
 
     key = reg_name.upper()
     _reg_family(key, builder)

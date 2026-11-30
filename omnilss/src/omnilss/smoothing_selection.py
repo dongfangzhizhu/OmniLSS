@@ -78,6 +78,7 @@ def _eigen_decompose(
     d, U = eigh(S_tilde)
     d = np.maximum(d, 0.0)  # numerical safety
 
+
 def _cholesky_with_jitter(mat: np.ndarray) -> np.ndarray:
     """Compute lower Cholesky factor with adaptive relative ridge for rank-deficient Gram matrices."""
     p = mat.shape[0]

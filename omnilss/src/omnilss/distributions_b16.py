@@ -682,9 +682,7 @@ def _bccgo_log_pdf(y: Array, mu: Array, sigma: Array, nu: Array) -> Array:
 
     # Truncation adjustment
     trunc_arg = 1.0 / (sigma * abs_nu_safe)
-    log_trunc = jnp.where(
-        nu_nonzero, jnp.log(jnp.maximum(ndtr(trunc_arg), eps)), 0.0
-    )
+    log_trunc = jnp.where(nu_nonzero, jnp.log(jnp.maximum(ndtr(trunc_arg), eps)), 0.0)
 
     log_pdf = (
         nu * jnp.log(ratio)

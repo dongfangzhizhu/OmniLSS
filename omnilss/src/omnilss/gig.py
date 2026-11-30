@@ -287,7 +287,9 @@ _Q_BISECTION_ITERS = 90
 
 
 @jax.jit
-def _gig_bisect_kernel(lo_init, hi_init, prob_flat, mu_flat, sigma_flat, nu_flat, constants):
+def _gig_bisect_kernel(
+    lo_init, hi_init, prob_flat, mu_flat, sigma_flat, nu_flat, constants
+):
     def cond(state):
         it, lo_b, hi_b = state
         return (it < _Q_BISECTION_ITERS) & (jnp.max(hi_b - lo_b) > 1e-13)
@@ -322,7 +324,9 @@ def _gig_quantile_rows(prob_flat, mu_flat, sigma_flat, nu_flat):
     u0 = jnp.log(mu_flat) - jnp.log(jnp.maximum(c, 1e-300))
     lo = u0 - _GIG_LOG_SPAN
     hi = u0 + _GIG_LOG_SPAN
-    return _gig_bisect_kernel(lo, hi, prob_flat, mu_flat, sigma_flat, nu_flat, constants)
+    return _gig_bisect_kernel(
+        lo, hi, prob_flat, mu_flat, sigma_flat, nu_flat, constants
+    )
 
 
 def qGIG(p, mu=1.0, sigma=1.0, nu=1.0, lower_tail=True, log_p=False):

@@ -86,7 +86,11 @@ def _build_new_design_matrix(
     hand-built legacy objects that do not carry a complete schema contract.
     """
 
-    from .prediction import PredictionSchemaError, _normalize_newdata, build_prediction_design_matrix
+    from .prediction import (
+        PredictionSchemaError,
+        _normalize_newdata,
+        build_prediction_design_matrix,
+    )
 
     newdata_norm = _normalize_newdata(newdata)
     try:

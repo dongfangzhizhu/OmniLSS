@@ -290,7 +290,11 @@ def _expand_rqres_inputs(obj: GAMLSSModel) -> tuple[np.ndarray, dict[str, np.nda
         raw_val = None
         if isinstance(call_data, dict) and fname in call_data:
             raw_val = call_data[fname]
-        elif call_data is not None and hasattr(call_data, "columns") and fname in call_data.columns:
+        elif (
+            call_data is not None
+            and hasattr(call_data, "columns")
+            and fname in call_data.columns
+        ):
             raw_val = call_data[fname]
         elif hasattr(obj.family, fname) and getattr(obj.family, fname) is not None:
             raw_val = getattr(obj.family, fname)
@@ -598,7 +602,9 @@ def plot_diagnostics(
 
     n_full = finite_mask.size
     if n_full == base_fitted.size:
-        fittedvalues = base_fitted[finite_mask] if not np.all(finite_mask) else base_fitted
+        fittedvalues = (
+            base_fitted[finite_mask] if not np.all(finite_mask) else base_fitted
+        )
         if x_numeric is None:
             index_x = np.arange(1, residx.size + 1, dtype=np.float64)
         else:
@@ -606,12 +612,18 @@ def plot_diagnostics(
     else:
         rep = weights.astype(int)
         rep_fitted = np.repeat(base_fitted, rep)
-        fittedvalues = rep_fitted[finite_mask] if rep_fitted.size == n_full else rep_fitted[: residx.size]
+        fittedvalues = (
+            rep_fitted[finite_mask]
+            if rep_fitted.size == n_full
+            else rep_fitted[: residx.size]
+        )
         if x_numeric is None:
             index_x = np.arange(1, residx.size + 1, dtype=np.float64)
         else:
             rep_x = np.repeat(x_numeric, rep)
-            index_x = rep_x[finite_mask] if rep_x.size == n_full else rep_x[: residx.size]
+            index_x = (
+                rep_x[finite_mask] if rep_x.size == n_full else rep_x[: residx.size]
+            )
 
     density_x, density_y = _kernel_density(residx)
     qq = qq_stats(object, randomized=randomized, seed=seed)
@@ -670,7 +682,9 @@ def plot(
         ) from exc
 
     diag = plot_diagnostics(object, xvar=xvar, randomized=randomized, seed=seed)
-    x_label = xvar if isinstance(xvar, str) else ("xvar" if xvar is not None else "Index")
+    x_label = (
+        xvar if isinstance(xvar, str) else ("xvar" if xvar is not None else "Index")
+    )
 
     fig, axes = plt.subplots(2, 2, figsize=figsize or (10.0, 8.0))
     ax_fit, ax_idx = axes[0, 0], axes[0, 1]
@@ -701,7 +715,9 @@ def plot(
         edgecolors="none",
     )
     if ts and diag.index_x.size > 1:
-        ax_idx.plot(diag.index_x, diag.residual_y, color="#93C5FD", linewidth=0.8, alpha=0.7)
+        ax_idx.plot(
+            diag.index_x, diag.residual_y, color="#93C5FD", linewidth=0.8, alpha=0.7
+        )
     ax_idx.axhline(0.0, color="#DC2626", linestyle="--", linewidth=1.2)
     ax_idx.set_title(f"Residuals vs {x_label}", fontsize=10, fontweight="bold")
     ax_idx.set_xlabel(x_label)
@@ -709,14 +725,22 @@ def plot(
     ax_idx.grid(True, linestyle=":", alpha=0.4)
 
     # 3. Kernel Density vs N(0, 1)
-    ax_kde.plot(diag.density_x, diag.density_y, color="#2563EB", linewidth=1.8, label="Residuals KDE")
+    ax_kde.plot(
+        diag.density_x,
+        diag.density_y,
+        color="#2563EB",
+        linewidth=1.8,
+        label="Residuals KDE",
+    )
     ref_x = np.linspace(
         min(float(diag.density_x.min()), -3.5),
         max(float(diag.density_x.max()), 3.5),
         200,
     )
     ref_y = np.exp(-0.5 * ref_x**2) / np.sqrt(2.0 * np.pi)
-    ax_kde.plot(ref_x, ref_y, color="#DC2626", linestyle="--", linewidth=1.2, label="N(0, 1)")
+    ax_kde.plot(
+        ref_x, ref_y, color="#DC2626", linestyle="--", linewidth=1.2, label="N(0, 1)"
+    )
     ax_kde.plot(
         diag.residual_y,
         np.zeros_like(diag.residual_y),
@@ -742,7 +766,9 @@ def plot(
     )
     q_min = float(min(diag.qq_theoretical.min(), diag.qq_ordered.min()))
     q_max = float(max(diag.qq_theoretical.max(), diag.qq_ordered.max()))
-    ax_qq.plot([q_min, q_max], [q_min, q_max], color="#DC2626", linestyle="--", linewidth=1.3)
+    ax_qq.plot(
+        [q_min, q_max], [q_min, q_max], color="#DC2626", linestyle="--", linewidth=1.3
+    )
     ax_qq.set_title("Normal Q-Q Plot", fontsize=10, fontweight="bold")
     ax_qq.set_xlabel("Theoretical Quantiles")
     ax_qq.set_ylabel("Sample Quantiles")
@@ -763,11 +789,18 @@ def plot(
             transform=ax_qq.transAxes,
             fontsize=8,
             verticalalignment="top",
-            bbox={"boxstyle": "round,pad=0.35", "facecolor": "white", "alpha": 0.85, "edgecolor": "#CBD5E1"},
+            bbox={
+                "boxstyle": "round,pad=0.35",
+                "facecolor": "white",
+                "alpha": 0.85,
+                "edgecolor": "#CBD5E1",
+            },
         )
 
     fam_name = getattr(object.family, "name", str(object.family))
-    fig.suptitle(title or f"Residual Diagnostics ({fam_name})", fontsize=12, fontweight="bold")
+    fig.suptitle(
+        title or f"Residual Diagnostics ({fam_name})", fontsize=12, fontweight="bold"
+    )
     fig.tight_layout()
     if show:
         plt.show()

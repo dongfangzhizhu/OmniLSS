@@ -120,7 +120,10 @@ def _prepare_single_rs_jax_inputs(
     eps = np.finfo(np.float64).eps
 
     if fam.name == "BI":
-        bd_vec = np.asarray(fixed_parameter_values.get("bd", np.ones(n, dtype=np.float64)), dtype=np.float64)
+        bd_vec = np.asarray(
+            fixed_parameter_values.get("bd", np.ones(n, dtype=np.float64)),
+            dtype=np.float64,
+        )
         bd_safe = np.maximum(bd_vec, 1.0)
         beta_mu = np.zeros(X_mu.shape[1], dtype=np.float64)
         if X_mu.shape[1] > 0:
@@ -130,7 +133,9 @@ def _prepare_single_rs_jax_inputs(
             eta_work = X_mu @ beta_mu
             p_work = np.clip(1.0 / (1.0 + np.exp(-eta_work)), 1e-6, 1.0 - 1e-6)
             ww = np.clip(bd_safe * p_work * (1.0 - p_work) * w, 1e-10, 1e10)
-            z = eta_work + (y - bd_safe * p_work) / np.clip(bd_safe * p_work * (1.0 - p_work), 1e-10, None)
+            z = eta_work + (y - bd_safe * p_work) / np.clip(
+                bd_safe * p_work * (1.0 - p_work), 1e-10, None
+            )
             sqrt_ww = np.sqrt(ww)
             beta_next, _, _, _ = np.linalg.lstsq(
                 X_mu * sqrt_ww[:, None], z * sqrt_ww, rcond=None
@@ -284,12 +289,10 @@ def _build_rs_jax_model(
         p: jnp.asarray(fitted_vals_np[p], dtype=jnp.float64) for p in fam.parameters
     }
     coefficients_jax = {
-        p: jnp.asarray(betas_np[p], dtype=jnp.float64)
-        for p in fam.estimable_parameters
+        p: jnp.asarray(betas_np[p], dtype=jnp.float64) for p in fam.estimable_parameters
     }
     linear_predictors_jax = {
-        p: jnp.asarray(etas_np[p], dtype=jnp.float64)
-        for p in fam.estimable_parameters
+        p: jnp.asarray(etas_np[p], dtype=jnp.float64) for p in fam.estimable_parameters
     }
     for param, val in fixed_parameter_values.items():
         linear_predictors_jax[param] = jnp.asarray(val, dtype=jnp.float64)
@@ -305,9 +308,7 @@ def _build_rs_jax_model(
         p: linear_predictors_jax.get(p, jnp.zeros(n, dtype=jnp.float64))
         for p in fam.parameters
     }
-    iterative_weights_jax = {
-        p: jnp.ones(n, dtype=jnp.float64) for p in fam.parameters
-    }
+    iterative_weights_jax = {p: jnp.ones(n, dtype=jnp.float64) for p in fam.parameters}
     offsets_jax = {p: jnp.zeros(n, dtype=jnp.float64) for p in fam.parameters}
 
     terms: dict[str, Any] = {}
@@ -587,7 +588,10 @@ def gamlss_rs_jax_batch(
         grp_res = batch_jax_rs_fit_bucketed(
             ys_list=[p["y"] for p in grp_preps],
             Xs_list=[
-                tuple(p["design_matrices_np"][pname] for pname in grp_fam.estimable_parameters)
+                tuple(
+                    p["design_matrices_np"][pname]
+                    for pname in grp_fam.estimable_parameters
+                )
                 for p in grp_preps
             ],
             family_specs=grp_spec,

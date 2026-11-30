@@ -648,7 +648,9 @@ def validate_model_json(path: str | Path) -> dict[str, Any]:
                             )
                         )
                         continue
-                    basis_smoother = smooth.get("basis_smoother") or smooth.get("smoother")
+                    basis_smoother = smooth.get("basis_smoother") or smooth.get(
+                        "smoother"
+                    )
                     if basis_smoother in {"pb", "ps"} and not smooth.get("knots"):
                         errors.append(
                             _artifact_issue(
@@ -898,9 +900,7 @@ def _validate_nested_npz_zip(raw_npz: bytes, max_bytes: int) -> None:
         with zipfile.ZipFile(io.BytesIO(raw_npz), "r") as nested_zf:
             infos = nested_zf.infolist()
             if len(infos) > _MAX_NESTED_ZIP_ENTRIES:
-                raise ValueError(
-                    f"nested archive has too many entries: {len(infos)}"
-                )
+                raise ValueError(f"nested archive has too many entries: {len(infos)}")
             header_total = sum(int(info.file_size) for info in infos)
             if header_total > max_bytes:
                 raise ValueError(
@@ -909,7 +909,9 @@ def _validate_nested_npz_zip(raw_npz: bytes, max_bytes: int) -> None:
             used = 0
             for info in infos:
                 remaining = max(0, max_bytes - used)
-                member_bytes = _safe_read_zip_member(nested_zf, info.filename, remaining)
+                member_bytes = _safe_read_zip_member(
+                    nested_zf, info.filename, remaining
+                )
                 used += len(member_bytes)
     except zipfile.BadZipFile:
         # Not a zip archive: allow np.load caller to report invalid_arrays.

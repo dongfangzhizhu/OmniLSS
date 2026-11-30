@@ -189,6 +189,7 @@ def optimize_lambda_gcv(
         if not np.isfinite(gcv_opt):
             gcv_opt = float(result.criterion_value)
     else:
+
         def objective(lambda_):
             return compute_gcv_score(y, X, S, lambda_, weights=weights)
 

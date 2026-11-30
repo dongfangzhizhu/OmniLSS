@@ -182,8 +182,6 @@ def reml_score(
     REML 通常比 GCV 更稳定，特别是在小样本情况下。
     它考虑了固定效应参数估计的不确定性。
     """
-    n = len(y)
-
     # 输入验证
     if lambda_param < 0:
         return np.inf
@@ -235,7 +233,9 @@ def reml_score(
         n_eff = max(int(np.count_nonzero(w_eff > 0)), 1)
         null_dim = X.shape[1] - rank_S
         residual_df = max(n_eff - null_dim, 1)
-        reml = 0.5 * (logdet_a - logdet_S_pos + residual_df * np.log(prss / residual_df))
+        reml = 0.5 * (
+            logdet_a - logdet_S_pos + residual_df * np.log(prss / residual_df)
+        )
 
         if not np.isfinite(reml):
             return np.inf

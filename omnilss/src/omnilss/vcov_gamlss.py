@@ -287,11 +287,12 @@ def _compute_observed_hessian(
     """Compute exact Hessian via jax.hessian, falling back to central FD if needed."""
     try:
         _, _, total_nll_fn = _build_nll_callables(object, layout)
-        hess_jax = jax.hessian(total_nll_fn)(
-            jnp.asarray(flat_coef, dtype=jnp.float64)
-        )
+        hess_jax = jax.hessian(total_nll_fn)(jnp.asarray(flat_coef, dtype=jnp.float64))
         hess_np = np.asarray(hess_jax, dtype=np.float64)
-        if hess_np.shape == (flat_coef.size, flat_coef.size) and np.isfinite(hess_np).all():
+        if (
+            hess_np.shape == (flat_coef.size, flat_coef.size)
+            and np.isfinite(hess_np).all()
+        ):
             return 0.5 * (hess_np + hess_np.T)
     except Exception:
         pass
@@ -339,8 +340,10 @@ def _robust_meat_matrix(
                     dtype=np.float64,
                 )
                 cursor += size
-            return 0.5 * sqrt_w * np.asarray(
-                family.g_dev_inc(y=ctx["y"], **pvals), dtype=np.float64
+            return (
+                0.5
+                * sqrt_w
+                * np.asarray(family.g_dev_inc(y=ctx["y"], **pvals), dtype=np.float64)
             )
 
         G = np.zeros((n, k_dim), dtype=np.float64)
@@ -382,7 +385,12 @@ def vcov(
     else:
         cov = np.asarray(stored, dtype=np.float64)
 
-    if robust and flat_coef.size and np.isfinite(cov).all() and getattr(object.family, "link_inverses", None):
+    if (
+        robust
+        and flat_coef.size
+        and np.isfinite(cov).all()
+        and getattr(object.family, "link_inverses", None)
+    ):
         meat = _robust_meat_matrix(object, flat_coef, layout)
         cov = cov @ meat @ cov
         cov = 0.5 * (cov + cov.T)

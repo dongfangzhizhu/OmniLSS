@@ -71,6 +71,7 @@ def optimize_lambda_reml(
         if not np.isfinite(reml_opt):
             reml_opt = float(result.criterion_value)
     else:
+
         def objective(lambda_):
             return compute_reml_score(y, X, S, lambda_, weights=weights)
 

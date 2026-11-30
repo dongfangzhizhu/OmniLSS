@@ -85,7 +85,9 @@ def build_prediction_design_matrix(
     failures regardless of which prediction surface they use.
     """
 
-    return _build_design_matrix_for_prediction(model, param, _normalize_newdata(newdata))
+    return _build_design_matrix_for_prediction(
+        model, param, _normalize_newdata(newdata)
+    )
 
 
 def _schema_variables(design_schema: dict[str, object]) -> list[str]:
@@ -279,7 +281,9 @@ def evaluate_prediction_offset(
     design_schema = (schema.get("parameters", {}) or {}).get(param, {})
     offset_terms = list(design_schema.get("offset_terms") or [])
     if not offset_terms:
-        formula = design_schema.get("formula") or (getattr(model, "formulas", {}) or {}).get(param, "")
+        formula = design_schema.get("formula") or (
+            getattr(model, "formulas", {}) or {}
+        ).get(param, "")
         if formula and "~" in formula and "offset" in formula:
             try:
                 offset_terms = list(parse_formula(formula).offset_terms)
@@ -318,8 +322,6 @@ def _build_design_matrix_for_prediction(
     """Build a prediction design matrix without silent schema fallbacks."""
 
     import re
-
-    import jax.numpy as jnp
 
     from ._fitting_utils import _eval_linear_term
     from .design_schema import ensure_model_design_schema
@@ -433,9 +435,11 @@ def _build_design_matrix_for_prediction(
             if smoother_type == "s":
                 smoother_type = "pb"
             custom_spec = get_custom_smoother(smoother_type)
-            if smoother_type not in {"pb", "ps", "re"} and not (
-                smoother_type == "cs" and smooth_info_for_var.get("cs_state")
-            ) and custom_spec is None:
+            if (
+                smoother_type not in {"pb", "ps", "re"}
+                and not (smoother_type == "cs" and smooth_info_for_var.get("cs_state"))
+                and custom_spec is None
+            ):
                 raise _prediction_schema_error(
                     f"Prediction for smoother {smoother_type!r} is not schema-safe yet",
                     parameter=param,
@@ -446,7 +450,9 @@ def _build_design_matrix_for_prediction(
             try:
                 if custom_spec is not None:
                     x_new = np.asarray(newdata[var_name], dtype=np.float64)
-                    c_state = (smooth_info_for_var.get("cs_state") or {}).get("state") or {}
+                    c_state = (smooth_info_for_var.get("cs_state") or {}).get(
+                        "state"
+                    ) or {}
                     basis_new = np.asarray(
                         custom_spec.predict_basis(x_new, c_state), dtype=np.float64
                     )

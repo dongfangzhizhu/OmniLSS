@@ -14,7 +14,6 @@ from __future__ import annotations
 
 from typing import Literal, Optional, Tuple
 
-import jax.numpy as jnp
 import numpy as np
 from scipy import linalg
 from scipy.optimize import minimize_scalar

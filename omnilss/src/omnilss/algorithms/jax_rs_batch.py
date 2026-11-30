@@ -111,12 +111,12 @@ def _coerce_family_spec(spec: Any) -> FamilyJAXSpec:
         return spec
     if hasattr(spec, "g_dev_inc") and hasattr(spec, "parameters"):
         return family_to_jax_spec(spec)
-    raise TypeError(f"Expected FamilyJAXSpec or FamilyDefinition, got {type(spec).__name__}")
+    raise TypeError(
+        f"Expected FamilyJAXSpec or FamilyDefinition, got {type(spec).__name__}"
+    )
 
 
-def _normalize_family_specs(
-    family_specs: Any, k_models: int
-) -> list[FamilyJAXSpec]:
+def _normalize_family_specs(family_specs: Any, k_models: int) -> list[FamilyJAXSpec]:
     """Normalize one family spec / FamilyDefinition or one per model."""
     if isinstance(family_specs, FamilyJAXSpec) or (
         hasattr(family_specs, "g_dev_inc") and hasattr(family_specs, "parameters")
@@ -172,9 +172,9 @@ def _normalize_penalties_per_model(
 
     first_n_params = len(specs[0].param_names)
     if _is_penalty_tuple(penalties, first_n_params) and (
-        k_models != first_n_params or any(item is None for item in penalties) or (
-            hasattr(penalties[0], "shape") and penalties[0].ndim == 2
-        )
+        k_models != first_n_params
+        or any(item is None for item in penalties)
+        or (hasattr(penalties[0], "shape") and penalties[0].ndim == 2)
     ):
         # Distinguishes a broadcast (P_0, P_1, ...) tuple from a K-list of tuples.
         if all(
@@ -300,6 +300,7 @@ def _compute_default_init_etas_batch(
     key = (spec.name, tuple(spec.param_names), spec.init_etas)
     fn = _lru_cache_get(_DEFAULT_INIT_KERNELS, _BATCH_CACHE_LOCK, key)
     if fn is None:
+
         @jax.jit
         def _init_fn(ys_b, ws_b):
             return jax.vmap(
@@ -360,7 +361,9 @@ def _make_single_fit_fn(
                 _, _, g_dev, g_dev_old, it, _failed = state
                 not_converged = jnp.abs(g_dev_old - g_dev) > tol_arr
                 not_maxed = it < max_outer
-                nonfinite = jnp.logical_not(jnp.isfinite(g_dev) & jnp.isfinite(g_dev_old))
+                nonfinite = jnp.logical_not(
+                    jnp.isfinite(g_dev) & jnp.isfinite(g_dev_old)
+                )
                 return jnp.logical_and(
                     jnp.logical_and(not_converged, not_maxed),
                     jnp.logical_not(nonfinite),
@@ -452,8 +455,8 @@ def _make_single_fit_fn(
                 failed = jnp.logical_not(jnp.isfinite(final_gdev))
                 return final_params, final_etas, final_gdev, g_dev, it + 1, failed
 
-            final_params, final_etas, final_gdev, _, final_it, failed = jax.lax.while_loop(
-                cond_fn, body_fn, init_state
+            final_params, final_etas, final_gdev, _, final_it, failed = (
+                jax.lax.while_loop(cond_fn, body_fn, init_state)
             )
             betas = tuple(
                 jnp.linalg.lstsq(
@@ -522,13 +525,13 @@ def _make_single_fit_fn(
             new_betas = betas
 
             for k in range(n_params):
-                eta_lo, eta_hi = (
-                    eta_bounds[k] if k < len(eta_bounds) else (-10.0, 10.0)
-                )
+                eta_lo, eta_hi = eta_bounds[k] if k < len(eta_bounds) else (-10.0, 10.0)
                 old_params_k = new_params
                 old_etas_k = new_etas
                 old_betas_k = new_betas
-                old_pdev_k = compute_gdev(old_params_k) + compute_penalty_quad(old_betas_k)
+                old_pdev_k = compute_gdev(old_params_k) + compute_penalty_quad(
+                    old_betas_k
+                )
 
                 eta_k_new, candidate_params, beta_k_new = _irls_step_penalized_inline(
                     y=y,
@@ -549,9 +552,7 @@ def _make_single_fit_fn(
                     eta_lo=eta_lo,
                     eta_hi=eta_hi,
                 )
-                candidate_betas = (
-                    old_betas_k[:k] + (beta_k_new,) + old_betas_k[k + 1 :]
-                )
+                candidate_betas = old_betas_k[:k] + (beta_k_new,) + old_betas_k[k + 1 :]
                 candidate_pdev = compute_gdev(candidate_params) + compute_penalty_quad(
                     candidate_betas
                 )
@@ -797,6 +798,7 @@ def _run_chunked_scan_vmap(
 
     chunk_fn = _lru_cache_get(_COMPILED_CHUNKED_KERNELS, _BATCH_CACHE_LOCK, id(kernel))
     if chunk_fn is None:
+
         @jax.jit
         def _scan_chunks(c_args, t_args):
             def _step(carry, slc):
@@ -842,7 +844,10 @@ def _unpack_vmap_results(
             PenalizedJaxRSResult(
                 params=jnp.asarray(params_np[i], dtype=jnp.float64),
                 etas=jnp.asarray(etas_np[i], dtype=jnp.float64),
-                betas=[jnp.asarray(betas_np[k][i], dtype=jnp.float64) for k in range(n_params)],
+                betas=[
+                    jnp.asarray(betas_np[k][i], dtype=jnp.float64)
+                    for k in range(n_params)
+                ],
                 g_dev=float(gdev_np[i]),
                 p_dev=float(pdev_np[i]),
                 edf=float(edf_np[i]),
@@ -865,7 +870,9 @@ def _unpack_vmap_results(
         JaxRSResult(
             params=jnp.asarray(params_np[i], dtype=jnp.float64),
             etas=jnp.asarray(etas_np[i], dtype=jnp.float64),
-            betas=[jnp.asarray(betas_np[k][i], dtype=jnp.float64) for k in range(n_params)],
+            betas=[
+                jnp.asarray(betas_np[k][i], dtype=jnp.float64) for k in range(n_params)
+            ],
             g_dev=float(gdev_np[i]),
             iterations=int(it_np[i]),
             converged=bool(conv_np[i]),
@@ -1296,12 +1303,12 @@ def _get_compiled_lambda_path_kernel(
         else:  # 0: GCV
             denom = jnp.maximum(1.0 - edf / jnp.maximum(n_eff, 1.0), 1e-3)
             raw = gdev / jnp.square(denom)
-            score = jnp.where(
-                (edf < 0.95 * n_eff) & jnp.isfinite(gdev), raw, jnp.inf
-            )
+            score = jnp.where((edf < 0.95 * n_eff) & jnp.isfinite(gdev), raw, jnp.inf)
         return jnp.where(jnp.isfinite(score), score, jnp.inf)
 
-    def _single_model_path(y, obs_weights, Xs, base_Ps, init_etas_0, lambda_grid, tol_arr):
+    def _single_model_path(
+        y, obs_weights, Xs, base_Ps, init_etas_0, lambda_grid, tol_arr
+    ):
         n_eff = jnp.sum(jnp.where(obs_weights > 0.0, 1.0, 0.0))
 
         def _scan_step(carry_etas, lam_m):
@@ -1471,9 +1478,7 @@ def batch_jax_rs_lambda_path(
     Ps_batch = tuple(
         jnp.stack([dense_pens[i][k] for i in range(k_models)]) for k in range(n_params)
     )
-    init_etas_batch = _normalize_init_etas_batch(
-        init_etas, ys_arr, weights, spec
-    )
+    init_etas_batch = _normalize_init_etas_batch(init_etas, ys_arr, weights, spec)
 
     lam_jnp = jnp.asarray(lam_sorted, dtype=jnp.float64)
     tol_arr = jnp.asarray(tol, dtype=jnp.float64)

@@ -123,7 +123,9 @@ def find_lambda_for_df(
 
         def _edf_at(lam: float) -> float:
             return float(np.sum(1.0 / (1.0 + lam * gamma)))
+
     else:
+
         def _edf_at(lam: float) -> float:
             return _edf_numpy(X_np, P_sym, lam, w_np)
 

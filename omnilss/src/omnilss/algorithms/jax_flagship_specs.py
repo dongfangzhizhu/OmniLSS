@@ -82,9 +82,9 @@ def _ga_hess_sigma_formula(sigma: jnp.ndarray) -> jnp.ndarray:
         + (2.0 / 15.0) / jnp.square(shape)
         - (2.0 / 21.0) / jnp.power(shape, 4.0)
     )
-    direct = (4.0 / jnp.power(sigma, 4.0)) - (
-        4.0 / jnp.power(sigma, 6.0)
-    ) * polygamma(1, shape)
+    direct = (4.0 / jnp.power(sigma, 4.0)) - (4.0 / jnp.power(sigma, 6.0)) * polygamma(
+        1, shape
+    )
     return jnp.where(shape > 100.0, asymp, direct)
 
 
@@ -117,7 +117,10 @@ def _make_ad_flagship_spec(
     loglik_vmap = jax.vmap(scalar_logpdf, in_axes=in_axes)
 
     def loglik_fn(y, *params):
-        return loglik_vmap(jnp.asarray(y, dtype=jnp.float64), *[jnp.asarray(p, dtype=jnp.float64) for p in params])
+        return loglik_vmap(
+            jnp.asarray(y, dtype=jnp.float64),
+            *[jnp.asarray(p, dtype=jnp.float64) for p in params],
+        )
 
     score_fns_list: list[Callable[..., jnp.ndarray]] = []
     hess_fns_list: list[Callable[..., jnp.ndarray]] = []
@@ -130,6 +133,7 @@ def _make_ad_flagship_spec(
         if k in s_ov:
             s_fn = s_ov[k]
         else:
+
             def s_fn(y, *params, _vg=vmap_grad_k):
                 return _vg(
                     jnp.asarray(y, dtype=jnp.float64),
@@ -151,7 +155,9 @@ def _make_ad_flagship_spec(
                 sv = _sf(ya, *pa)
                 bhhh = -jnp.maximum(jnp.square(sv), 1e-6)
                 return jnp.where(jnp.isfinite(hv) & (hv < -1e-8), hv, bhhh)
+
         else:
+
             def h_fn(y, *params, _sf=s_fn):
                 ya = jnp.asarray(y, dtype=jnp.float64)
                 pa = [jnp.asarray(p, dtype=jnp.float64) for p in params]
@@ -211,7 +217,9 @@ def make_logno_spec() -> Any:
 
     def hess_sigma(y, mu, sigma):
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
-        return -2.0 * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / jnp.square(sigma)
+        return (
+            -2.0 * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / jnp.square(sigma)
+        )
 
     return FamilyJAXSpec(
         name="LOGNO",
@@ -258,11 +266,17 @@ def make_lo_spec() -> Any:
 
     def hess_mu(y, mu, sigma):
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
-        return -jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / (3.0 * jnp.square(sigma))
+        return -jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / (
+            3.0 * jnp.square(sigma)
+        )
 
     def hess_sigma(y, mu, sigma):
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
-        return fisher_sigma_const * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / jnp.square(sigma)
+        return (
+            fisher_sigma_const
+            * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+            / jnp.square(sigma)
+        )
 
     return FamilyJAXSpec(
         name="LO",
@@ -284,7 +298,7 @@ def make_gu_spec() -> Any:
 
     eps = float(jnp.finfo(jnp.float64).eps)
     euler_gamma = 0.5772156649015329
-    fisher_sigma_const = -((1.0 - euler_gamma) ** 2 + (math.pi ** 2) / 6.0)
+    fisher_sigma_const = -((1.0 - euler_gamma) ** 2 + (math.pi**2) / 6.0)
 
     def loglik(y, mu, sigma):
         y = jnp.asarray(y, dtype=jnp.float64)
@@ -316,7 +330,11 @@ def make_gu_spec() -> Any:
 
     def hess_sigma(y, mu, sigma):
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
-        return fisher_sigma_const * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / jnp.square(sigma)
+        return (
+            fisher_sigma_const
+            * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+            / jnp.square(sigma)
+        )
 
     return FamilyJAXSpec(
         name="GU",
@@ -349,7 +367,8 @@ def make_ig_spec() -> Any:
             -0.5 * log_2pi
             - jnp.log(sigma)
             - 1.5 * jnp.log(safe_y)
-            - jnp.square(safe_y - mu) / (2.0 * jnp.square(sigma) * jnp.square(mu) * safe_y)
+            - jnp.square(safe_y - mu)
+            / (2.0 * jnp.square(sigma) * jnp.square(mu) * safe_y)
         )
         return jnp.where(in_supp, ll, -jnp.inf)
 
@@ -363,16 +382,22 @@ def make_ig_spec() -> Any:
         y = jnp.maximum(jnp.asarray(y, dtype=jnp.float64), eps)
         mu = jnp.maximum(jnp.asarray(mu, dtype=jnp.float64), eps)
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
-        return -1.0 / sigma + jnp.square(y - mu) / (jnp.square(mu) * jnp.power(sigma, 3.0) * y)
+        return -1.0 / sigma + jnp.square(y - mu) / (
+            jnp.square(mu) * jnp.power(sigma, 3.0) * y
+        )
 
     def hess_mu(y, mu, sigma):
         mu = jnp.maximum(jnp.asarray(mu, dtype=jnp.float64), eps)
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
-        return -jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / (jnp.power(mu, 3.0) * jnp.square(sigma))
+        return -jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / (
+            jnp.power(mu, 3.0) * jnp.square(sigma)
+        )
 
     def hess_sigma(y, mu, sigma):
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
-        return -2.0 * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / jnp.square(sigma)
+        return (
+            -2.0 * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64)) / jnp.square(sigma)
+        )
 
     return FamilyJAXSpec(
         name="IG",
@@ -408,7 +433,9 @@ def make_wei3_spec() -> Any:
     def hess_mu(y, mu, sigma):
         mu = jnp.maximum(jnp.asarray(mu, dtype=jnp.float64), eps)
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
-        return -jnp.square(sigma / mu) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return -jnp.square(sigma / mu) * jnp.ones_like(
+            jnp.asarray(y, dtype=jnp.float64)
+        )
 
     return _make_ad_flagship_spec(
         name="WEI3",
@@ -645,16 +672,26 @@ def make_zaga_spec() -> Any:
         mu = jnp.maximum(jnp.asarray(mu, dtype=jnp.float64), eps)
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
         nu = jnp.clip(jnp.asarray(nu, dtype=jnp.float64), eps, 1.0 - eps)
-        return -(1.0 - nu) / (jnp.square(mu) * jnp.square(sigma)) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return (
+            -(1.0 - nu)
+            / (jnp.square(mu) * jnp.square(sigma))
+            * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        )
 
     def hess_sigma(y, mu, sigma, nu):
         sigma = jnp.maximum(jnp.asarray(sigma, dtype=jnp.float64), eps)
         nu = jnp.clip(jnp.asarray(nu, dtype=jnp.float64), eps, 1.0 - eps)
-        return (1.0 - nu) * _ga_hess_sigma_formula(sigma) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return (
+            (1.0 - nu)
+            * _ga_hess_sigma_formula(sigma)
+            * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        )
 
     def hess_nu(y, mu, sigma, nu):
         nu = jnp.clip(jnp.asarray(nu, dtype=jnp.float64), eps, 1.0 - eps)
-        return -1.0 / (nu * (1.0 - nu)) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return (
+            -1.0 / (nu * (1.0 - nu)) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        )
 
     return FamilyJAXSpec(
         name="ZAGA",
@@ -732,14 +769,25 @@ def make_be_spec() -> Any:
         sigma = jnp.clip(jnp.asarray(sigma, dtype=jnp.float64), 1e-4, 1.0 - 1e-4)
         s2 = jnp.square(sigma)
         phi = (1.0 - s2) / s2
-        return jnp.maximum(mu * phi, eps), jnp.maximum((1.0 - mu) * phi, eps), phi, sigma
+        return (
+            jnp.maximum(mu * phi, eps),
+            jnp.maximum((1.0 - mu) * phi, eps),
+            phi,
+            sigma,
+        )
 
     def loglik(y, mu, sigma):
         y = jnp.asarray(y, dtype=jnp.float64)
         a, b, _, _ = _ab(mu, sigma)
         in_supp = (y > 0.0) & (y < 1.0)
         ys = jnp.where(in_supp, y, 0.5)
-        ll = gammaln(a + b) - gammaln(a) - gammaln(b) + (a - 1.0) * jnp.log(ys) + (b - 1.0) * jnp.log1p(-ys)
+        ll = (
+            gammaln(a + b)
+            - gammaln(a)
+            - gammaln(b)
+            + (a - 1.0) * jnp.log(ys)
+            + (b - 1.0) * jnp.log1p(-ys)
+        )
         return jnp.where(in_supp, ll, -jnp.inf)
 
     def score_mu(y, mu, sigma):
@@ -759,7 +807,9 @@ def make_be_spec() -> Any:
     def hess_mu(y, mu, sigma):
         a, b, phi, _ = _ab(mu, sigma)
         info = jnp.square(phi) * (polygamma(1, a) + polygamma(1, b))
-        return -jnp.maximum(info, eps) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return -jnp.maximum(info, eps) * jnp.ones_like(
+            jnp.asarray(y, dtype=jnp.float64)
+        )
 
     def hess_sigma(y, mu, sigma):
         mu_c = jnp.clip(jnp.asarray(mu, dtype=jnp.float64), eps, 1.0 - eps)
@@ -771,7 +821,9 @@ def make_be_spec() -> Any:
             - polygamma(1, a + b)
         )
         info = jnp.square(dphi_dsig) * jnp.maximum(quad, eps)
-        return -jnp.maximum(info, eps) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return -jnp.maximum(info, eps) * jnp.ones_like(
+            jnp.asarray(y, dtype=jnp.float64)
+        )
 
     return FamilyJAXSpec(
         name="BE",
@@ -810,7 +862,13 @@ def make_beinf_spec() -> Any:
         in_mid = (y > 0.0) & (y < 1.0)
         ym = jnp.where(in_mid, y, 0.5)
         log_denom = jnp.log1p(nu + tau)
-        log_beta = gammaln(a + b) - gammaln(a) - gammaln(b) + (a - 1.0) * jnp.log(ym) + (b - 1.0) * jnp.log1p(-ym)
+        log_beta = (
+            gammaln(a + b)
+            - gammaln(a)
+            - gammaln(b)
+            + (a - 1.0) * jnp.log(ym)
+            + (b - 1.0) * jnp.log1p(-ym)
+        )
         log_0 = jnp.log(nu) - log_denom
         log_1 = jnp.log(tau) - log_denom
         log_c = log_beta - log_denom
@@ -851,7 +909,9 @@ def make_beinf_spec() -> Any:
         _, _, nu_c, tau_c, a, b, phi = _params(mu, sigma, nu, tau)
         pc = 1.0 / (1.0 + nu_c + tau_c)
         info = pc * jnp.square(phi) * (polygamma(1, a) + polygamma(1, b))
-        return -jnp.maximum(info, eps) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return -jnp.maximum(info, eps) * jnp.ones_like(
+            jnp.asarray(y, dtype=jnp.float64)
+        )
 
     def hess_sigma(y, mu, sigma, nu, tau):
         mu_c, sig_c, nu_c, tau_c, a, b, _ = _params(mu, sigma, nu, tau)
@@ -863,24 +923,39 @@ def make_beinf_spec() -> Any:
             - polygamma(1, a + b)
         )
         info = pc * jnp.square(dphi_dsig) * jnp.maximum(quad, eps)
-        return -jnp.maximum(info, eps) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return -jnp.maximum(info, eps) * jnp.ones_like(
+            jnp.asarray(y, dtype=jnp.float64)
+        )
 
     def hess_nu(y, mu, sigma, nu, tau):
         _, _, nu_c, tau_c, _, _, _ = _params(mu, sigma, nu, tau)
         denom = 1.0 + nu_c + tau_c
-        return -(1.0 + tau_c) / (nu_c * jnp.square(denom)) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return (
+            -(1.0 + tau_c)
+            / (nu_c * jnp.square(denom))
+            * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        )
 
     def hess_tau(y, mu, sigma, nu, tau):
         _, _, nu_c, tau_c, _, _, _ = _params(mu, sigma, nu, tau)
         denom = 1.0 + nu_c + tau_c
-        return -(1.0 + nu_c) / (tau_c * jnp.square(denom)) * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        return (
+            -(1.0 + nu_c)
+            / (tau_c * jnp.square(denom))
+            * jnp.ones_like(jnp.asarray(y, dtype=jnp.float64))
+        )
 
     return FamilyJAXSpec(
         name="BEINF",
         param_names=("mu", "sigma", "nu", "tau"),
         link_fns=(logit_link, logit_link, log_link, log_link),
         link_inv_fns=(logit_inverse, logit_inverse, log_inverse, log_inverse),
-        link_deriv_fns=(logit_derivative, logit_derivative, log_derivative, log_derivative),
+        link_deriv_fns=(
+            logit_derivative,
+            logit_derivative,
+            log_derivative,
+            log_derivative,
+        ),
         score_fns=(score_mu, score_sigma, score_nu, score_tau),
         hessian_fns=(hess_mu, hess_sigma, hess_nu, hess_tau),
         loglik_fn=loglik,
@@ -896,7 +971,9 @@ def make_pe_spec() -> Any:
     def _scalar_logpdf(y, mu, sigma, nu):
         sigma = jnp.maximum(sigma, eps)
         nu = jnp.maximum(nu, eps)
-        log_c = 0.5 * (-(2.0 / nu) * math.log(2.0) + gammaln(1.0 / nu) - gammaln(3.0 / nu))
+        log_c = 0.5 * (
+            -(2.0 / nu) * math.log(2.0) + gammaln(1.0 / nu) - gammaln(3.0 / nu)
+        )
         c = jnp.exp(log_c)
         z = (y - mu) / sigma
         # Smooth double-where around z=0 so |z|^nu gradient is finite for all nu > 0
@@ -923,7 +1000,9 @@ def make_pe_spec() -> Any:
     )
 
 
-def _boxcox_z_scalar(y: jnp.ndarray, mu: jnp.ndarray, sigma: jnp.ndarray, nu: jnp.ndarray) -> jnp.ndarray:
+def _boxcox_z_scalar(
+    y: jnp.ndarray, mu: jnp.ndarray, sigma: jnp.ndarray, nu: jnp.ndarray
+) -> jnp.ndarray:
     use_log = jnp.abs(nu) < 1e-6
     safe_nu = jnp.where(use_log, 1e-6, nu)
     ratio = y / mu
@@ -983,7 +1062,9 @@ def make_bcpe_spec() -> Any:
         tau = jnp.maximum(tau, eps)
         z = _boxcox_z_scalar(ys, mu, sigma, nu)
 
-        log_c = 0.5 * (-(2.0 / tau) * math.log(2.0) + gammaln(1.0 / tau) - gammaln(3.0 / tau))
+        log_c = 0.5 * (
+            -(2.0 / tau) * math.log(2.0) + gammaln(1.0 / tau) - gammaln(3.0 / tau)
+        )
         c = jnp.exp(log_c)
         z_safe = jnp.sqrt(jnp.square(z / c) + 1e-30)
         log_fz = (
@@ -1010,7 +1091,12 @@ def make_bcpe_spec() -> Any:
         scalar_logpdf=_scalar_logpdf,
         link_fns=(identity_link, log_link, identity_link, log_link),
         link_inv_fns=(identity_inverse, log_inverse, identity_inverse, log_inverse),
-        link_deriv_fns=(identity_derivative, log_derivative, identity_derivative, log_derivative),
+        link_deriv_fns=(
+            identity_derivative,
+            log_derivative,
+            identity_derivative,
+            log_derivative,
+        ),
         eta_bounds=((1e-4, 1e6), (-6.0, 4.0), (-5.0, 5.0), (-1.0, 3.0)),
         init_etas=(math.nan, math.nan, 0.1, math.log(2.0)),
         use_observed_hess=(False, False, False, False),
@@ -1029,7 +1115,11 @@ def make_bct_spec() -> Any:
         tau = jnp.maximum(tau, eps)
         z = _boxcox_z_scalar(ys, mu, sigma, nu)
 
-        log_norm = gammaln(0.5 * (tau + 1.0)) - gammaln(0.5 * tau) - 0.5 * jnp.log(tau * math.pi)
+        log_norm = (
+            gammaln(0.5 * (tau + 1.0))
+            - gammaln(0.5 * tau)
+            - 0.5 * jnp.log(tau * math.pi)
+        )
         jacobian = -jnp.log(sigma) - nu * jnp.log(mu) + (nu - 1.0) * jnp.log(ys)
         kernel = -0.5 * (tau + 1.0) * jnp.log1p(jnp.square(z) / tau)
 
@@ -1046,7 +1136,12 @@ def make_bct_spec() -> Any:
         scalar_logpdf=_scalar_logpdf,
         link_fns=(identity_link, log_link, identity_link, log_link),
         link_inv_fns=(identity_inverse, log_inverse, identity_inverse, log_inverse),
-        link_deriv_fns=(identity_derivative, log_derivative, identity_derivative, log_derivative),
+        link_deriv_fns=(
+            identity_derivative,
+            log_derivative,
+            identity_derivative,
+            log_derivative,
+        ),
         eta_bounds=((1e-4, 1e6), (-6.0, 4.0), (-5.0, 5.0), (-0.5, 5.0)),
         init_etas=(math.nan, math.nan, 0.1, math.log(10.0)),
         use_observed_hess=(False, False, False, False),
@@ -1082,7 +1177,12 @@ def make_shash_spec() -> Any:
         scalar_logpdf=_scalar_logpdf,
         link_fns=(identity_link, log_link, log_link, log_link),
         link_inv_fns=(identity_inverse, log_inverse, log_inverse, log_inverse),
-        link_deriv_fns=(identity_derivative, log_derivative, log_derivative, log_derivative),
+        link_deriv_fns=(
+            identity_derivative,
+            log_derivative,
+            log_derivative,
+            log_derivative,
+        ),
         eta_bounds=((-1e6, 1e6), (-6.0, 6.0), (-3.0, 3.0), (-3.0, 3.0)),
         init_etas=(math.nan, math.nan, 0.0, 0.0),
         use_observed_hess=(False, False, False, False),
@@ -1102,7 +1202,9 @@ def make_jsu_spec() -> Any:
         safe_rtau = jnp.where(huge, 1e-7, rtau)
         w = jnp.where(huge, 1.0, jnp.exp(jnp.minimum(jnp.square(safe_rtau), 500.0)))
         omega = -nu * rtau
-        c = jnp.power(jnp.maximum(0.5 * (w - 1.0) * (w * jnp.cosh(2.0 * omega) + 1.0), eps), -0.5)
+        c = jnp.power(
+            jnp.maximum(0.5 * (w - 1.0) * (w * jnp.cosh(2.0 * omega) + 1.0), eps), -0.5
+        )
         loc = mu + c * sigma * jnp.sqrt(w) * jnp.sinh(omega)
         z = (y - loc) / (c * sigma)
         r = -nu + jnp.arcsinh(z) / rtau
@@ -1121,7 +1223,12 @@ def make_jsu_spec() -> Any:
         scalar_logpdf=_scalar_logpdf,
         link_fns=(identity_link, log_link, identity_link, log_link),
         link_inv_fns=(identity_inverse, log_inverse, identity_inverse, log_inverse),
-        link_deriv_fns=(identity_derivative, log_derivative, identity_derivative, log_derivative),
+        link_deriv_fns=(
+            identity_derivative,
+            log_derivative,
+            identity_derivative,
+            log_derivative,
+        ),
         eta_bounds=((-1e6, 1e6), (-6.0, 6.0), (-8.0, 8.0), (-2.5, 4.0)),
         init_etas=(math.nan, math.nan, 0.0, 0.0),
         use_observed_hess=(False, False, False, False),

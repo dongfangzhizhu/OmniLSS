@@ -86,7 +86,9 @@ def _check_rate_limit(
         _prune_rate_limit_state(ts, max_clients=client_limit)
 
     window = [
-        t for t in _RATE_LIMIT_STATE.get(client, []) if ts - t < RATE_LIMIT_WINDOW_SECONDS
+        t
+        for t in _RATE_LIMIT_STATE.get(client, [])
+        if ts - t < RATE_LIMIT_WINDOW_SECONDS
     ]
     if len(window) >= req_limit:
         _RATE_LIMIT_STATE[client] = window
@@ -167,7 +169,9 @@ else:  # pragma: no cover
     DistributionSelectRequest = Any  # type: ignore[assignment,misc]
 
 
-async def _send_json_error(send: Any, status_code: int, payload: dict[str, Any]) -> None:
+async def _send_json_error(
+    send: Any, status_code: int, payload: dict[str, Any]
+) -> None:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     await send(
         {
@@ -336,7 +340,9 @@ def _execute_fit_payload(payload: dict[str, Any], registry: Any) -> dict[str, An
     model = gamlss(**kwargs)
     model_id = registry.save(model)
     slots = dict(getattr(model, "additional_slots", {}) or {})
-    converged = slots.get("rs_converged", slots.get("cg_converged", slots.get("converged", True)))
+    converged = slots.get(
+        "rs_converged", slots.get("cg_converged", slots.get("converged", True))
+    )
     return {
         "success": True,
         "model_id": model_id,
@@ -592,9 +598,15 @@ def create_app(
         formula = str(payload.get("formula", "")).strip()
         method = str(payload.get("method", "RS")).strip() or "RS"
         if not family or not formula:
-            raise HTTPException(status_code=400, detail="fit requires non-empty family and formula")
-        if payload.get("max_iter") is not None and not (1 <= int(payload["max_iter"]) <= 1000):
-            raise HTTPException(status_code=400, detail="max_iter must be between 1 and 1000")
+            raise HTTPException(
+                status_code=400, detail="fit requires non-empty family and formula"
+            )
+        if payload.get("max_iter") is not None and not (
+            1 <= int(payload["max_iter"]) <= 1000
+        ):
+            raise HTTPException(
+                status_code=400, detail="max_iter must be between 1 and 1000"
+            )
         try:
             require_production_family_route(family, method, route="http")
         except ProductionFamilyRejectedError as exc:
@@ -644,7 +656,9 @@ def create_app(
         except PredictionSchemaError as exc:
             raise HTTPException(status_code=400, detail=exc.to_dict()) from exc
         except KeyError as exc:
-            raise HTTPException(status_code=400, detail="Missing variable in newdata") from exc
+            raise HTTPException(
+                status_code=400, detail="Missing variable in newdata"
+            ) from exc
         except Exception as exc:
             raise HTTPException(status_code=400, detail=_error_detail(exc)) from exc
 
@@ -658,7 +672,9 @@ def create_app(
     ) -> dict[str, Any]:
         newdata = payload.get("newdata", payload)
         if not isinstance(newdata, dict):
-            raise HTTPException(status_code=400, detail="predict requires newdata as a JSON object")
+            raise HTTPException(
+                status_code=400, detail="predict requires newdata as a JSON object"
+            )
         return _run_predict(model_id, newdata)
 
     @app.post("/distributions/select")
@@ -671,9 +687,7 @@ def create_app(
                 detail=f"too many candidate families: {len(req.candidate_families)} > {MAX_CANDIDATE_FAMILIES}",
             )
         if str(req.method).upper() == "CG":
-            if any(
-                has_smooth_terms(v) for v in (req.formula, req.sigma_formula) if v
-            ):
+            if any(has_smooth_terms(v) for v in (req.formula, req.sigma_formula) if v):
                 raise HTTPException(
                     status_code=400,
                     detail={
@@ -725,7 +739,10 @@ def create_app(
         if not successful:
             raise HTTPException(
                 status_code=400,
-                detail={"error": "no candidate family fit succeeded", "candidates": rows},
+                detail={
+                    "error": "no candidate family fit succeeded",
+                    "candidates": rows,
+                },
             )
         ranked = sorted(successful, key=lambda row: row["gaic"])
         return {

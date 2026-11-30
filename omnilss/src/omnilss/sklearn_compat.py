@@ -200,9 +200,7 @@ class OmniLSSRegressor(BaseEstimator, RegressorMixin):
         X_arr, y_arr = check_X_y(X_raw, y, dtype=np.float64, ensure_2d=True)
 
         self.n_features_in_ = int(X_arr.shape[1])
-        self.feature_names_in_ = self._resolve_feature_names(
-            X_raw, self.n_features_in_
-        )
+        self.feature_names_in_ = self._resolve_feature_names(X_raw, self.n_features_in_)
         self.family_ = resolve_family(self.family)
 
         mu_formula = self._build_mu_formula(self.feature_names_in_)
@@ -282,9 +280,7 @@ class OmniLSSRegressor(BaseEstimator, RegressorMixin):
         results = self.model_.predict_quantiles(newdata, list(quantiles))
         return {k: np.asarray(v, dtype=np.float64) for k, v in results.items()}
 
-    def score(
-        self, X: Any, y: Any, sample_weight: Any | None = None
-    ) -> float:
+    def score(self, X: Any, y: Any, sample_weight: Any | None = None) -> float:
         """Return the (weighted) mean log-likelihood on the given data."""
         _require_sklearn()
         check_is_fitted(self, "model_")
@@ -312,7 +308,9 @@ class OmniLSSRegressor(BaseEstimator, RegressorMixin):
                         jax_params[fixed_name] = jnp.asarray(fv, dtype=jnp.float64)
 
         log_lik = np.asarray(
-            self.family_.d(jnp.asarray(y_arr, dtype=jnp.float64), log=True, **jax_params),
+            self.family_.d(
+                jnp.asarray(y_arr, dtype=jnp.float64), log=True, **jax_params
+            ),
             dtype=np.float64,
         )
         if sample_weight is not None:

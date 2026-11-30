@@ -158,7 +158,9 @@ def _interpret_worm_cubic(
     b3, b2, b1, b0 = coeffs
     issues: list[str] = []
     if abs(b0) > 0.10:
-        issues.append("location_bias (mean)" if b0 > 0 else "location_bias (mean, negative)")
+        issues.append(
+            "location_bias (mean)" if b0 > 0 else "location_bias (mean, negative)"
+        )
     if abs(b1) > 0.10:
         issues.append("scale_overdispersion" if b1 > 0 else "scale_underdispersion")
     if abs(b2) > 0.05:
@@ -337,7 +339,10 @@ def wp_data(
         res_finite = np.isfinite(raw_res)
         x_str = np.asarray(xvar_raw, dtype=object)
         valid_cat = np.array(
-            [v is not None and str(v).lower() not in {"nan", "none", "<na>"} for v in x_str],
+            [
+                v is not None and str(v).lower() not in {"nan", "none", "<na>"}
+                for v in x_str
+            ],
             dtype=bool,
         )
         keep = res_finite & valid_cat
@@ -359,9 +364,7 @@ def wp_data(
                 continue
             label = f"{xvar_name}={level}" if isinstance(xvar, str) else level
             panels.append(
-                _compute_worm_plot_data(
-                    res[mask], confidence_level, group_label=label
-                )
+                _compute_worm_plot_data(res[mask], confidence_level, group_label=label)
             )
         return MultiPanelWormPlotData(panels=panels, n_panels=len(panels))
 
@@ -535,7 +538,11 @@ def wp(
         )
 
         # Plot fitted cubic polynomial trend (van Buuren & Fredriks 2001)
-        if cubic and panel.cubic_coeffs is not None and panel.theoretical_quantiles.size >= 2:
+        if (
+            cubic
+            and panel.cubic_coeffs is not None
+            and panel.theoretical_quantiles.size >= 2
+        ):
             z_grid = np.linspace(
                 float(panel.theoretical_quantiles.min()),
                 float(panel.theoretical_quantiles.max()),
@@ -728,7 +735,11 @@ def wp_interactive(
         )
 
         # Cubic polynomial trend
-        if cubic and panel.cubic_coeffs is not None and panel.theoretical_quantiles.size >= 2:
+        if (
+            cubic
+            and panel.cubic_coeffs is not None
+            and panel.theoretical_quantiles.size >= 2
+        ):
             z_grid = np.linspace(
                 float(panel.theoretical_quantiles.min()),
                 float(panel.theoretical_quantiles.max()),
