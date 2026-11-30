@@ -1,14 +1,22 @@
 # Stage 3A: non-root runtime, system-wide package install before USER switch, and grpc entrypoint.
-# NOTE: pin the base image digest in release CI builds:
-#   FROM python:3.11-slim@sha256:<digest>
-FROM python:3.11-slim
+# Base image pinned on 2026-12-01 from the OCI index of python:3.11-slim
+# (3.11.18-slim-trixie, index digest resolved via docker.m.daocloud.io because
+# registry-1.docker.io is unreachable from this environment).
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 WORKDIR /app
 
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# Build context is the repository root, not omnilss-server/: the image must
+# install this checkout's GPL core, not a published omnilss==0.4.0 which does
+# not exist on PyPI.  requirements.txt keeps its exact pins; the core pin is
+# replaced by the local source tree at build time.
+COPY omnilss/ ./omnilss/
+COPY omnilss-server/requirements.txt ./
+RUN sed '/^omnilss==/d' requirements.txt > /tmp/requirements.txt && \
+    pip install --no-cache-dir -r /tmp/requirements.txt && \
+    pip install --no-cache-dir ./omnilss
 
 RUN useradd --create-home --uid 10001 appuser
-COPY --chown=appuser:appuser main.py grpc_main.py ./
+COPY --chown=appuser:appuser omnilss-server/main.py omnilss-server/grpc_main.py ./
 USER appuser
 
 EXPOSE 8000 50051

@@ -1215,6 +1215,28 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
     错误脱敏）+ `test_pro_helm_contract.py`（6 例，含两侧 chart 契约、values 死配置、
     helm 可用时 lint）。Pro tier 40 passed / 1 skipped；与核心 Helm 测试合并
     52 passed / 4 skipped。
+- [x] **D2.325 基础镜像 digest 落地并真的构建、运行过（2026-12-01，用户指定「先跑一遍」）**：
+  - 摘要来源：Windows 侧 registry 不可达（curl/PowerShell 502、WebFetch 被禁用），
+    改用 WSL Debian 发行版里的 Docker 26.1.5（只查询/构建，未改动该环境文件）；`docker buildx imagetools inspect
+    docker.m.daocloud.io/library/python:3.11-slim` 返回 OCI index
+    `sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34`
+    （`3.11.18-slim-trixie`，source commit `8305458…`）。**没有猜值**。
+  - 两个 Dockerfile 的 `FROM python:3.11-slim@sha256:<digest>` 已写实并保持一致；
+    新增 `omnilss/tests/test_docker_image_digest.py`（1 例）防浮动 tag 与两侧漂移。
+  - **构建暴露两个真实缺陷，均已修**：
+    ① `omnilss-server/requirements.txt` 钉了 PyPI 上不存在的 `omnilss==0.4.0`，
+       镜像从来建不起来。现改为以仓库根为构建上下文、`COPY omnilss/` 并
+       `pip install ./omnilss`；requirements 里那行仅为供应链门禁保留，Dockerfile 用
+       `sed` 去掉。新增根 `.dockerignore` 排除 `.venv`/`R`/`.git` 等大目录。
+    ② `protobuf==5.29.4` 与 `grpcio-tools==1.80.0` 依赖冲突（后者要求
+       `protobuf>=6.31.1,<7`）；改为 `protobuf==6.33.6`（与本机实测一致）。
+  - **实测**：两个镜像各 build 成功（server `sha256:5eafa93f…`、pro
+    `sha256:629aaa8e…`）；`docker run --rm --network none omnilss-server:digestcheck`
+    打印 `SERVER_IMPORT_OK 0.4.0`；Pro 容器 detached 启动后容器内请求
+    `/health` 返回 `{"status":"ok","tier":"pro","core_transport":"grpc"}`。
+    构建为绕过 Docker Hub 不可达，只把 FROM 前缀替换成 mirror，用**同一个 digest**
+    拉取；仓库内 Dockerfile 保持 canonical `python:3.11-slim@sha256:...`。
+  - 供应链与摘要门禁 `test_supply_chain.py + test_docker_image_digest.py` 5 passed。
 - [ ] **等环境 / 未完成**：
   - **P6 GPU parity 仍未验证**：`docs/development/p6-gpu-parity-2026-11-21.json` 是 CPU 生成，
     `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。
@@ -1227,11 +1249,5 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
     A（真净室重写）/ B（书面同意改双许可）不启动；原 §4–§5 的物理拆分 P0–P5
     门禁整体作废，阶段验收 KPI 相应改为「GPL 核心 + Pro 仅经 IPC 访问」。
     见 D2.323。
-  - **`omnilss-server/Dockerfile` 与 `omnilss-pro/Dockerfile` 基础镜像 SHA256 摘要未固定**
-    （Week 19–21 原计划项；Pro 镜像见 D2.324）：
-    当前只有注释 `# FROM python:3.11-slim@sha256:<digest>`，实际仍是浮动 tag。
-    本机无 docker CLI、容器 registry 请求被沙箱拦截（无具体资源返回，未重试），
-    **不猜 digest、不写占位值**；需在能访问 registry 的机器上解出真实 digest 后
-    再改 Dockerfile 并实际构建验证。
   - 全量套件（589 文件）在本次审核中按 16 组跑完 14 组，改动后尚未整体重跑一遍；已修组
     （g00/g02/g03/g05/g06/g07/g08/g09/g12/g14/g15 相关用例）均已单独复测通过。

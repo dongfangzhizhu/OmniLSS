@@ -1,0 +1,12 @@
+.git
+.venv
+.audit
+tmp
+results
+R
+gamlss-python
+ondil
+debianjaxgpu
+**/__pycache__
+**/.pytest_cache
+*.pyc
