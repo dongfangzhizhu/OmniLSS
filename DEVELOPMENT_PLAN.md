@@ -1237,6 +1237,26 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
     构建为绕过 Docker Hub 不可达，只把 FROM 前缀替换成 mirror，用**同一个 digest**
     拉取；仓库内 Dockerfile 保持 canonical `python:3.11-slim@sha256:...`。
   - 供应链与摘要门禁 `test_supply_chain.py + test_docker_image_digest.py` 5 passed。
+- [x] **D2.326 WSL 那套 compose 也按同一边界改完并实际起停一遍（2026-12-01）**：
+  D2.325 把 server 的构建上下文换成仓库根后，根目录的 `docker-compose.yml` 仍写
+  `build: ./omnilss-server`，**整套 compose 已经建不起来**（找不到 `omnilss/` 源码）；
+  Pro 服务也还是 `python -m pytest tests/test_integration.py` 的测试壳，且把 Core 的
+  `OMNILSS_API_TOKEN` 传给了一个从不读它的变量。
+  - `docker-compose.yml`：两个 core 服务改用 `build: {context: ., dockerfile:
+    omnilss-server/Dockerfile}`；Pro 服务改名 `omnilss-pro`、发布 8001、跑 Dockerfile
+    的 uvicorn CMD、设 `OMNILSS_CORE_TOKEN` + `OMNILSS_PRO_API_KEY` 与 `/health` 探针。
+  - `docker-compose.tls.yml`：给 Pro 挂同一份只读 CA，设 `OMNILSS_CORE_TLS=1` 与
+    `OMNILSS_CORE_ROOT_CERT_PATH`；`service.py` 的 `_default_core_client_factory`
+    补读该路径，否则自签 Core 证书在第一次 `/v1/core/fit` 就会失败。
+  - 新增 `omnilss/tests/test_docker_compose_contract.py`（5 例）守上下文、禁测试壳、
+    凭证名、TLS CA、两侧 digest 不漂移；契约+digest+Pro 服务 13 passed。
+  - **实测**：WSL Debian 的 Docker Compose 2.26.1 起全套（构建仍只用 mirror 前缀、
+    digest 不变）：core-grpc/core-http healthy，Pro `/health` 返回
+    `{"status":"ok","tier":"pro","core_transport":"grpc"}`；不带 key 调 `/v1/panel/shards`
+    得 **401**；带 key 得 `{"shards":[["g"],[]],"group_count":1}`；
+    `/v1/core/fit` 经 gRPC 返回 `model_id=0224e7fa…, deviance=-2.9278, converged=true`。
+    TLS overlay 的 `docker compose config` 合并成功，Pro 环境与只读 CA 挂载正确。
+    测试完已 `docker compose down --remove-orphans`，不留常驻容器。
 - [ ] **等环境 / 未完成**：
   - **P6 GPU parity 仍未验证**：`docs/development/p6-gpu-parity-2026-11-21.json` 是 CPU 生成，
     `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。

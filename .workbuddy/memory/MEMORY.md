@@ -47,6 +47,10 @@
 - 同一密度两实现（`dpqr_functions` vs `distributions._log_density`）必须同步改；"密度对、导数错"根因常在密度。
 - kernel 基准 ≠ 工作流基准：任何「替换内核」验收都要测真实拟合工作流（Bessel 原生核单调用 1.7×，整拟合 39× 回退）。
 
+## 部署
+- `omnilss-server/Dockerfile` 以**仓库根**为构建上下文（装本地 core 源码；PyPI 没有 `omnilss==0.4.0`）；改它必须同步根 `docker-compose.yml` 的 `build.context`，否则整套 compose 静默建不起来。
+- Docker Hub 直连不通；WSL Debian 有 docker/compose，可用 `docker.m.daocloud.io` 镜像解析 digest / 构建；仓库 Dockerfile 保留 canonical `python:3.11-slim@sha256:703284...`。
+
 ## 计划基线
 - 计划入口：`docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md`（24 周）；技术台账 `DEVELOPMENT_PLAN.md` §23；交接 `HANDOFF.md`（已过时，以 git log + 计划为准）。
-- 净室拆分方案：`docs/architecture/stage3-clean-room-split.md`（2026-12-01 待决策稿；核心闭集 6,288 行，A/B/C 路线未拍板）。
+- 许可路线已选 **C**（2026-12-01）：公开层保持 GPL-3.0-or-later，商业层 `omnilss-pro` 独立进程、仅 gRPC IPC；A/B 净室拆分不启动。决策记录 `docs/architecture/stage3-clean-room-split.md`。

@@ -38,3 +38,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+
+  # Pro must trust the same Core certificate for its gRPC call.  Without the
+  # CA path the client falls back to the system trust store and a self-signed
+  # Core certificate fails at the first /v1/core/fit.
+  omnilss-pro:
+    environment:
+      OMNILSS_CORE_TLS: "1"
+      OMNILSS_CORE_ROOT_CERT_PATH: /run/secrets/server.crt
+    volumes:
+      - "${OMNILSS_TLS_DIR:-./secrets}:/run/secrets:ro"
+

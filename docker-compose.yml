@@ -2,7 +2,11 @@ version: "3.9"
 
 services:
   omnilss-core-grpc:
-    build: ./omnilss-server
+    # The server Dockerfile installs this checkout's core source, so the build
+    # context has to be the repository root (see omnilss-server/Dockerfile).
+    build:
+      context: .
+      dockerfile: omnilss-server/Dockerfile
     ports:
       - "50051:50051"
     command: python grpc_main.py --host 0.0.0.0 --port 50051
@@ -27,7 +31,9 @@ services:
           memory: 2g
 
   omnilss-core-http:
-    build: ./omnilss-server
+    build:
+      context: .
+      dockerfile: omnilss-server/Dockerfile
     ports:
       - "8000:8000"
     command: >-
@@ -52,13 +58,33 @@ services:
           cpus: "1.0"
           memory: 1g
 
-  omnilss-pro-demo:
+  # Route C: a real separate process, not a test runner.  It reaches Core only
+  # through the gRPC service, with its own API key for inbound requests.
+  omnilss-pro:
     build: ./omnilss-pro
+    ports:
+      - "8001:8001"
     depends_on:
       omnilss-core-grpc:
         condition: service_healthy
     environment:
       OMNILSS_CORE_HOST: omnilss-core-grpc
       OMNILSS_CORE_PORT: "50051"
-      OMNILSS_API_TOKEN: ${OMNILSS_API_TOKEN:?OMNILSS_API_TOKEN must be set}
-    command: python -m pytest tests/test_integration.py -v
+      # The Pro client reads OMNILSS_CORE_TOKEN; OMNILSS_API_TOKEN is Core's own
+      # inbound credential and was silently ignored by the Pro container.
+      OMNILSS_CORE_TOKEN: ${OMNILSS_API_TOKEN:?OMNILSS_API_TOKEN must be set}
+      OMNILSS_PRO_API_KEY: ${OMNILSS_PRO_API_KEY:?OMNILSS_PRO_API_KEY must be set}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g

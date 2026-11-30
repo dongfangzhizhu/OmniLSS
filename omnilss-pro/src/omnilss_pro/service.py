@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hmac
 import os
+from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
@@ -56,10 +57,13 @@ class CoreFitRequest(BaseModel):
 
 def _default_core_client_factory() -> OmniLSSCoreClient:
     """Build the IPC client from the deployment environment (no core import)."""
+    cert_path = os.environ.get("OMNILSS_CORE_ROOT_CERT_PATH")
+    root_cert = Path(cert_path).read_bytes() if cert_path else None
     return OmniLSSCoreClient(
         host=os.environ.get("OMNILSS_CORE_HOST", "localhost"),
         port=int(os.environ.get("OMNILSS_CORE_PORT", "50051")),
         tls=os.environ.get("OMNILSS_CORE_TLS", "0") == "1",
+        root_cert=root_cert,
         api_token=os.environ.get("OMNILSS_CORE_TOKEN") or None,
     )
 
