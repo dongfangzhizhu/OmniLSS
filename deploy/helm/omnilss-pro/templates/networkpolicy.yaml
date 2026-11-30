@@ -1,0 +1,50 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-pro-guard
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Default deny: only pods in this release may call the Pro API.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- with .Values.networkPolicy.ingress.additionalNamespaceLabels }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingress.additionalNamespaceLabels | nindent 14 }}
+        {{- end }}
+        {{- with .Values.networkPolicy.ingress.additionalPodLabels }}
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingress.additionalPodLabels | nindent 14 }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.port }}
+  egress:
+    # Route C's only outbound application path: Core's gRPC service.
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: omnilss-grpc
+      ports:
+        - protocol: TCP
+          port: {{ .Values.core.grpcPort }}
+    # DNS resolution, nothing else.
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: {{ .Values.networkPolicy.dnsPort }}
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.dnsPort }}
+{{- end }}

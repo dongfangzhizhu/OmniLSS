@@ -18,6 +18,17 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- with .Values.networkPolicy.ingress.grpcAdditionalNamespaceLabels }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingress.grpcAdditionalNamespaceLabels | nindent 14 }}
+        {{- end }}
+        {{- with .Values.networkPolicy.ingress.grpcAdditionalPodLabels }}
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingress.grpcAdditionalPodLabels | nindent 14 }}
+        {{- end }}
       ports:
         - protocol: TCP
           port: {{ .Values.service.grpcPort }}

@@ -72,6 +72,11 @@ networkPolicy:
   ingress:
     additionalNamespaceLabels: {}
     additionalPodLabels: {}
+    # Route C: the commercial Pro tier is a *different* Helm release and must
+    # be explicitly allowed to reach Core's gRPC port.  Empty means the
+    # default-deny posture is unchanged.
+    grpcAdditionalNamespaceLabels: {}
+    grpcAdditionalPodLabels: {}
   # 默认拒绝出站，只放行同一 release 内互访与 DNS。
   egress:
     enabled: true

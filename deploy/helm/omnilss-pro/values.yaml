@@ -1,0 +1,45 @@
+replicaCount: 1
+
+image:
+  repository: omnilss-pro
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8001
+
+# Core is a *different* release.  Pro must reach it over gRPC and nowhere else.
+core:
+  grpcHost: omnilss-grpc
+  grpcPort: 50051
+  tls: false
+  # Optional Secret holding the token Pro presents to Core.
+  tokenSecretName: ""
+  tokenSecretKey: token
+
+auth:
+  # Fail-closed: the service refuses protected routes when no key is wired.
+  apiKeySecretName: ""
+  apiKeySecretKey: api-key
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources: {}
+
+networkPolicy:
+  enabled: true
+  dnsPort: 53
+  ingress:
+    additionalNamespaceLabels: {}
+    additionalPodLabels: {}

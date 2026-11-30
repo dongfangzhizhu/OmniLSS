@@ -1191,6 +1191,30 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
     （否则 IPC 隔离只是包声明上的纸面文章）；三个发行包都不得声明 `Apache-2.0`。
     原 `test_pro_tier_declares_a_non_osi_license` 和 `test_core_license_is_still_copyleft`
     保留，形成「决策 + 一致性」双层门禁。
+- [x] **D2.324 路线 C 的可运行商业进程与私有化部署边界**：
+  C 的关键不是「Pro 包存在」，而是**它真的能作为一个独立进程跑起来，并且网络层
+  只允许它经 gRPC 找 Core**。此前 `omnilss-pro/Dockerfile` 的 CMD 还是
+  `pytest tests/test_integration.py`，没有任何服务入口；Helm 只有核心 chart。
+  - 新增 `omnilss-pro/src/omnilss_pro/service.py`：`create_app(api_key, core_client_factory)`，
+    `/health`（不扫盘、不访问 Core）、`/v1/panel/shards`、`/v1/audit/drift`、
+    `/v1/audit/lineage`、`/v1/core/fit`。受保护路由在**未配置 API key 时 503**，
+    key 用 `hmac.compare_digest`；Core 调用只经 `OmniLSSCoreClient`，异常只回类名
+    不回原始文本；源码零 `import omnilss`（AST 门禁）。
+  - `omnilss-pro/pyproject.toml` 增加 fastapi/uvicorn 依赖（**仍无 `omnilss*` 依赖**，
+    D2.323 的 C 路线门禁继续绿）；`Dockerfile` CMD 改为
+    `uvicorn omnilss_pro.service:app --host 0.0.0.0 --port 8001`，不再把镜像当测试壳。
+  - 新增 `deploy/helm/omnilss-pro/`（deployment/service/networkpolicy/values）：
+    环境变量接 Core 端点与 Secret；NetworkPolicy 默认拒绝，Egress 只放行
+    `omnilss-grpc:50051` + DNS，Ingress 只放行同 release Pod。
+  - **发现并修掉一个「能力齐备但没有入口」**：核心 chart 的 NetworkPolicy 原来只在
+    **HTTP** 端口允许额外来源，gRPC 端口只允许同一 release；Pro 是另一个 release，
+    即使代码层走 gRPC 也会被网络策略丢包。已在核心 chart 增加
+    `networkPolicy.ingress.grpcAdditional{Pod,Namespace}Labels`，默认 `{}`，
+    不改变默认拒绝姿态。
+  - 测试：`omnilss-pro/tests/test_pro_service.py`（7 例，含 fail-closed 鉴权、IPC 注入、
+    错误脱敏）+ `test_pro_helm_contract.py`（6 例，含两侧 chart 契约、values 死配置、
+    helm 可用时 lint）。Pro tier 40 passed / 1 skipped；与核心 Helm 测试合并
+    52 passed / 4 skipped。
 - [ ] **等环境 / 未完成**：
   - **P6 GPU parity 仍未验证**：`docs/development/p6-gpu-parity-2026-11-21.json` 是 CPU 生成，
     `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。
@@ -1203,7 +1227,8 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
     A（真净室重写）/ B（书面同意改双许可）不启动；原 §4–§5 的物理拆分 P0–P5
     门禁整体作废，阶段验收 KPI 相应改为「GPL 核心 + Pro 仅经 IPC 访问」。
     见 D2.323。
-  - **`omnilss-server/Dockerfile` 基础镜像 SHA256 摘要未固定**（Week 19–21 原计划项）：
+  - **`omnilss-server/Dockerfile` 与 `omnilss-pro/Dockerfile` 基础镜像 SHA256 摘要未固定**
+    （Week 19–21 原计划项；Pro 镜像见 D2.324）：
     当前只有注释 `# FROM python:3.11-slim@sha256:<digest>`，实际仍是浮动 tag。
     本机无 docker CLI、容器 registry 请求被沙箱拦截（无具体资源返回，未重试），
     **不猜 digest、不写占位值**；需在能访问 registry 的机器上解出真实 digest 后

@@ -149,7 +149,9 @@ flowchart LR
 > 原「Apache-2.0 核心与 GPL 兼容包完成物理拆分」验收项据此改为
 > 「GPL 核心 + Pro 仅经 IPC 访问的边界可验证」。
 > 评估数据、被否的 A/B 路线与生效门禁见 `docs/architecture/stage3-clean-room-split.md`。
-> Weeks 19–24 的服务硬化与商业 MVP 继续按原文执行。
+> Weeks 19–24 的服务硬化与商业 MVP 继续按原文执行；C 路线的可运行商业进程
+> 与私有化 Helm 边界已落在 `omnilss-pro/src/omnilss_pro/service.py` 与
+> `deploy/helm/omnilss-pro/`（见 `DEVELOPMENT_PLAN.md` D2.324）。
 
 #### Week 15–18：法律与架构洁净室拆分（Clean-Room Apache-2.0 Core）（已由上述决策取消）
 - **物理隔离与合规边界**：
