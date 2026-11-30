@@ -1185,6 +1185,10 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   - **P6 GPU parity 仍未验证**：`docs/development/p6-gpu-parity-2026-11-21.json` 是 CPU 生成，
     `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。
   - **Stage 3A 净室拆分未落地**（见 D2.315），这是许可证路径的前置。
+    2026-12-01 已出可执行方案 `docs/architecture/stage3-clean-room-split.md`：
+    候选核心最小闭集 7 文件 + `links.py` = 6,288 行；依赖割线（`links` 41 /
+    `penalties` 15 / `bsplines` 11 / `dpqr_functions` 50 个消费者）与 P0–P5 门禁已列明。
+    **方案不是法律结论**：Apache-2.0 路线 A/B/C 仍待拍板。
   - **`omnilss-server/Dockerfile` 基础镜像 SHA256 摘要未固定**（Week 19–21 原计划项）：
     当前只有注释 `# FROM python:3.11-slim@sha256:<digest>`，实际仍是浮动 tag。
     本机无 docker CLI、容器 registry 请求被沙箱拦截（无具体资源返回，未重试），

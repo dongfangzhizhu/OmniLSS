@@ -49,3 +49,4 @@
 
 ## 计划基线
 - 计划入口：`docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md`（24 周）；技术台账 `DEVELOPMENT_PLAN.md` §23；交接 `HANDOFF.md`（已过时，以 git log + 计划为准）。
+- 净室拆分方案：`docs/architecture/stage3-clean-room-split.md`（2026-12-01 待决策稿；核心闭集 6,288 行，A/B/C 路线未拍板）。
