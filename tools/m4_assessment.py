@@ -106,7 +106,16 @@ def _check_service_boundaries() -> dict:
     server_main = ROOT / "omnilss-server" / "main.py"
     server_test = ROOT / "omnilss-server" / "test_server_api.py"
     pro_tls_test = ROOT / "omnilss-pro" / "tests" / "test_client_tls.py"
-    server_src = server_main.read_text(encoding="utf-8") if server_main.is_file() else ""
+    # Since the Stage-3A consolidation ``main.py`` is a thin delegator: the
+    # production-family gate and the rate-limit state live in
+    # ``omnilss.api.http.fastapi_server``.  Grepping only main.py reported both
+    # as missing and failed M4 on a criterion that was actually satisfied.
+    http_impl = ROOT / "omnilss" / "src" / "omnilss" / "api" / "http" / "fastapi_server.py"
+    server_src = "".join(
+        path.read_text(encoding="utf-8")
+        for path in (server_main, http_impl)
+        if path.is_file()
+    )
     has_prod_gate = "require_production_family_route" in server_src
     has_rate_prune = "_prune_rate_limit_state" in server_src
     return {

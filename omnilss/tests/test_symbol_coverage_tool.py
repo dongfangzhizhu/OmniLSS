@@ -128,8 +128,12 @@ def test_dpqr_family_row_carries_registry_and_golden_evidence(coverage):
 
 def test_symbols_without_python_surface_are_not_admitted(coverage):
     # R's dotted internals (.binom, .gamlss.bi.list, .hat.WX, ...) were ported
-    # in D2.180, so use a genuinely unported export as the example now.
-    unported = _row(coverage, "gamlss", "gamlssNews")
+    # in D2.180, and `gamlssNews` gained a port in gamlss_5.py, so the example is
+    # derived from the matrix instead of pinned to a name that keeps getting
+    # implemented (current examples: dBEINF0, dBEZI, dDBI).
+    missing = [row for row in coverage["symbols"] if row["layers"]["surface"] == "missing"]
+    assert missing, "the matrix must report the unported R symbols"
+    unported = missing[0]
     assert unported["python_symbol"] is None
     assert unported["layers"] == {
         "surface": "missing",
@@ -137,8 +141,6 @@ def test_symbols_without_python_surface_are_not_admitted(coverage):
         "parity": "unverified",
         "admission": "not_available",
     }
-    missing = [row for row in coverage["symbols"] if row["layers"]["surface"] == "missing"]
-    assert missing, "the matrix must report the unported R symbols"
     for row in missing:
         assert row["python_symbol"] is None
         assert row["python_modules"] == []
@@ -149,7 +151,11 @@ def test_python_only_public_exports_have_no_r_counterpart(coverage):
     python_only = coverage["python_only_public_exports"]
     assert coverage["stats"]["python_only_public_exports"] == len(python_only)
     assert python_only == sorted(python_only)
-    assert "BetaFamily" in python_only
+    # The category is "names in ``omnilss.__all__``", so the example has to be an
+    # ``__all__`` member.  Family classes such as ``BetaFamily`` are reachable
+    # through the lazy export map but are deliberately *not* in ``__all__``, and
+    # asserting on one of those tested the wrong list.
+    assert "CustomFamily" in python_only
     r_symbols = {row["r_symbol"] for row in coverage["symbols"]}
     r_symbols |= {_norm(symbol) for symbol in r_symbols}
     assert not (set(python_only) & r_symbols)
