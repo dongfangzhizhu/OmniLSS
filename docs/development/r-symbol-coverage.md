@@ -222,7 +222,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | quantSheets | gamlss | quantSheets | module_export | implemented | tested | internal | 1 |
 | quantSheets.control | gamlss | quantSheets_control | module_export | implemented | tested | internal | 1 |
 | random | gamlss | random | module_def | implemented | r_consistency_test | internal | 35 |
-| re | gamlss | re | module_export | implemented | r_consistency_test | internal | 47 |
+| re | gamlss | re | module_export | implemented | r_consistency_test | internal | 48 |
 | refit | gamlss | refit | module_export | implemented | tested | internal | 4 |
 | ri | gamlss | ri | module_export | implemented | tested | internal | 4 |
 | rqres.plot | gamlss | rqres_plot | module_export | implemented | r_consistency_test | internal | 1 |
