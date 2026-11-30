@@ -35,7 +35,7 @@
       "met": true
     },
     "kernel_implemented": {
-      "detail": "22/22 promoted families have an implemented kernel. Kernel promotion was M3 admission work rather than M1 parity, D2.241 closed it by admitting the evidence-eligible batch, so this criterion tracks the registry rather than being an M1 target.",
+      "detail": "22/22 promoted families have an implemented kernel. Kernel promotion was M3 admission work rather than M1 parity; D2.241 closed it by admitting the evidence-eligible batch, so this criterion tracks the registry rather than being an M1 target.",
       "met": true
     },
     "no_placeholder_in_scope": {
@@ -89,6 +89,6 @@
     "core_m1_parity_met": true,
     "literal_all_criteria_met": false,
     "m1_gate_met": true,
-    "notes": "Under the D2.235 gate definition M1 is met: every promoted high-frequency family has surface parity, d/p/q/r evidence parity (golden, or a live-R r_consistency test), and no placeholder. The two literal original clauses are recorded as moved_out, not silently dropped. The r_consistency\u003egolden precedence suppresses 24 golden labels; that is a reporting-rule finding, not a parity gap, and the coverage rule was not changed."
+    "notes": "Under the D2.235 gate definition M1 is met: every promoted high-frequency family has surface parity, d/p/q/r evidence parity (golden, or a live-R r_consistency test), and no placeholder. The two literal original clauses are recorded as moved_out, not silently dropped. The r_consistency>golden precedence suppresses 24 golden labels; that is a reporting-rule finding, not a parity gap, and the coverage rule was not changed."
   }
 }

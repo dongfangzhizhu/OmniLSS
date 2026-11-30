@@ -37,14 +37,14 @@ M2 is met when the P2 classification is exhaustive, our three fitting routes hav
 | IGAMMA | igamma_y_x_seed_20261119 | True | 2 | True | True | True | 1.18e-07 | 0.0e+00 |
 | LO | lo_y_x_seed_20261121 | True | 2 | True | True | True | 1.37e-04 | 0.0e+00 |
 | LOGNO | logno_y_x_seed_20261116 | True | 2 | True | True | True | 2.46e-13 | 0.0e+00 |
-| LOGNO2 | logno2_y_x_seed_20261128 | True | 2 | True | True | True | 1.17e-15 | 0.0e+00 |
+| LOGNO2 | logno2_y_x_seed_20261128 | True | 2 | True | True | True | 1.05e-15 | 0.0e+00 |
 | NBI | nbi_y_x_seed_20260810 | True | 2 | True | True | True | 1.95e-04 | 0.0e+00 |
 | NBII | nbii_y_x_seed_20261121 | True | 2 | True | True | True | 3.33e-04 | 0.0e+00 |
 | NET | net_y_x_seed_20261127 | True | 2 | True | True | True | 1.67e-05 | 0.0e+00 |
 | NO | no_y_x_seed_20260524 | True | 2 | True | True | True | 1.13e-12 | 0.0e+00 |
 | NO2 | no2_y_x_seed_20261120 | True | 2 | True | True | True | 1.54e-05 | 0.0e+00 |
 | PE | pe_y_x_seed_20261123 | True | 3 | True | True | True | 3.26e-05 | 0.0e+00 |
-| PO | po_y_x_seed_20260523 | True | 1 | True | True | True | 1.14e-08 | 0.0e+00 |
+| PO | po_y_x_seed_20260523 | True | 1 | True | True | True | 1.33e-15 | 0.0e+00 |
 | RG | rg_y_x_seed_20261122 | True | 2 | True | True | True | 1.14e-04 | 0.0e+00 |
 | WEI | wei_y_x_seed_20261115 | True | 2 | True | True | True | 1.09e-04 | 0.0e+00 |
 | ZAGA | zaga_y_x_seed_20260812 | True | 3 | True | True | True | 4.35e-07 | 0.0e+00 |

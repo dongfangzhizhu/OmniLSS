@@ -5,16 +5,16 @@
     "current_counts": {
       "compat_alias": 1,
       "evidence_gap": 0,
-      "extra": 470,
+      "extra": 65,
       "missing": 41,
       "placeholder": 0
     },
     "diff_ok": true,
     "provenance": {
       "golden_manifest_sha256": "b4bdaebe5a7a62d687ff42469d6e56ee1297bc5685c4345aec88b956d2700365",
-      "python_surface_sha256": "cba8612cb3910913234484e2020b7bdb1d61fd0d42ae3ef5171877f82af2fac8",
+      "python_surface_sha256": "29bb14daa58243dd4b99e5a7f9261a53c434a9e5972c9a8b3adfeeffbaaecf09",
       "r_namespace_sha256": "b51a29f54229ba5860387759ddf95f670613e80c1c86ccd16e2ed564bfbe1c2f",
-      "test_suite_sha256": "f2a8c069c0a0860f436b0110da77cda7ca6ba8878ce56a1dd0293e5043c78904"
+      "test_suite_sha256": "fbf0f80d3fcc4c1c7cc519850ec1e58f59dd3ff57c9739c3a1b6f742274709dd"
     },
     "ratchet_ok": true,
     "stats": {
@@ -27,7 +27,7 @@
     "jax": "0.6.2",
     "jax_enable_x64": true,
     "numpy": "2.2.6",
-    "python": "3.10.19",
+    "python": "3.10.16",
     "scipy": "1.15.3"
   },
   "environment_mismatches": [],
@@ -35,7 +35,7 @@
   "gates": {
     "coverage_regenerable": {
       "command": "python tools/generate_symbol_coverage.py --check",
-      "mode": "--check executed",
+      "mode": "diff flags (pass --verify-coverage to run the gate)",
       "ok": true
     },
     "devcontainer": {
@@ -51,9 +51,9 @@
       "ok": true
     },
     "golden_manifest_gate": {
-      "command": "python tools/golden_manifest_gate.py --require-r",
-      "label": "pinned",
-      "mode": "--require-r",
+      "command": "python tools/golden_manifest_gate.py --check",
+      "label": null,
+      "mode": "--check",
       "ok": true,
       "result": "OK"
     },
@@ -73,15 +73,15 @@
       "command": "python tools/tiered_collection.py --mode collect --strict-skips --json",
       "ok": true,
       "totals": {
-        "collected": 6026,
+        "collected": 6133,
         "errors": 0,
         "failed": 0,
         "skipped": 0,
-        "tiers": 4
+        "tiers": 5
       }
     }
   },
-  "generated_at_utc": "2026-11-27T22:56:25Z",
+  "generated_at_utc": "2026-11-30T00:05:35Z",
   "milestone": "M0",
   "notes": "M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.",
   "pinned_expected": {
@@ -125,7 +125,7 @@
   },
   "source": {
     "branch": "main",
-    "commit": "f3f767c4d7af2d08d28db6681ad1909e6216e5f4",
+    "commit": "98e40e18acedb1b8c36dcd920abc394b7bb0b4d3",
     "dirty": true
   },
   "tolerances": {
