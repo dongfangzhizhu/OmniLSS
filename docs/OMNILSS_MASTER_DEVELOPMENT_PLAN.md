@@ -142,7 +142,16 @@ flowchart LR
 
 ### Stage 3（Weeks 15–24）：洁净室去 GPL 拆分与二期商业化 MVP
 
-#### Week 15–18：法律与架构洁净室拆分（Clean-Room Apache-2.0 Core）
+> **2026-12-01 路线决策（覆盖本阶段 Weeks 15–18 的 Apache-2.0 目标）**：
+> 已选择 **C 方案** —— 公开层 `omnilss` 保持 `GPL-3.0-or-later`，不再做 Apache-2.0
+> 净室拆分；商业化只在独立发行包 `omnilss-pro`（`LicenseRef-OmniLSS-Commercial`）
+> 中实现，且只经 gRPC IPC 访问核心，禁止包依赖或源码 import。
+> 原「Apache-2.0 核心与 GPL 兼容包完成物理拆分」验收项据此改为
+> 「GPL 核心 + Pro 仅经 IPC 访问的边界可验证」。
+> 评估数据、被否的 A/B 路线与生效门禁见 `docs/architecture/stage3-clean-room-split.md`。
+> Weeks 19–24 的服务硬化与商业 MVP 继续按原文执行。
+
+#### Week 15–18：法律与架构洁净室拆分（Clean-Room Apache-2.0 Core）（已由上述决策取消）
 - **物理隔离与合规边界**：
   - **`omnilss`（`v1.0.0`，Apache-2.0 / 商业双许可）**：仅包含基于公开学术文献独立编写的纯 JAX 内核（`jax_rs_core`、`jax_rs_batch`、`panel_batch`、`25 个纯 JAX 分布`、等距 `pb` + REML/GCV、`wide_deep`、`bayes`、现代 `Formula` 与预测引擎）。严格审计 git 历史与实现来源，确保**零 R `gamlss` 源码逐行翻译残留**。
   - **`omnilss-r-compat`（`GPL-3.0-or-later` 独立可选插件包）**：承接所有遗留 R `gamlss` 移植接口（`HistDist`、`gamlssVGD`、其余 100+ R 翻译分布、`R` 兼容符号包装）。普通科研与企业用户安装 `pip install omnilss` 即可完全规避 GPL 传染风险。

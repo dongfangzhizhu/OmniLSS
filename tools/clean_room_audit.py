@@ -7,11 +7,12 @@ Verifies two architectural guarantees:
 2. Commercial ``omnilss-pro`` modules never import ``omnilss`` directly,
    communicating strictly over the gRPC IPC boundary.
 
-License status (2026-11-30): the package as a whole is still distributed under
-``GPL-3.0-or-later`` (``omnilss/pyproject.toml``).  ``CLEAN_ROOM_CORE_MODULES``
-below lists the modules intended for the Apache-2.0 core, but that relicense is
-a **pending legal decision** -- it is not reflected in any SPDX header yet, so
-this tool must not be read as evidence that an Apache-2.0 core exists.
+License status (2026-12-01): route C was chosen.  The public library stays
+``GPL-3.0-or-later`` (``omnilss/pyproject.toml``) and ``omnilss-pro`` is a
+separate commercial distribution reached over gRPC.  The Apache-2.0 clean-room
+split is **not being pursued**; ``CLEAN_ROOM_CORE_MODULES`` below is retained
+only as the measured candidate set in the abandoned evaluation, not as an
+unfulfilled promise or evidence that an Apache-2.0 core exists.
 """
 
 from __future__ import annotations

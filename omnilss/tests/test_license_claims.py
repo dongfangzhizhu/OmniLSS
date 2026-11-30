@@ -16,6 +16,11 @@ opposite directions:
 Relicensing is a legal decision, not a code edit, so these tests do not demand
 Apache-2.0.  They demand **consistency**: an SPDX header may not disagree with
 the package it lives in, and the shim may not hide its dependency.
+
+Route C was chosen on 2026-12-01: the public library stays GPL-3.0-or-later and
+the commercial tier is an independent distribution that reaches the core only
+over gRPC.  ``test_route_c_boundary_is_declared_in_metadata`` makes that
+decision fail-closed instead of leaving it as a sentence in an architecture doc.
 """
 
 from __future__ import annotations
@@ -143,3 +148,27 @@ def test_pro_tier_declares_a_non_osi_license() -> None:
     # The SPDX ref used by the pro sources themselves; a plain "Proprietary"
     # string here would disagree with every header in the package.
     assert allowed == {"LicenseRef-OmniLSS-Commercial"}
+
+
+def test_route_c_boundary_is_declared_in_metadata() -> None:
+    """Chosen route C: GPL core, commercial Pro with no core package dependency.
+
+    Without the dependency assertion the "IPC only" boundary is only a source
+    convention: a single ``omnilss`` entry in Pro's dependency list would pull
+    the GPL core into every commercial install and invalidate the decision.
+    """
+    core = _declared_license_identifiers("omnilss/pyproject.toml")
+    assert core == {"GPL-3.0-or-later"}, (
+        f"route C keeps the public core copyleft; unexpected change: {sorted(core)}"
+    )
+
+    pro_deps = [str(dep) for dep in _project("omnilss-pro/pyproject.toml").get("dependencies") or []]
+    assert not [dep for dep in pro_deps if dep.lower().startswith("omnilss")], (
+        f"Pro must reach the core over gRPC, not as a package dependency: {pro_deps}"
+    )
+
+    for pyproject in PACKAGES:
+        declared = _declared_license_identifiers(pyproject)
+        assert not [item for item in declared if "Apache-2.0" in item], (
+            f"route C does not create an Apache-2.0 tier: {pyproject} declares {sorted(declared)}"
+        )

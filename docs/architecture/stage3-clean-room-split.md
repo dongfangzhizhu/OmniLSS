@@ -1,14 +1,38 @@
-# Stage 3 洁净室拆分方案（2026-12-01，待决策稿）
+# Stage 3 许可与拆分路线（2026-12-01：已决策 C）
 
-> 本文件是**方案**，不是完成报告。所有数字均来自当前工作树实测（HEAD `68f8d6c`）。
+> 本文件记录**已作出的路线决策**及其依据，不是「拆分已完成」的报告。
+> 所有数字均来自当前工作树实测（HEAD `68f8d6c`）。
 > 计划出处：`docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md` Stage 3 / Weeks 15–18。
 
-## 1. 一句话结论
+## 0. 决策记录：C 方案（GPL 核心 + 独立进程商业层）
+
+**已选 C**：公开层 `omnilss` 保持 `GPL-3.0-or-later`，不再追求 Apache-2.0 双许可核心；
+商业化只在独立发行包 `omnilss-pro`（`LicenseRef-OmniLSS-Commercial`）里做，
+它与核心**只通过 gRPC IPC 通信**，不得 import `omnilss`。
+
+由此产生的直接后果（都必须写进门禁，不能口头承诺）：
+
+1. `omnilss/pyproject.toml` 不得出现 `Apache-2.0`；`tools/clean_room_audit.py` 的
+   文档串也不得再暗示存在 Apache-2.0 核心。
+2. `omnilss-pro/pyproject.toml` 的 `dependencies` **不得包含 `omnilss`**；
+   商业层一旦在包依赖里引入 GPL 核心，IPC 隔离就只是纸面文章。
+3. `omnilss-r-compat` 保留为 R 符号兼容层，**不再承担「隔离 GPL」的使命**；
+   它的 shim 身份与依赖必须在 docstring / pyproject 里如实写明（现状已符合）。
+4. Stage-3 验收 KPI 里的「Apache-2.0 核心与 GPL 兼容包完成物理拆分」
+   由本决策**正式变更为不适用**；改以「GPL 核心 + Pro 仅经 IPC 访问」的可验证边界为准。
+5. 原 Weeks 15–18 的净室重写工作量释放到 Weeks 22–24 的商业 MVP：
+   分片面板调度 / 合规审计 / 私有化部署套件。
+
+A（真净室重写）与 B（书面同意改双许可）不再执行，保留在 §3 仅作对照，
+避免以后有人把这份评估误读成「路线仍待定」。
+
+## 1. 一句话结论（决策前的现状，仍成立）
 
 **当前不存在 Apache-2.0 核心，也不存在「装 `omnilss` 就规避 GPL」的路径。**
 `omnilss/pyproject.toml` 仍是 `GPL-3.0-or-later`，`R/` 移植实现仍在主包内；
 `omnilss-r-compat` 只有 2 个源文件，靠 `importlib` 从 `omnilss` 转发 18 个符号，
 是再导出 shim，不是物理拆分。**改 SPDX 头不等于完成拆分**，只是错误声明。
+C 方案不试图改变这一点，而是不再把它当作交付目标。
 
 ## 2. 事实基线（实测）
 
@@ -37,7 +61,7 @@
 `custom_smoother` / `design_schema` / `formula_parser` / `predict_gamlss_23_12_21` 等。
 所以「把 R 代码搬到一个子目录」不是拆分；必须先把依赖方向倒过来。
 
-## 3. 法律前置（必须先决策，代码无法替你决定）
+## 3. 路线对照（决策已作出：C；A/B 仅存档）
 
 阶段计划要求 Apache-2.0 / 商业双许可核心，并「零 R 源码逐行翻译残留」。
 当前 32 个带 SPDX 头的文件全是 GPL，候选核心里 `bsplines.py` / `penalties.py` /
@@ -53,8 +77,10 @@
   `omnilss-pro` 中做（现有一半已是这样）。**优点**：最快。**代价**：金融机构法务顾虑
   不消除，与阶段验收 KPI 不符。
 
-**建议**：先把 A 限制在 §2 的 6,288 行闭集做「试点净室」，用 P0 门禁证明可审计，
-再决定是否扩到 25 族；不要在最外围 31 个 `distributions_*` 上开工。
+**结论**：C 已选，A/B 均不启动。§4–§5 描述的物理拆分与 P0–P5 门禁随之
+**整体作废**，保留它们只为解释「为什么不走那条路」以及割线的实测复杂度。
+C 路线的门禁改由 §0 的 5 条约束 + `test_license_claims.py` +
+`tools/clean_room_audit.py` 的 Pro 侧检查承担。
 
 ## 4. 目标结构与依赖方向
 
@@ -101,9 +127,13 @@ omnilss (GPL-3.0-or-later)   omnilss-pro (LicenseRef-OmniLSS-Commercial)
 - GPU parity 工件仍是 CPU 生成（`gpu_available=false`），需在 WSL GPU 环境重跑。
 - 2–3 家企业 POC 没有开始；本方案不含销售/变现验证。
 
-## 7. 立即需要拍板的问题
+## 7. C 路线的后续动作（已拍板项）
 
-1. §3 走 A / B / C 哪条？若 A，试点闭集是否就按 §2 的 6,288 行？
-2. 双许可中的商业条款是否复用 `LicenseRef-OmniLSS-Commercial`，还是另立 SKU？
-3. 是否允许在 P0 完成前就建立 `omnilss-core` 空包骨架（SPDX 先标 GPL，
-   法律结论下来后再翻）？——**建议不允许**，避免又出现「头改了、实现没改」的假完成。
+1. **不建 `omnilss-core`、不改任何 SPDX 头、不做物理拆分**（已定）。
+2. 把 §0 的五条约束写成可执行门禁：核心许可证不得改成 Apache-2.0、
+   Pro 不得声明 `omnilss` 依赖、Pro 源码不得 import `omnilss`、
+   r-compat 须如实自称 shim、Pro 只能以商业 SPDX 发行。
+3. 把释放出的 Weeks 15–18 工作量投到 Pro 的独立进程交付边界：
+   私有化部署拓扑、mTLS、能力协商与面板分片调度的可观测性。
+4. 仍待外部环境：GPU parity 重跑、Docker 基础镜像 digest、企业 POC。
+   这些不是 C 方案的前置，但它们是 Stage-3 验收的剩余项。

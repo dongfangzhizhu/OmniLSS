@@ -1034,7 +1034,7 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   CI run 45278253640 Group C success；同轮 Group B 的 R1a lock 安装步骤也 success。
 - [ ] **E11/E12/E13**：三篇发布教程、CPU 基线、发版仍未开始。
 
-## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.322）
+## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.323）
 
 按 `docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md` 推进 Stage 3A/3B，同时全量复测未提交工作区
 （101 删除 / 90 修改 / 32 新增）。以下每条都带实测数字，未验证项单列在末尾。
@@ -1181,14 +1181,28 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   - 回归：lint 改动涉及的 20 个模块测试 **543 passed / 5 skipped**；源码文本断言与
     门禁相关 12 文件 **121 passed**，仅 2 例因工件 `python_source_commit` 未重生而 stale
     （按链重生后复验）。`test_dos_limits` 的源码字符串断言未被重排打断。
+- [x] **D2.323 许可路线决策 C 落进门禁（2026-12-01，用户拍板）**：
+  - `docs/architecture/stage3-clean-room-split.md` 改为决策记录：C 已选，A/B 不启动，
+    原物理拆分 P0–P5 作废；§0 列了 5 条必须可验证的后果。
+  - `tools/clean_room_audit.py` docstring 不再称 Apache-2.0 核心为「待决法律决定」，
+    改为「路线 C 不追求该拆分；候选集合只是废弃评估的测量值」。
+  - `omnilss/tests/test_license_claims.py` 新增 `test_route_c_boundary_is_declared_in_metadata`：
+    核心许可证必须**恰为** `GPL-3.0-or-later`；Pro 依赖里不得出现任何 `omnilss*`
+    （否则 IPC 隔离只是包声明上的纸面文章）；三个发行包都不得声明 `Apache-2.0`。
+    原 `test_pro_tier_declares_a_non_osi_license` 和 `test_core_license_is_still_copyleft`
+    保留，形成「决策 + 一致性」双层门禁。
 - [ ] **等环境 / 未完成**：
   - **P6 GPU parity 仍未验证**：`docs/development/p6-gpu-parity-2026-11-21.json` 是 CPU 生成，
     `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。
-  - **Stage 3A 净室拆分未落地**（见 D2.315），这是许可证路径的前置。
-    2026-12-01 已出可执行方案 `docs/architecture/stage3-clean-room-split.md`：
+  - **Stage 3A 净室拆分：已决策不实施（路线 C，2026-12-01）**。
+    `docs/architecture/stage3-clean-room-split.md` 记录完整评估与决策依据：
     候选核心最小闭集 7 文件 + `links.py` = 6,288 行；依赖割线（`links` 41 /
-    `penalties` 15 / `bsplines` 11 / `dpqr_functions` 50 个消费者）与 P0–P5 门禁已列明。
-    **方案不是法律结论**：Apache-2.0 路线 A/B/C 仍待拍板。
+    `penalties` 15 / `bsplines` 11 / `dpqr_functions` 50 个消费者）。
+    用户选定 C：公开层继续 GPL-3.0-or-later，商业化只在独立发行包
+    `omnilss-pro`（`LicenseRef-OmniLSS-Commercial`）中做，且只经 gRPC IPC 访问核心。
+    A（真净室重写）/ B（书面同意改双许可）不启动；原 §4–§5 的物理拆分 P0–P5
+    门禁整体作废，阶段验收 KPI 相应改为「GPL 核心 + Pro 仅经 IPC 访问」。
+    见 D2.323。
   - **`omnilss-server/Dockerfile` 基础镜像 SHA256 摘要未固定**（Week 19–21 原计划项）：
     当前只有注释 `# FROM python:3.11-slim@sha256:<digest>`，实际仍是浮动 tag。
     本机无 docker CLI、容器 registry 请求被沙箱拦截（无具体资源返回，未重试），
