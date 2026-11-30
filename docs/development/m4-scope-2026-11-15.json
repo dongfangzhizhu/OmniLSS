@@ -37,7 +37,7 @@
       "rationale": "censoring is a modelling need, not a presentation layer",
       "status": "surface_complete",
       "surface": {
-        "public_api": 5
+        "module_export": 5
       },
       "tracked_symbols": 5
     },
@@ -59,7 +59,7 @@
       "rationale": "truncation pairs with censoring in the same user workflow",
       "status": "surface_complete",
       "surface": {
-        "public_api": 8
+        "module_export": 8
       },
       "tracked_symbols": 8
     },
@@ -81,7 +81,7 @@
       "rationale": "finite mixtures are the next modelling capability",
       "status": "surface_complete",
       "surface": {
-        "public_api": 12
+        "module_export": 12
       },
       "tracked_symbols": 12
     },
@@ -102,7 +102,7 @@
       "rationale": "additive terms (ga/ba/nn/fk/tr) extend the formula surface",
       "status": "surface_complete",
       "surface": {
-        "public_api": 15
+        "module_export": 15
       },
       "tracked_symbols": 15
     },
@@ -123,7 +123,7 @@
       "rationale": "spatial smoothers build on the smooth-term framework",
       "status": "surface_complete",
       "surface": {
-        "public_api": 9
+        "module_export": 9
       },
       "tracked_symbols": 9
     },
@@ -144,7 +144,7 @@
       "rationale": "parallel/bootstrap helpers are infrastructure",
       "status": "surface_complete",
       "surface": {
-        "public_api": 13
+        "module_export": 13
       },
       "tracked_symbols": 13
     },
@@ -165,7 +165,8 @@
       "rationale": "data diagnostics support modelling but are not a fit path",
       "status": "surface_complete",
       "surface": {
-        "public_api": 59
+        "module_def": 1,
+        "module_export": 58
       },
       "tracked_symbols": 59
     },
@@ -186,7 +187,7 @@
       "rationale": "presentation layer; pixel parity is explicitly not required",
       "status": "surface_complete",
       "surface": {
-        "public_api": 109
+        "module_export": 109
       },
       "tracked_symbols": 109
     },

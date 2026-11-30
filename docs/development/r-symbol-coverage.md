@@ -324,7 +324,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | NBI | gamlss.dist | NBI | public_api | implemented | r_consistency_test | production_safe | 21 |
 | NBII | gamlss.dist | NBII | public_api | implemented | r_consistency_test | production_safe | 15 |
 | NET | gamlss.dist | NET | module_def | implemented | r_consistency_test | production_safe | 14 |
-| NO | gamlss.dist | NO | public_api | implemented | r_consistency_test | production_safe | 197 |
+| NO | gamlss.dist | NO | public_api | implemented | r_consistency_test | production_safe | 198 |
 | NO2 | gamlss.dist | NO2 | module_def | implemented | r_consistency_test | production_safe | 9 |
 | NOF | gamlss.dist | NOF | module_def | experimental | r_consistency_test | blocked | 5 |
 | PARETO | gamlss.dist | PARETO | module_def | experimental | r_consistency_test | blocked | 7 |
@@ -1132,7 +1132,7 @@ R packages are vendored (git-ignored) sources, so provenance is the upstream ver
 | Kumaraswamy | gamlss2 | - | missing | missing | unverified | not_available | 0 |
 | MN | gamlss2 | - | missing | missing | unverified | not_available | 3 |
 | OL | gamlss2 | - | missing | missing | unverified | not_available | 0 |
-| RS | gamlss2 | - | missing | missing | unverified | not_available | 117 |
+| RS | gamlss2 | - | missing | missing | unverified | not_available | 118 |
 | Rsq | gamlss2 | Rsq | module_export | implemented | r_consistency_test | internal | 1 |
 | available_families | gamlss2 | - | missing | missing | unverified | not_available | 0 |
 | bamlss2 | gamlss2 | - | missing | missing | unverified | not_available | 0 |
