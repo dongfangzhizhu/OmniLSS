@@ -1,6 +1,7 @@
 """Dedicated evidence module for gamlss.ggplots (P4-6, D2.255-D2.263).
 
-The coverage layer (109/109 public_api + tested) is checked first, then the four
+The coverage layer (all symbols reachable from the top-level package, classified
+against the real export table, and tested) is checked first, then the four
 families the port groups the package into:
 
 1. model diagnostics and prediction curves;
@@ -79,10 +80,20 @@ def test_every_ggplots_symbol_is_exported_and_tested():
     assert len(symbols) == _EXPECTED_SYMBOLS
     for row in symbols:
         layers = row["layers"]
-        assert layers["surface"] == "public_api", row["r_symbol"]
+        python_name = row["r_symbol"].replace(".", "_")
+        # Stage-0 API convergence moved most of these out of `__all__` while
+        # keeping them reachable through the lazy top-level export table.
+        # Check the artifact against the real export table, not a hardcoded
+        # "public_api" that would turn that intentional change into a failure.
+        expected = (
+            "public_api"
+            if python_name in omnilss.__all__
+            else "module_export" if row["python_exported_from"] else "module_def"
+        )
+        assert layers["surface"] == expected, row["r_symbol"]
         assert layers["kernel"] == "implemented", row["r_symbol"]
         assert layers["parity"] in {"tested", "r_consistency_test"}, row["r_symbol"]
-        assert callable(getattr(omnilss, row["r_symbol"].replace(".", "_"))), row["r_symbol"]
+        assert callable(getattr(omnilss, python_name)), row["r_symbol"]
 
 
 def test_diagnostics_and_prediction_workflow(models):

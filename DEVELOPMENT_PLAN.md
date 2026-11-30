@@ -1034,7 +1034,7 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   CI run 45278253640 Group C success；同轮 Group B 的 R1a lock 安装步骤也 success。
 - [ ] **E11/E12/E13**：三篇发布教程、CPU 基线、发版仍未开始。
 
-## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.320）
+## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.321）
 
 按 `docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md` 推进 Stage 3A/3B，同时全量复测未提交工作区
 （101 删除 / 90 修改 / 32 新增）。以下每条都带实测数字，未验证项单列在末尾。
@@ -1148,15 +1148,22 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
     这在此前被误判成「sandbox 清 tmpdir 吃掉汇总行」。判分只看退出码 + `FAILED` 计数时不会
     出错，但看日志的人会以为跑挂了。**结论：不要重复传 `-q`；要计数就 `tail -1` 看
     `N passed` 或 `--junitxml`。**
-- [x] **D2.320 `test_gamlss_foreach_evidence` 的「surface」断言与 API 收敛对齐**：
+- [x] **D2.320 三个「证据模块」的 surface 断言与 API 收敛对齐**：
   5a7f66f 把 `BayesianBoot` / `fitQR` 等从 `omnilss.__all__` 移出（Stage-0 的
   「API 导出收敛」是有意决定），但保留在 `_LAZY_EXPORTS` 里，`from omnilss import X`
-  与 `hasattr(omnilss, X)` 仍成立。覆盖生成器按 `__all__` 把它们判为 `module_export`，
-  而证据测试硬编码 `public_api` → g05 分片跑出 1 failed。13 个 gamlss.foreach 符号
-  **全部**顶层可达且全部被判 `module_export`，所以不是单个符号漏导出。
-  处置：测试改为「断言工件分类与**真实导出表**一致」（`__all__` → `public_api`，
-  否则 `module_export`），并保留 `hasattr` 顶层可达性断言；`kernel=implemented` 与
-  `parity=tested` 不放宽。复测 4 passed。工件按链重生、9 个门禁全 OK。
+  与 `hasattr(omnilss, X)` 仍成立。覆盖生成器按 `__all__` / 模块 `__all__` 把它们判为
+  `module_export`（`void` 甚至判 `module_def`），而三个证据测试硬编码 `public_api`：
+  `foreach`(13/13) / `ggplots`(109/109) / `prepdata`(59 个中 1 个 `module_def`，其余受影响)。
+  补跑 g05/g06 时共 3 failed，均属**断言过时**而非实现回归（所有符号顶层可达）。
+  处置：三个测试改为「断言工件分类与**真实导出表**一致」（`__all__` → `public_api`，
+  模块 `__all__` → `module_export`，否则 `module_def`），并保留顶层可达性断言；
+  `kernel=implemented` 与 `parity=tested` 不放宽。复测 14 passed。工件按链重生。
+- [x] **D2.321 并发用例的一次性 WinError 10053**：4 路并行补跑、CPU 饱和 26 分钟时
+  `test_http_fit_endpoint_concurrent_post_requests_are_stable` 报 `ConnectionAbortedError:
+  [WinError 10053] 你的主机中的软件中止了一个已建立的连接`。无机载状态下：单独 1/1、
+  整个 `test_http_server.py` 12/12、连续 10 次重复 10/10 全过 → 判为**负载相关的
+  Windows socket flake**，不是回归；**不改超时、不加重试**，保持门禁严格，
+  并把现象登记在此，避免下次误判成「本来就过」或「永久失败」。
 - [ ] **新发现：格式门禁不可能通过（需单项决策，未动）**：
   `release.yml` 的 `Lint / type gate` 是 fail-closed，里面 `black --check src/omnilss/` 无
   `continue-on-error`；而实测 **42 个文件不合 black 默认 88 列**（`black 26.10.1`）。

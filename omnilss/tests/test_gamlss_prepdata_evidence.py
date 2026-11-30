@@ -52,10 +52,19 @@ def test_every_prepdata_symbol_is_exported_and_tested():
     assert len(symbols) == _EXPECTED_SYMBOLS
     for row in symbols:
         layers = row["layers"]
-        assert layers["surface"] == "public_api", row["r_symbol"]
+        python_name = row["r_symbol"].replace(".", "_")
+        # See test_gamlss_foreach_evidence: these symbols are reachable from
+        # the top level via the lazy export table but most are no longer in
+        # `__all__`.  Derive the expected class from the real export surface.
+        expected = (
+            "public_api"
+            if python_name in omnilss.__all__
+            else "module_export" if row["python_exported_from"] else "module_def"
+        )
+        assert layers["surface"] == expected, row["r_symbol"]
         assert layers["kernel"] == "implemented", row["r_symbol"]
         assert layers["parity"] in {"tested", "r_consistency_test"}, row["r_symbol"]
-        assert hasattr(omnilss, row["r_symbol"].replace(".", "_")), row["r_symbol"]
+        assert hasattr(omnilss, python_name), row["r_symbol"]
 
 
 def test_zscores_and_outlier_workflow():
