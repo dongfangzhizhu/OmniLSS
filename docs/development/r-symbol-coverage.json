@@ -26,7 +26,7 @@
   "provenance": {
     "r_namespace_sha256": "b51a29f54229ba5860387759ddf95f670613e80c1c86ccd16e2ed564bfbe1c2f",
     "python_surface_sha256": "f8086a5bf200be8d8184eaa24794907edaa334d41b0dfacb30bbf62e5e6bb8de",
-    "test_suite_sha256": "6c260137eedd42e63041f88c8a008d0e2e23b24355dc440dc9158992a4c0c5b0",
+    "test_suite_sha256": "cafa4838aeb8f399a3cab168fbd97ef992e4748c0e86cff05fb3ecc45354832c",
     "golden_manifest_sha256": "b4bdaebe5a7a62d687ff42469d6e56ee1297bc5685c4345aec88b956d2700365"
   },
   "layer_legend": {

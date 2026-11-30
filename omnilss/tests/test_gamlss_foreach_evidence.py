@@ -2,8 +2,9 @@
 
 Two layers of evidence:
 
-1. surface: every gamlss.foreach symbol in the coverage artifact is exported and
-   marked public_api / tested;
+1. surface: every gamlss.foreach symbol in the coverage artifact is reachable
+   from the top-level package and classified against its real export table
+   (public_api for `__all__`, module_export for lazy exports), and tested;
 2. behaviour: the five ported entry points run end to end (quantile fits,
    rolling forecasts, both bootstraps and the bootstrap centile curves).
 """
@@ -53,10 +54,19 @@ def test_every_foreach_symbol_is_exported_and_tested():
     assert len(symbols) == _EXPECTED_SYMBOLS
     for row in symbols:
         layers = row["layers"]
-        assert layers["surface"] == "public_api", row["r_symbol"]
+        python_name = row["r_symbol"].replace(".", "_")
+        # Stage-0 API convergence removed these symbols from `__all__` but kept
+        # them in the lazy top-level export table, so `from omnilss import X`
+        # and `hasattr(omnilss, X)` still work.  "module_export" is the honest
+        # classification now; verify the artifact against the *actual* export
+        # table instead of hardcoding "public_api" (which would make the API
+        # convergence look like a regression).
+        expected_surface = (
+            "public_api" if python_name in omnilss.__all__ else "module_export"
+        )
+        assert layers["surface"] == expected_surface, row["r_symbol"]
         assert layers["kernel"] == "implemented", row["r_symbol"]
         assert layers["parity"] in {"tested", "r_consistency_test"}, row["r_symbol"]
-        python_name = row["r_symbol"].replace(".", "_")
         assert hasattr(omnilss, python_name), row["r_symbol"]
 
 

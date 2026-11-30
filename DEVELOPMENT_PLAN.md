@@ -1034,7 +1034,7 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   CI run 45278253640 Group C success；同轮 Group B 的 R1a lock 安装步骤也 success。
 - [ ] **E11/E12/E13**：三篇发布教程、CPU 基线、发版仍未开始。
 
-## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.319）
+## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.320）
 
 按 `docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md` 推进 Stage 3A/3B，同时全量复测未提交工作区
 （101 删除 / 90 修改 / 32 新增）。以下每条都带实测数字，未验证项单列在末尾。
@@ -1148,6 +1148,15 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
     这在此前被误判成「sandbox 清 tmpdir 吃掉汇总行」。判分只看退出码 + `FAILED` 计数时不会
     出错，但看日志的人会以为跑挂了。**结论：不要重复传 `-q`；要计数就 `tail -1` 看
     `N passed` 或 `--junitxml`。**
+- [x] **D2.320 `test_gamlss_foreach_evidence` 的「surface」断言与 API 收敛对齐**：
+  5a7f66f 把 `BayesianBoot` / `fitQR` 等从 `omnilss.__all__` 移出（Stage-0 的
+  「API 导出收敛」是有意决定），但保留在 `_LAZY_EXPORTS` 里，`from omnilss import X`
+  与 `hasattr(omnilss, X)` 仍成立。覆盖生成器按 `__all__` 把它们判为 `module_export`，
+  而证据测试硬编码 `public_api` → g05 分片跑出 1 failed。13 个 gamlss.foreach 符号
+  **全部**顶层可达且全部被判 `module_export`，所以不是单个符号漏导出。
+  处置：测试改为「断言工件分类与**真实导出表**一致」（`__all__` → `public_api`，
+  否则 `module_export`），并保留 `hasattr` 顶层可达性断言；`kernel=implemented` 与
+  `parity=tested` 不放宽。复测 4 passed。工件按链重生、9 个门禁全 OK。
 - [ ] **新发现：格式门禁不可能通过（需单项决策，未动）**：
   `release.yml` 的 `Lint / type gate` 是 fail-closed，里面 `black --check src/omnilss/` 无
   `continue-on-error`；而实测 **42 个文件不合 black 默认 88 列**（`black 26.10.1`）。
@@ -1164,5 +1173,10 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
     `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。
   - **Stage 3A 净室拆分未落地**（见 D2.315），这是许可证路径的前置。
   - **格式门禁标准未统一**（见上条，42 文件 / 202 文件两种口径）。
+  - **`omnilss-server/Dockerfile` 基础镜像 SHA256 摘要未固定**（Week 19–21 原计划项）：
+    当前只有注释 `# FROM python:3.11-slim@sha256:<digest>`，实际仍是浮动 tag。
+    本机无 docker CLI、容器 registry 请求被沙箱拦截（无具体资源返回，未重试），
+    **不猜 digest、不写占位值**；需在能访问 registry 的机器上解出真实 digest 后
+    再改 Dockerfile 并实际构建验证。
   - 全量套件（589 文件）在本次审核中按 16 组跑完 14 组，改动后尚未整体重跑一遍；已修组
     （g00/g02/g03/g05/g06/g07/g08/g09/g12/g14/g15 相关用例）均已单独复测通过。
