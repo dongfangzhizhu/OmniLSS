@@ -99,3 +99,64 @@ def test_rest_body_guard_and_rate_limit():
     assert "_send_json_error(send, 413" in impl
     assert "_send_json_error(send, 429" in impl
 
+
+def test_basis_dimension_is_capped_at_the_http_boundary():
+    """`te(x, k=5000)` must not reach the design-matrix builder.
+
+    The library deliberately imposes no `k` cap (a local user may want a large
+    basis), so the request boundary owns it -- that is the Stage-3 Week 19-21
+    item "限制公式基函数维数上限".  Without it a 1 MiB payload can ask for an
+    n x 5000 matrix.
+    """
+    from omnilss.api.http.fastapi_server import MAX_BASIS_DIMENSION, _execute_fit_payload
+    from omnilss.formula_parser import basis_dimensions_exceeding
+
+    assert MAX_BASIS_DIMENSION > 0
+    assert basis_dimensions_exceeding(["y ~ te(x1, x2, k=10)"], MAX_BASIS_DIMENSION) == set()
+    assert basis_dimensions_exceeding(
+        ["y ~ te(x1, x2, k=5000)"], MAX_BASIS_DIMENSION
+    ) == {"k=5000"}
+    # The scanner must see every parameter sub-formula, not just `mu`.
+    assert basis_dimensions_exceeding(
+        ["y ~ 1", "~ te(x1, k=99)"], MAX_BASIS_DIMENSION
+    ) == {"k=99"}
+
+    payload = {
+        "formula": "y ~ te(x1, x2, k=5000)",
+        "family": "NO",
+        "data": {"y": [1.0, 2.0, 3.0], "x1": [0.0, 1.0, 2.0], "x2": [0.0, 1.0, 2.0]},
+        "method": "RS",
+    }
+    with pytest.raises(ValueError, match="basis dimension"):
+        _execute_fit_payload(payload, registry=None)
+
+    # And through the public endpoint, so the wiring is covered too.
+    from fastapi.testclient import TestClient
+
+    from omnilss.api.http import fastapi_server
+
+    client = TestClient(fastapi_server.create_app(auth_dependency=lambda: None))
+    response = client.post("/fit", json=payload)
+    assert response.status_code == 400
+    assert "basis dimension" in str(response.json()["detail"])
+
+
+def test_basis_dimension_is_capped_on_the_grpc_tier_too():
+    """Both service tiers share the cap; otherwise gRPC is the way around it."""
+    import json as _json
+
+    from omnilss.api.grpc import server as grpc_server
+    from omnilss.api.grpc.generated import fit_pb2
+
+    service, *_ = grpc_server.create_service()
+    response = service.Fit(
+        fit_pb2.FitRequest(
+            formula="y ~ te(x1, x2, k=5000)",
+            family="NO",
+            data_json=_json.dumps({"y": [1.0, 2.0, 3.0], "x1": [0.0, 1.0, 2.0], "x2": [0.0, 1.0, 2.0]}),
+            method="RS",
+        ),
+        None,
+    )
+    assert response.success is False
+    assert "basis dimension" in response.error

@@ -42,6 +42,9 @@ RATE_LIMIT_WINDOW_SECONDS = 60
 RATE_LIMIT_MAX_REQUESTS = 300
 RATE_LIMIT_MAX_CLIENTS = 10_000
 MAX_CANDIDATE_FAMILIES = 25
+#: Highest ``k=`` (basis dimension) a request may ask for.  ``te(x, k=5000)``
+#: builds an n x 5000 design matrix from a 1 MiB payload.
+MAX_BASIS_DIMENSION = 30
 
 _RATE_LIMIT_STATE: dict[str, list[float]] = {}
 
@@ -269,7 +272,7 @@ def _execute_fit_payload(payload: dict[str, Any], registry: Any) -> dict[str, An
     """Validate and run a synchronous fit + persistent save against ``registry``."""
     from ... import gamlss
     from ...family_capabilities import require_production_family_route
-    from ...formula_parser import has_smooth_terms
+    from ...formula_parser import basis_dimensions_exceeding, has_smooth_terms
 
     family = str(payload.get("family", "")).strip()
     formula = str(payload.get("formula", "")).strip()
@@ -291,6 +294,19 @@ def _execute_fit_payload(payload: dict[str, Any], registry: Any) -> dict[str, An
             raise ValueError(
                 "method='CG' does not support penalized smooth terms; use method='RS' or method='auto'."
             )
+
+    # An unbounded `k` lets a caller ask for an n x k design matrix: `te(x, k=5000)`
+    # on a 1 MiB request is a cheap denial of service.  The master plan requires
+    # this cap (Stage 3, Week 19-21) and the library intentionally does not impose
+    # one, so it belongs here, at the request boundary.
+    oversized = basis_dimensions_exceeding(
+        [formula, sigma_formula, *param_formulas.values()], MAX_BASIS_DIMENSION
+    )
+    if oversized:
+        raise ValueError(
+            "basis dimension k exceeds the service limit "
+            f"({MAX_BASIS_DIMENSION}): {sorted(oversized)}"
+        )
 
     require_production_family_route(family, method, route="http")
 
@@ -551,6 +567,16 @@ def create_app(
                         "type": "method_capability_error",
                         "code": "smooth_terms_unsupported_for_method",
                         "method": "CG",
+                        "message": msg,
+                    },
+                ) from exc
+            if "basis dimension k exceeds" in msg:
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        "type": "request_limit_error",
+                        "code": "basis_dimension_exceeded",
+                        "limit": MAX_BASIS_DIMENSION,
                         "message": msg,
                     },
                 ) from exc

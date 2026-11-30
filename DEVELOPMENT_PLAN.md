@@ -1034,7 +1034,7 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   CI run 45278253640 Group C success；同轮 Group B 的 R1a lock 安装步骤也 success。
 - [ ] **E11/E12/E13**：三篇发布教程、CPU 基线、发版仍未开始。
 
-## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.316）
+## 二十四、2026-11-30 全量审核：服务硬化、优化器与诊断（D2.310–D2.319）
 
 按 `docs/OMNILSS_MASTER_DEVELOPMENT_PLAN.md` 推进 Stage 3A/3B，同时全量复测未提交工作区
 （101 删除 / 90 修改 / 32 新增）。以下每条都带实测数字，未验证项单列在末尾。
@@ -1120,9 +1120,49 @@ RS 拟合基准（deviance 与 mu/sigma 均 2e-4 内）。
   2906.1629/2906.1629，**不是加预算掩盖发散**，故显式给 30 轮）；`test_zero_variant_nu_initial`
   （ZILG 无 R 对应，1.0 经 logit 变 +inf，实际已改 0.2，登记表同步）；`test_p6_gpu_parity`
   （工件从未生成，本机以 CPU 生成，`gpu_available=false`）。
+- [x] **D2.318 公式基函数维数上限 `k <= 30`（Stage 3 Week 19–21 计划项）**：
+  计划原文「限制公式基函数维数上限（如 `te()` `k <= 30`）」。实现分两层，**库内不设限、边界设限**：
+  - `formula_parser.basis_dimensions_exceeding(formulas, limit)`：正则 `\bk\s*=\s*(\d+)` 扫
+    `mu/sigma/nu/tau` **全部子公式**，返回超限的 `k=...` 字面量集合（用于报错信息）。
+    放在 formula_parser 而不是服务层，是因为两个服务层（HTTP / gRPC）必须共用同一判据，
+    否则 gRPC 就是绕过口。
+  - `api/http/fastapi_server.MAX_BASIS_DIMENSION = 30`：`_execute_fit_payload` 在
+    `require_production_family_route` **之前**检查（校验顺序：参数完整性 → CG 平滑拒绝 →
+    `k` 上限 → 族路由），`ValueError` 经 `except ValueError` 映射成
+    `400 {type: request_limit_error, code: basis_dimension_exceeded, limit: 30}`。
+  - `api/grpc/server.MAX_BASIS_DIMENSION = 30`：`_fit_one` 内同样检查；`_error_text` 增加
+    同名结构化映射，**位置在「不泄漏原始异常文本」兜底之前** —— 该文本是我们自己构造的，
+    回显不构成内部泄漏，否则客户端只能拿到 `ValueError error` 无从修正请求。
+  - 为什么库内不设限：本地用户可以合理地要一个大基（`k=50` 的薄板样条）；把上限塞进
+    `te()` 会让库在本地静默拒绝合法模型。DoS 面只在「1 MiB 请求 → n×k 设计矩阵」时存在。
+  - 测试 `omnilss/tests/test_dos_limits.py` 追加 2 例：扫描器三断言（未超限 / 超限 /
+    **参数子公式也要被扫到**）+ HTTP 直调 `_execute_fit_payload` 与 `TestClient` 全链路
+    + gRPC `service.Fit` 结构化错误。复测：`test_dos_limits.py` 10 passed；
+    公式/平滑准入 6 文件 130 passed；服务端 5 文件 50 passed。
+- [x] **D2.319 顺手清掉的两处「假信号」**：
+  - `fastapi_server.py` 里为局部正则加的 `import re` 已无使用点（AST 复核 `re` 不再是任何
+    `Attribute.value`），删除；`formula_parser.py` 的 `import re` 按 black profile
+    （`force_sort_within_sections`）重排到 `dataclasses` 之后。
+  - **pytest 汇总行「消失」的真因**：`omnilss/pyproject.toml` 的 `addopts` 已含 `-q`，
+    命令行再加一次 `-q` 等于 `-qq`，pytest **不再打印 `N passed`**，只留 warnings summary。
+    这在此前被误判成「sandbox 清 tmpdir 吃掉汇总行」。判分只看退出码 + `FAILED` 计数时不会
+    出错，但看日志的人会以为跑挂了。**结论：不要重复传 `-q`；要计数就 `tail -1` 看
+    `N passed` 或 `--junitxml`。**
+- [ ] **新发现：格式门禁不可能通过（需单项决策，未动）**：
+  `release.yml` 的 `Lint / type gate` 是 fail-closed，里面 `black --check src/omnilss/` 无
+  `continue-on-error`；而实测 **42 个文件不合 black 默认 88 列**（`black 26.10.1`）。
+  同时 `omnilss/pyproject.toml` 只声明了 `[tool.ruff] line-length = 100`，**没有 `[tool.black]`**，
+  两套标准并存：代码主体是 88 列格式，近期新写的文件按 100 列，所以换成 100 列再查会变成
+  **202 个文件**要重排（`ruff format` 同样 202）。即 `ci.yml` 的 lint job 一直是红的，
+  只因它有 `continue-on-error: true` 才没暴露。处置建议（择一，需单独提交）：
+  ① 加 `[tool.black] line-length = 100` + 一次性 `black src/` 全量重排（大 diff，且要防
+  源码字符串断言类测试被打断，例如 `test_dos_limits` 断言 `"_send_json_error(send, 413"`）；
+  ② 把 `ruff format --check` 定为唯一格式门禁、移除 black。**本次不动**，因为全量重排会
+  覆盖工件里的 `python_source_commit` 并让「哪些是本次功能改动」不可读。
 - [ ] **等环境 / 未完成**：
   - **P6 GPU parity 仍未验证**：`docs/development/p6-gpu-parity-2026-11-21.json` 是 CPU 生成，
     `gpu_available=false`，GPU 侧 22 族 parity 需要在 `debianjaxgpu` WSL 环境重跑。
   - **Stage 3A 净室拆分未落地**（见 D2.315），这是许可证路径的前置。
+  - **格式门禁标准未统一**（见上条，42 文件 / 202 文件两种口径）。
   - 全量套件（589 文件）在本次审核中按 16 组跑完 14 组，改动后尚未整体重跑一遍；已修组
     （g00/g02/g03/g05/g06/g07/g08/g09/g12/g14/g15 相关用例）均已单独复测通过。

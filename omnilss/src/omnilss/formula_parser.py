@@ -12,8 +12,8 @@ References:
 from __future__ import annotations
 
 from collections.abc import Mapping
-import re
 from dataclasses import InitVar, dataclass
+import re
 from typing import Any, Optional
 
 import jax.numpy as jnp
@@ -26,6 +26,27 @@ _SMOOTH_CALL_PATTERN = re.compile(
 
 #: Synthetic response used when parsing an inner additive formula (ga/ba).
 _ADDITIVE_RESPONSE = "__additive_response__"
+
+#: ``k=<int>`` inside a smooth call, e.g. ``te(x1, x2, k=10)``.
+_BASIS_DIMENSION_PATTERN = re.compile(r"\bk\s*=\s*(\d+)")
+
+
+def basis_dimensions_exceeding(formulas: "list[str | None]", limit: int) -> "set[str]":
+    """Return the ``k=`` expressions that ask for more than ``limit`` dimensions.
+
+    Basis dimension is a *request* parameter, so an unbounded ``k`` turns a
+    small request into a huge design matrix.  The fitting library deliberately
+    imposes no cap (a local user may want a large basis); the service tiers call
+    this to refuse the request instead.
+    """
+    offenders: "set[str]" = set()
+    for formula in formulas:
+        if not formula:
+            continue
+        for match in _BASIS_DIMENSION_PATTERN.finditer(str(formula)):
+            if int(match.group(1)) > limit:
+                offenders.add(match.group(0).replace(" ", ""))
+    return offenders
 
 
 def has_smooth_terms(formula: str | None) -> bool:

@@ -10,6 +10,10 @@
 - 全量 600 文件 >1.5h，**8 分片**跑；**compact/回合切换会杀掉后台进程组**（表现为同秒结束、`EXIT=127/3`、截断，不是 FAILED）。长套件用**前台分批（≤10min）**或上下文短的稳定会话；输出必须实时写文件，别用 `capture_output=True`。
 - 并发分片撞 `database is locked`：`omnilss.api.grpc.server` 模块级 `REGISTRY` 在 import 时写固定 `registry.sqlite3` → collection 整片 Interrupted（EXIT=2）。处置：设独立 `OMNILSS_MODEL_DB_PATH`（或 `tests/conftest.py` 按 `PYTEST_XDIST_WORKER` 隔离）。别改源码掩盖。
 - 改 `omnilss/src` 或 `omnilss/tests` → 必须再生工件：`generate_coverage_artifacts.py --date` + `coverage_diff_report.py`（→ `result: OK`）+ `milestone_manifest.py --write`。**测试改完要最后再生成一次**。
+- **工件再生的两个必给参数**（否则 `--check` 必挂）：`milestone_manifest.py --write <json> --collection-report <tiered_collection --json 的输出> --` 且整条链要在 `JAX_ENABLE_X64=true` 下跑（否则 `jax_enable_x64 False != True`）；`m1..m4 / layered_parity / milestone_manifest` 的 `--write` **都没有默认路径**。
+- 分片跑 pytest 必须加 `--basetemp=/tmp/pt_<组>`：pytest 收尾清理旧 numbered tmpdir 会撞 WorkBuddy sandbox 的 bulk-delete guard，`SystemExit: 1` 把汇总行吃掉（日志里只剩 FAILED 列表）。
+- **别再传 `-q`**：`omnilss/pyproject.toml` 的 addopts 已含 `-q`，命令行再加 = `-qq` → pytest **不打印 `N passed`**，只剩 warnings summary（曾被误判成 sandbox 吃掉汇总行）。
+- 格式门禁两套标准并存：`[tool.ruff] line-length=100` 但**无 `[tool.black]`**（默认 88）→ `black --check` 42 文件红、换 100 列变 202 文件；`ci.yml` 的 lint job 有 `continue-on-error` 才没暴露，`release.yml` 是 fail-closed。见 DEVELOPMENT_PLAN D2.319。
 - 工件嵌 `python_source_commit`（`git log -1 -- <module>`）→ 必须「feat 提交 → 再生成 → chore 提交」，chore 不动源文件。
 - `coverage_diff_report.py --update-baseline` 会提前 return；之后必须再跑一次**无参**版本。
 - `Write` 对「已存在但未 Read」的文件会静默不写 → 先 Read 或改完 `wc -l` 复核。

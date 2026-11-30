@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from ... import gamlss
+from ...formula_parser import basis_dimensions_exceeding
 from ...family_capabilities import (
     CAPABILITY_MATRIX_VERSION,
     ProductionFamilyRejectedError,
@@ -545,6 +546,9 @@ MAX_BATCH_FITS = 100
 MAX_ITER = 1000
 MAX_JSON_BODY_BYTES = 1_000_000  # 1 MiB
 MAX_GRPC_MESSAGE_BYTES = 64 * 1024 * 1024  # 64 MiB
+#: Highest ``k=`` (basis dimension) a fit request may ask for; the HTTP tier
+#: enforces the same cap.  See formula_parser.basis_dimensions_exceeding.
+MAX_BASIS_DIMENSION = 30
 
 
 def _from_json(text: str) -> dict[str, Any]:
@@ -576,6 +580,17 @@ def _error_text(exc: Exception) -> str:
                 "type": "method_capability_error",
                 "code": "smooth_terms_unsupported_for_method",
                 "method": "CG",
+                "message": str(exc),
+            }
+        )
+    # Our own request-limit message: structured so a client can act on it, and
+    # safe to echo because the text is ours rather than an internal leak.
+    if isinstance(exc, ValueError) and "basis dimension k exceeds" in str(exc):
+        return _to_json(
+            {
+                "type": "request_limit_error",
+                "code": "basis_dimension_exceeded",
+                "limit": MAX_BASIS_DIMENSION,
                 "message": str(exc),
             }
         )
@@ -833,6 +848,22 @@ def create_service():
             data = _from_json(request.data_json)
             method = str(request.method or "RS").strip() or "RS"
             require_production_family_route(request.family, method, route="service")
+            # Same request-boundary cap as the HTTP tier: an unbounded `k`
+            # turns a small payload into an n x k design matrix.
+            oversized = basis_dimensions_exceeding(
+                [
+                    request.formula,
+                    request.sigma_formula,
+                    getattr(request, "nu_formula", None),
+                    getattr(request, "tau_formula", None),
+                ],
+                MAX_BASIS_DIMENSION,
+            )
+            if oversized:
+                raise ValueError(
+                    "basis dimension k exceeds the service limit "
+                    f"({MAX_BASIS_DIMENSION}): {sorted(oversized)}"
+                )
             kwargs: dict[str, Any] = {
                 "formula": request.formula,
                 "family": request.family,
