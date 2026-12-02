@@ -12,9 +12,9 @@
     "diff_ok": true,
     "provenance": {
       "golden_manifest_sha256": "b4bdaebe5a7a62d687ff42469d6e56ee1297bc5685c4345aec88b956d2700365",
-      "python_surface_sha256": "42e05b6b1b85b560a9e635477766e5e9bf3196da879e4563acf84985c1c43d37",
+      "python_surface_sha256": "c3708f29260e4bcfd80bc9161f35ad17b6b3e1c2b32453ed3684523220f81f32",
       "r_namespace_sha256": "b51a29f54229ba5860387759ddf95f670613e80c1c86ccd16e2ed564bfbe1c2f",
-      "test_suite_sha256": "08caf673f8fb8256f5f411d59d9da9d9ed9fb55358e9a47f0d3e5e90068bd2cb"
+      "test_suite_sha256": "b1c42d536bb1cd397c706a65262acb4bb0de06cac43d5efa08e690d4ad16b2e0"
     },
     "ratchet_ok": true,
     "stats": {
@@ -35,7 +35,7 @@
   "gates": {
     "coverage_regenerable": {
       "command": "python tools/generate_symbol_coverage.py --check",
-      "mode": "diff flags (pass --verify-coverage to run the gate)",
+      "mode": "--check executed",
       "ok": true
     },
     "devcontainer": {
@@ -51,9 +51,9 @@
       "ok": true
     },
     "golden_manifest_gate": {
-      "command": "python tools/golden_manifest_gate.py --check",
-      "label": null,
-      "mode": "--check",
+      "command": "python tools/golden_manifest_gate.py --require-r",
+      "label": "pinned",
+      "mode": "--require-r",
       "ok": true,
       "result": "OK"
     },
@@ -73,7 +73,7 @@
       "command": "python tools/tiered_collection.py --mode collect --strict-skips --json",
       "ok": true,
       "totals": {
-        "collected": 6156,
+        "collected": 6159,
         "errors": 0,
         "failed": 0,
         "skipped": 0,
@@ -81,7 +81,7 @@
       }
     }
   },
-  "generated_at_utc": "2026-11-30T23:59:43Z",
+  "generated_at_utc": "2026-12-02T00:11:17Z",
   "milestone": "M0",
   "notes": "M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.",
   "pinned_expected": {
@@ -125,7 +125,7 @@
   },
   "source": {
     "branch": "main",
-    "commit": "60b5545875f5db38a9636ce50499341a4f20704e",
+    "commit": "b9998bd0eebe58be2b67d4613cff131862d4feb3",
     "dirty": true
   },
   "tolerances": {
