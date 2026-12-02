@@ -58,10 +58,12 @@ jobs:
           )'
           echo "R reference installed from lock: ${R_REF_PKGS[*]}"
       - run: pip install uv
-      - name: Install dependencies (server extras for Group C grpc tests)
+      - name: Install dependencies (server + deep extras for Group C/D)
         run: |
           cd omnilss
-          uv pip install --system -e ".[server,dev]"
+          # Group D 直接测试 DeepGAMLSS；flax/optax 属 [deep] extra，缺了会
+          # ImportError 而不是 skip，所以分组测试必须装齐。
+          uv pip install --system -e ".[server,dev,deep]"
       - name: Run grouped tests in parallel
         env:
           MPLBACKEND: Agg

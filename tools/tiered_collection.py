@@ -293,6 +293,10 @@ def render_report(report: dict) -> str:
         )
         for reason in entry["reasons"]:
             lines.append(f"    - {reason}")
+        if not entry["ok"] and entry.get("log_tail"):
+            # pytest 的失败摘要/收集错误就在尾部；CI 日志需要管理员权限才能
+            # 下载，因此直接把它渲染到门禁输出里，失败时一眼可见。
+            lines.append("    | " + "\n    | ".join(entry["log_tail"][-15:]))
     totals = report["totals"]
     lines.append(
         f"totals: tiers={totals['tiers']} collected={totals['collected']} "
