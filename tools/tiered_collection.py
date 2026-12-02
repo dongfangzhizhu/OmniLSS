@@ -192,6 +192,15 @@ def run_tier(
     runner = runner or subprocess.run
     command = build_command(tier, mode=mode, python=python)
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    # src-layout tiers (omnilss / omnilss-pro / omnilss-r-compat) must be importable
+    # even when the caller only exports the core PYTHONPATH; otherwise the pro
+    # tier fails with ModuleNotFoundError instead of testing the code.
+    src_dir = tier.root / "src"
+    if src_dir.is_dir():
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = (
+            f"{src_dir}{os.pathsep}{existing}" if existing else str(src_dir)
+        )
     try:
         result = runner(
             command,

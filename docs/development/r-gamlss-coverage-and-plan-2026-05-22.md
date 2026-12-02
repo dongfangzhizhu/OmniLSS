@@ -12,7 +12,7 @@ delta is explicit and so that the validation gate, capability registry, and
 documentation stay honest.
 
 Cross-references:
-- Source trees: [`R/gamlss/`](../../R/gamlss/), [`R/gamlss.dist/`](../../R/gamlss.dist/)
+- Source trees: `R/gamlss/`, `R/gamlss.dist/` (vendored locally; gitignored and not part of the published docs)
 - Registry: [`omnilss/src/omnilss/distribution_registry.py`](https://github.com/dongfangzhizhu/OmniLSS/blob/main/omnilss/src/omnilss/distribution_registry.py)
 - Capability matrix: [`docs/development/family-capability-matrix-2026-05-18.json`](family-capability-matrix-2026-05-18.json)
 - R consistency coverage: [`docs/testing/r-consistency-coverage.md`](../testing/r-consistency-coverage.md)

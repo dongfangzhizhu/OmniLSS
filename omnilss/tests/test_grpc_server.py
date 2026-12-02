@@ -1180,7 +1180,7 @@ def test_artifact_replay_rejects_unsupported_producer_version(tmp_path):
     with zipfile.ZipFile(path, "r") as zf:
         meta = json.loads(zf.read("meta.json").decode("utf-8"))
         arrays_payload = zf.read("arrays.npz")
-    meta["omnilss_version"] = "0.5.0"
+    meta["omnilss_version"] = "0.6.0"
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("meta.json", json.dumps(meta))
         zf.writestr("arrays.npz", arrays_payload)

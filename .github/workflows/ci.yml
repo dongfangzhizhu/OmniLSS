@@ -77,9 +77,17 @@ jobs:
           # GitHub 的 job 日志需要管理员权限才能下载；把失败用例写成 annotation，
           # 让公开 API/PR 页面直接显示是哪一条挂了。
           if [ -f /tmp/grouped.log ]; then
-            grep -E '^(FAILED|ERROR) ' /tmp/grouped.log | head -20 | while IFS= read -r line; do
-              echo "::error title=${{ matrix.group.name }} failure::${line}"
-            done
+            failures=$(grep -E '^(FAILED|ERROR) ' /tmp/grouped.log | head -20 || true)
+            if [ -n "$failures" ]; then
+              printf '%s\n' "$failures" | while IFS= read -r line; do
+                echo "::error title=${{ matrix.group.name }} failure::${line}"
+              done
+            else
+              # No FAILED lines usually means a worker crashed or was OOM-killed.
+              tail -40 /tmp/grouped.log | while IFS= read -r line; do
+                echo "::error title=${{ matrix.group.name }} crashed::$line"
+              done
+            fi
           fi
       - name: Fail closed if R-consistency tests were skipped
         if: contains(matrix.group.name, 'R Consistency') && always() && !cancelled()

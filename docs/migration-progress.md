@@ -1389,4 +1389,4 @@
 ---
 
 *本文档由 OmniLSS 项目自动审计生成，最后更新：2026-05-23*  
-*参考：[R/gamlss/NAMESPACE](../R/gamlss/NAMESPACE)、[R/gamlss.dist/NAMESPACE](../R/gamlss.dist/NAMESPACE)*
+*参考：`R/gamlss/NAMESPACE`、`R/gamlss.dist/NAMESPACE`（vendored 本地源码，gitignored）*
