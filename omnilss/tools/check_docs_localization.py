@@ -122,7 +122,9 @@ def required_english_docs(root: Path) -> list[Path]:
             add(candidate)
 
     for ref in _nav_refs(root):
-        if ref.endswith("_cn.md"):
+        # Absolute URLs (e.g. GitHub-hosted CHANGELOG) are valid nav entries;
+        # the regex captures them as ``//host/...`` after the scheme colon.
+        if ref.endswith("_cn.md") or ref.startswith("//"):
             continue
         target = _resolve_nav_target(root, ref)
         if target is not None:
@@ -147,7 +149,7 @@ def _validate_mkdocs_default_nav(root: Path) -> list[str]:
                 f"at mkdocs.yml:{line_no}: {match}; link from the English page instead"
             )
         for ref in _NAV_REF_PATTERN.findall(line):
-            if ref.endswith("_cn.md"):
+            if ref.endswith("_cn.md") or ref.startswith("//"):
                 continue
             if _resolve_nav_target(root, ref) is None:
                 errors.append(

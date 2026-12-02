@@ -17,7 +17,7 @@ from ._version import PACKAGE_VERSION
 # Package versions identify the runtime that produced an artifact.  They are
 # intentionally independent from the design and artifact schema versions below.
 OMNILSS_MODEL_VERSION = PACKAGE_VERSION
-SUPPORTED_PACKAGE_SERIES: tuple[tuple[int, int], ...] = ((0, 3), (0, 4))
+SUPPORTED_PACKAGE_SERIES: tuple[tuple[int, int], ...] = ((0, 3), (0, 4), (0, 5))
 ARTIFACT_VALIDATION_REPORT_VERSION = 1
 SUPPORTED_DESIGN_SCHEMA_VERSIONS = (2,)
 SUPPORTED_ARTIFACT_SCHEMA_VERSIONS = (2,)

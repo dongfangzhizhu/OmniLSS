@@ -68,5 +68,7 @@ jobs:
     - name: Check links
       uses: lycheeverse/lychee-action@v1
       with:
-        args: --verbose --no-progress 'site/**/*.html'
+        # 只校验站内链接与锚点；外链（badge/CRAN/GitHub）在 CI 网络下天然不稳定，
+        # 不适合作为发布门禁。站内断链由 mkdocs build --strict 与 --offline 双重覆盖。
+        args: --verbose --no-progress --offline 'site/**/*.html'
         fail: true

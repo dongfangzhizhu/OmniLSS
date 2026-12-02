@@ -8,7 +8,7 @@
 
 ## 样板一：非寿险精算定价、再保尾部测算与车联网混合费率
 
-脚本路径：[`examples/showcase_actuarial_pricing.py`](../../examples/showcase_actuarial_pricing.py)
+脚本路径：[`examples/showcase_actuarial_pricing.py`](https://github.com/dongfangzhizhu/OmniLSS/blob/main/examples/showcase_actuarial_pricing.py)
 
 ```bash
 python examples/showcase_actuarial_pricing.py
@@ -36,7 +36,7 @@ python examples/showcase_actuarial_pricing.py
 
 ## 样板二：儿科生长发育曲线（`BCT`/`BCPE`）与多风场新能源面板预测
 
-脚本路径：[`examples/showcase_growth_and_energy.py`](../../examples/showcase_growth_and_energy.py)
+脚本路径：[`examples/showcase_growth_and_energy.py`](https://github.com/dongfangzhizhu/OmniLSS/blob/main/examples/showcase_growth_and_energy.py)
 
 ```bash
 python examples/showcase_growth_and_energy.py

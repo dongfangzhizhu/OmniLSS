@@ -1,10 +1,10 @@
 site_name: OmniLSS Documentation
 site_description: High-Performance GAMLSS in Python using JAX
 site_author: OmniLSS Team
-site_url: https://omnilss.github.io/omnilss/
+site_url: https://dongfangzhizhu.github.io/OmniLSS/
 
-repo_name: omnilss/omnilss
-repo_url: https://github.com/omnilss/omnilss
+repo_name: dongfangzhizhu/OmniLSS
+repo_url: https://github.com/dongfangzhizhu/OmniLSS
 edit_uri: edit/main/docs/
 
 theme:
@@ -66,7 +66,6 @@ markdown_extensions:
   - md_in_html
 
 extra_javascript:
-  - https://polyfill.io/v3/polyfill.min.js?features=es6
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
 
 nav:
@@ -99,9 +98,9 @@ nav:
   - Development:
       - Offline Development Bootstrap: development/offline-dev-bootstrap-2026-05-17.md
       - R Environment Setup: development/r-environment-setup.md
-      - Contributing: ../CONTRIBUTING.md
-      - Code of Conduct: ../CODE_OF_CONDUCT.md
-      - Changelog: ../CHANGELOG.md
+      - Contributing: https://github.com/dongfangzhizhu/OmniLSS/blob/main/CONTRIBUTING.md
+      - Code of Conduct: https://github.com/dongfangzhizhu/OmniLSS/blob/main/CODE_OF_CONDUCT.md
+      - Changelog: https://github.com/dongfangzhizhu/OmniLSS/blob/main/CHANGELOG.md
   - Architecture:
       - Core/Pro Boundary: architecture/core-pro-boundary.md
       - 30-Day Feature Freeze: architecture/30-day-feature-freeze.md

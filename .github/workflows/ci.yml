@@ -71,6 +71,16 @@ jobs:
           set -o pipefail
           cd omnilss
           python -m pytest -n auto ${{ matrix.group.pattern }} -v -rs --cov=omnilss --cov-report=xml --cov-report=term 2>&1 | tee /tmp/grouped.log
+      - name: Surface failing tests as annotations
+        if: failure()
+        run: |
+          # GitHub 的 job 日志需要管理员权限才能下载；把失败用例写成 annotation，
+          # 让公开 API/PR 页面直接显示是哪一条挂了。
+          if [ -f /tmp/grouped.log ]; then
+            grep -E '^(FAILED|ERROR) ' /tmp/grouped.log | head -20 | while IFS= read -r line; do
+              echo "::error title=${{ matrix.group.name }} failure::${line}"
+            done
+          fi
       - name: Fail closed if R-consistency tests were skipped
         if: contains(matrix.group.name, 'R Consistency') && always() && !cancelled()
         run: |
@@ -165,7 +175,10 @@ jobs:
       - name: Install dependencies (main + server/grpc extras)
         run: |
           cd omnilss
-          uv pip install --system -e ".[server,dev]" optax
+          # 收集门禁用 --strict-skips：凡是被 importorskip 静默跳过的模块都会失败，
+          # 因此这里必须安装完整可选依赖（deep/bayes/sklearn/scoring/plot），
+          # 否则新加的 WP-1.3/WP-2.x 属性测试会在 collection 阶段被跳过。
+          uv pip install --system -e ".[server,dev,deep,bayes,sklearn,scoring,serialization,plot]" optax
       - name: Tiered collection gate (all self-owned tiers)
         env:
           MPLBACKEND: Agg

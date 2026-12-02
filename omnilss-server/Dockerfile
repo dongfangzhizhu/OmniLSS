@@ -6,7 +6,7 @@ FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f44
 WORKDIR /app
 
 # Build context is the repository root, not omnilss-server/: the image must
-# install this checkout's GPL core, not a published omnilss==0.4.0 which does
+# install this checkout's GPL core, not a PyPI omnilss build which does
 # not exist on PyPI.  requirements.txt keeps its exact pins; the core pin is
 # replaced by the local source tree at build time.
 COPY omnilss/ ./omnilss/

@@ -2,10 +2,10 @@
 # Verified by an actual docker build on 2026-12-01.  There is no uv.lock in
 # this repository, so the image build is the pin authority, not a lock file.
 # `omnilss` stays pinned here for the supply-chain gate; the Dockerfile strips
-# that line and installs the local core source instead (0.4.0 is not on PyPI).
+# that line and installs the local core source instead (the pin is a supply-chain placeholder).
 fastapi==0.115.12
 uvicorn==0.35.0
-omnilss==0.4.0
+omnilss==0.5.0
 grpcio==1.80.0
 # grpcio-tools 1.80.0 requires protobuf>=6.31.1,<7; 5.29.4 was unresolvable.
 protobuf==6.33.6

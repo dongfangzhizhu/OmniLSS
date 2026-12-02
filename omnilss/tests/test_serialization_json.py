@@ -228,7 +228,7 @@ def test_artifact_schema_policy_is_public() -> None:
     assert policy["type"] == "artifact_schema_policy"
     assert policy["current_package_version"] == PACKAGE_VERSION
     assert policy["omnilss_model_version"] == PACKAGE_VERSION
-    assert policy["supported_package_series"] == ["0.3.x", "0.4.x"]
+    assert policy["supported_package_series"] == ["0.3.x", "0.4.x", "0.5.x"]
     assert policy["current_design_schema_version"] == 2
     assert policy["supported_artifact_schema_versions"] == [2]
 
@@ -405,6 +405,9 @@ def test_load_model_json_rejects_future_artifact_schema(tmp_path):
         "0.4.99",
         "0.4.0-rc.1+build.7",
         "0.4.0-a+build",
+        "0.5.0",
+        "0.5.99",
+        "0.5.0-rc.1+build.7",
     ],
 )
 def test_artifact_accepts_supported_producer_series(tmp_path, producer_version):
@@ -435,7 +438,7 @@ def test_artifact_accepts_supported_producer_series(tmp_path, producer_version):
         ("0.4.1٢", "invalid_version", "must be a semantic version"),
         ("0.4.0-alpha.1٢", "invalid_version", "must be a semantic version"),
         ("0.2.9", "unsupported_version", "supported series"),
-        ("0.5.0", "unsupported_version", "supported series"),
+        ("0.6.0", "unsupported_version", "supported series"),
         ("1.0.0", "unsupported_version", "supported series"),
     ],
 )

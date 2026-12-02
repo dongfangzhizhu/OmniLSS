@@ -2,7 +2,7 @@
 
 [English version](model-artifact-schema.md)
 
-本文描述[六个月执行计划](../development/six-month-execution-plan-2026-05-17_cn.md)中第 1/2 周可信 Core 工作引入的面向生产的 JSON 模型 artifact 边界。
+本文描述六个月执行计划中第 1/2 周可信 Core 工作引入的面向生产的 JSON 模型 artifact 边界。
 
 ## Artifact 布局
 
@@ -28,7 +28,7 @@ save_model(trusted_model, "model.omnilss")
 
 `meta.json` 应包含：
 
-- `omnilss_version` 是生产该工件的包版本。新工件记录 `0.4.0`；当前 runtime 明确接受 `0.3.x` 和 `0.4.x` producer series。
+- `omnilss_version` 是生产该工件的包版本。新工件记录 `0.5.0`；当前 runtime 明确接受 `0.3.x`、`0.4.x` 和 `0.5.x` producer series。
 - `parameters`，列出 `mu`、`sigma` 等模型参数。
 - `design_matrix_schema.version == 2` 和 `design_matrix_schema.artifact_version == 2`。
 - `design_matrix_schema.parameters.<parameter>` 条目，包含公式、term 顺序、截距状态、列数、factor levels、数值变换 AST metadata，以及必要的 smooth basis metadata。
@@ -105,7 +105,7 @@ PYTHONPATH=src python tools/validate_model_artifact.py model.omnilss --fail-on-w
 
 ```json
 {
-  "omnilss_version": "0.4.0",
+  "omnilss_version": "0.5.0",
   "parameters": ["mu"],
   "design_matrix_schema": {
     "version": 2,

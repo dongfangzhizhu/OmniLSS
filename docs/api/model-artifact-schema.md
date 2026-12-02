@@ -2,7 +2,7 @@
 
 [中文版本](model-artifact-schema_cn.md)
 
-This document describes the production-facing JSON model artifact boundary introduced for the Week 1/Week 2 trustworthy-core work in the [six-month execution plan](../development/six-month-execution-plan-2026-05-17.md).
+This document describes the production-facing JSON model artifact boundary introduced for the Week 1/Week 2 trustworthy-core work in the six-month execution plan.
 
 ## Artifact Layout
 
@@ -28,7 +28,7 @@ save_model(trusted_model, "model.omnilss")
 
 `meta.json` should include:
 
-- `omnilss_version`, the producer package version. New artifacts record `0.4.0`; this runtime accepts the explicitly supported `0.3.x` and `0.4.x` producer series.
+- `omnilss_version`, the producer package version. New artifacts record `0.5.0`; this runtime accepts the explicitly supported `0.3.x`, `0.4.x` and `0.5.x` producer series.
 - `parameters`, listing model parameters such as `mu` and `sigma`.
 - `design_matrix_schema.version == 2` and `design_matrix_schema.artifact_version == 2`.
 - `design_matrix_schema.parameters.<parameter>` entries with formula, term order, intercept state, column count, factor levels, numeric transform AST metadata, and smooth basis metadata where required.
@@ -105,7 +105,7 @@ The following abbreviated `meta.json` fragment shows the minimum schema fields a
 
 ```json
 {
-  "omnilss_version": "0.4.0",
+  "omnilss_version": "0.5.0",
   "parameters": ["mu"],
   "design_matrix_schema": {
     "version": 2,

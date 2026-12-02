@@ -44,7 +44,7 @@ Python/JAX 实现；数值对齐声明仅限上述已验证范围，非全库 bl
 
 1. **开源社区版（`omnilss`，GPL-3.0）**：
    - R 风格统一 Formula DSL、`OmniLSSRegressor`（scikit-learn 契约）、146 族分布与 22 连接函数（具体 R 一致性证据等级以 `docs/development/r-symbol-coverage.json` 为准）、经典诊断图组、单机 `fit_panel_gamlss`、`WideDeepGAMLSS`、`sample_posterior(backend="jax_hmc")` 与 NumPyro/BlackJAX 桥接；
-   - **垂直样板与学术推广**：以 [examples/showcase_actuarial_pricing.py](../../examples/showcase_actuarial_pricing.py)（精算频率-严重度与尾部 VaR/ES 测算）、[examples/showcase_growth_and_energy.py](../../examples/showcase_growth_and_energy.py)（儿科 `BCT`/`BCPE` 生长曲线与多风场新能源面板概率预测）及 [paper/paper.md](../../paper/paper.md)（JOSS 投稿手稿）作为开源生态与学术引用入口。
+   - **垂直样板与学术推广**：以 [examples/showcase_actuarial_pricing.py](https://github.com/dongfangzhizhu/OmniLSS/blob/main/examples/showcase_actuarial_pricing.py)（精算频率-严重度与尾部 VaR/ES 测算）、[examples/showcase_growth_and_energy.py](https://github.com/dongfangzhizhu/OmniLSS/blob/main/examples/showcase_growth_and_energy.py)（儿科 `BCT`/`BCPE` 生长曲线与多风场新能源面板概率预测）及 [paper/paper.md](https://github.com/dongfangzhizhu/OmniLSS/blob/main/paper/paper.md)（JOSS 投稿手稿）作为开源生态与学术引用入口。
 2. **商业企业层（`omnilss-pro` / 企业服务）**：
    - 严格位于 GPL 进程边界之外（通过 gRPC 契约调用）：多节点/多 GPU 异步作业调度与 SLA 配额管理、AutoML 大规模候选分布族并发筛选与 Bootstrap 置信区间编排、精算偿付能力/风电光伏场站级实时分位数 API 托管以及行业定制顾问服务。
 

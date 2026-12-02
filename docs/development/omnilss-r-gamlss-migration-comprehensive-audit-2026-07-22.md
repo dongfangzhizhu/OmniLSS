@@ -94,7 +94,7 @@ OmniLSS 已经形成了可观的 Python/JAX API、分布注册表、RS/CG/Mixed/
 
 - [`docs/migration-progress.md`](../migration-progress.md) 将大量入口记为已实现，并给出约 63% 的综合完成率。
 - [`docs/development/r-gamlss-coverage-and-plan-2026-05-22.md`](r-gamlss-coverage-and-plan-2026-05-22.md) 已正确指出兼容别名、泛化 p/q/r 占位和注册表不能当作统计迁移，并采用更保守规则。
-- 运行时 [`family_capabilities.py`](../../omnilss/src/omnilss/family_capabilities.py) 当前只把 `NO` 标为 `implemented`；其他 141 个已注册族均为 `experimental`、`compat_alias` 或 `placeholder`。
+- 运行时 [`family_capabilities.py`](https://github.com/dongfangzhizhu/OmniLSS/blob/main/omnilss/src/omnilss/family_capabilities.py) 当前只把 `NO` 标为 `implemented`；其他 141 个已注册族均为 `experimental`、`compat_alias` 或 `placeholder`。
 
 因此，后续仪表盘至少应同时展示下列四个数，而不能只展示一个“完成率”：
 
@@ -273,7 +273,7 @@ max_abs = 69.21, max_rel = 1.072
 
 ### 5.2 当前不足
 
-1. [`test_audit_gamlss_migration.py`](../../omnilss/tests/test_audit_gamlss_migration.py) 仅断言 audit payload 的行数和 shape，不能证明数学实现、R parity 或 API 完整性。
+1. [`test_audit_gamlss_migration.py`](https://github.com/dongfangzhizhu/OmniLSS/blob/main/omnilss/tests/test_audit_gamlss_migration.py) 仅断言 audit payload 的行数和 shape，不能证明数学实现、R parity 或 API 完整性。
 2. [`docs/testing/r-consistency-coverage.md`](../testing/r-consistency-coverage.md) 只列出少量 d/p/q 族，而 capability matrix 列出 31 个 R evidence 族；文档、测试和矩阵没有单一生成源。
 3. `comprehensive_r_consistency_test.py` 使用手写 `DPQR_DISTRIBUTIONS`、`FIT_DISTRIBUTIONS`、`SMOOTHERS`，没有从 capability/evidence 生成；它还曾把无 R 的 Python-only 路径标为 `success=True`。这对 smoke 有用，但不可用于 R 一致性成功结论。
 4. 基准仅比较 `d/p/q`，未对 `r` 做带种子分布性质、支持域、矩/分位数或统计检验验证。

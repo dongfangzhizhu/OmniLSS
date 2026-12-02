@@ -78,7 +78,13 @@ def test_docs_and_mkdocs_navigation_links_exist() -> None:
     nav_section = text.split("nav:", 1)[1]
     targets = re.findall(r":\s+([^\s]+\.md)\s*$", nav_section, flags=re.MULTILINE)
     assert len(targets) >= 20
-    missing = [rel for rel in targets if not (_REPO_ROOT / "docs" / rel).is_file()]
+    # Absolute URLs (e.g. CHANGELOG/CONTRIBUTING hosted on GitHub) are valid
+    # mkdocs nav entries and must not be resolved under docs/.
+    missing = [
+        rel
+        for rel in targets
+        if "://" not in rel and not (_REPO_ROOT / "docs" / rel).is_file()
+    ]
     assert not missing, f"Broken mkdocs nav paths: {missing}"
 
 

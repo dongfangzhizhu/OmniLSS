@@ -10,7 +10,7 @@ panel, Wide & Deep, and Bayesian engines (Phase 2).
 
 ## Showcase 1: Non-Life Insurance Pricing, Reinsurance Tail Risk & Telematics
 
-Script: [`examples/showcase_actuarial_pricing.py`](../../examples/showcase_actuarial_pricing.py)
+Script: [`examples/showcase_actuarial_pricing.py`](https://github.com/dongfangzhizhu/OmniLSS/blob/main/examples/showcase_actuarial_pricing.py)
 
 ```bash
 python examples/showcase_actuarial_pricing.py
@@ -44,7 +44,7 @@ python examples/showcase_actuarial_pricing.py
 
 ## Showcase 2: Pediatric Growth Curves (`BCT`/`BCPE`) & Multi-Site Energy Panels
 
-Script: [`examples/showcase_growth_and_energy.py`](../../examples/showcase_growth_and_energy.py)
+Script: [`examples/showcase_growth_and_energy.py`](https://github.com/dongfangzhizhu/OmniLSS/blob/main/examples/showcase_growth_and_energy.py)
 
 ```bash
 python examples/showcase_growth_and_energy.py

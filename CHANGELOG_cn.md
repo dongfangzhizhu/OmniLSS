@@ -4,7 +4,7 @@
 
 > 当前中文页提供与英文原文同步的 Phase 0 / Phase 1 变更摘要；完整历史细节以 [CHANGELOG.md](CHANGELOG.md) 为准。
 
-## [Unreleased] - 2026-11-27（Phase 0 与 Phase 1 WP-1.1 ~ WP-1.4 完成）
+## [0.5.0] - 2026-12-02（Phase 0/1/2 与 Stage 3B 发布基线）
 
 ### 新增（Added）
 - **Phase 1 用户 API、诊断包、扩展协议与基准发布（`WP-1.1` ~ `WP-1.4`）**：

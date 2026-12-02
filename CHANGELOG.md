@@ -7,7 +7,11 @@ All notable changes to Omni GAMLSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-11-27 (Phase 0 & Phase 1 WP-1.1..WP-1.4 Complete)
+## [0.5.0] - 2026-12-02 (Phase 0-2 + Stage 3B release baseline)
+
+> First unified release baseline: core `0.5.0`, `omnilss-pro` and `omnilss-r-compat`
+> share the same version; M0-M4 gates plus Stage-3B service hardening are included.
+> The GPL core stays copyleft and Pro reaches it only over gRPC (route C).
 
 ### Added
 - **Phase 1 User-Facing API, Diagnostics, Extensions & Benchmark (`WP-1.1` ~ `WP-1.4`)**:
