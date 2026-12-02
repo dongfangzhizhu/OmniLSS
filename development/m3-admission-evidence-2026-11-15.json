@@ -1,0 +1,1649 @@
+{
+  "counts": {
+    "admitted": 22,
+    "blocked": 0,
+    "eligible_not_admitted": 0,
+    "promoted_families": 22,
+    "soft_flagged": 7
+  },
+  "families": [
+    {
+      "admission_actions": [],
+      "family": "BE",
+      "golden_case": "be_y_x_seed_20260811",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "BEINF",
+      "golden_case": "beinf_y_x_seed_20261122",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "BI",
+      "golden_case": "bi_y_x_seed_20260809",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "EXP",
+      "golden_case": "exp_y_x_seed_20261117",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "GA",
+      "golden_case": "ga_y_x_seed_20260525",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "GEOM",
+      "golden_case": "geom_y_x_seed_20261118",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "GU",
+      "golden_case": "gu_y_x_seed_20260813",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "flat_ridge",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [
+          "MIXED"
+        ],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "IG",
+      "golden_case": "ig_y_x_seed_20260522",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "IGAMMA",
+      "golden_case": "igamma_y_x_seed_20261119",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "flat_ridge",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [
+          "MIXED"
+        ],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "LO",
+      "golden_case": "lo_y_x_seed_20261121",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "LOGNO",
+      "golden_case": "logno_y_x_seed_20261116",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "LOGNO2",
+      "golden_case": "logno2_y_x_seed_20261128",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "NBI",
+      "golden_case": "nbi_y_x_seed_20260810",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "flat_ridge",
+          "MIXED": "flat_ridge",
+          "RS": "flat_ridge"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [
+          "CG",
+          "MIXED",
+          "RS"
+        ],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "NBII",
+      "golden_case": "nbii_y_x_seed_20261121",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "r_error",
+          "MIXED": "flat_ridge",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [
+          "MIXED"
+        ],
+        "r_side_route_errors": [
+          "CG"
+        ]
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "NET",
+      "golden_case": "net_y_x_seed_20261127",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "NO",
+      "golden_case": "no_y_x_seed_20260524",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "NO2",
+      "golden_case": "no2_y_x_seed_20261120",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "PE",
+      "golden_case": "pe_y_x_seed_20261123",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "flat_ridge",
+          "MIXED": "flat_ridge",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [
+          "CG",
+          "MIXED"
+        ],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "PO",
+      "golden_case": "po_y_x_seed_20260523",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "RG",
+      "golden_case": "rg_y_x_seed_20261122",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "flat_ridge",
+          "MIXED": "flat_ridge",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [
+          "CG",
+          "MIXED"
+        ],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "WEI",
+      "golden_case": "wei_y_x_seed_20261115",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "flat_ridge",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [
+          "MIXED"
+        ],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    },
+    {
+      "admission_actions": [],
+      "family": "ZAGA",
+      "golden_case": "zaga_y_x_seed_20260812",
+      "hard_gates": {
+        "deriv_gate_pass": true,
+        "dpqr_gate_pass": true,
+        "fit_gate_pass": true,
+        "golden_fit_fixture": true,
+        "live_converged": true,
+        "live_json_roundtrip": true,
+        "live_newdata_predictions": true,
+        "no_route_mismatch": true,
+        "r_consistency_validated": true
+      },
+      "measured": {
+        "gates": {
+          "deriv": "pass",
+          "dpqr": "pass",
+          "rsdev": "pass"
+        },
+        "golden_has_newdata": true,
+        "golden_has_predicted": true,
+        "layered_codes": {
+          "CG": "pass",
+          "MIXED": "pass",
+          "RS": "pass"
+        },
+        "live_predictions_ok": true,
+        "live_roundtrip_ok": true
+      },
+      "missing_gates": [],
+      "registered": {
+        "prediction": true,
+        "production_safe": true,
+        "r_consistency": true,
+        "rs_fit": true
+      },
+      "soft_flags": {
+        "flat_ridge_cells": [],
+        "r_side_route_errors": []
+      },
+      "status": "admitted"
+    }
+  ],
+  "gate_definition": {
+    "as_of": "2026-11-15",
+    "decision": "D2.240",
+    "hard_gates": [
+      "deriv_gate_pass",
+      "dpqr_gate_pass",
+      "fit_gate_pass",
+      "r_consistency_validated",
+      "golden_fit_fixture",
+      "live_newdata_predictions",
+      "live_json_roundtrip",
+      "live_converged",
+      "no_route_mismatch"
+    ],
+    "policy": "Hard gates come from committed artifacts (three parity gates, golden fit fixture, M2 live predictions / round-trip / convergence, layered route parity). Soft flags are recorded, not blocking: flat_ridge means both routes reached the same likelihood with a weakly identified parameter, and an r-side route error is R's own failure. Admission itself is a separate registry change; this artifact only inventories evidence.",
+    "soft_flags": [
+      "flat_ridge_cells",
+      "r_side_route_errors"
+    ]
+  },
+  "milestone": "M3",
+  "registry_audit": {
+    "sets": {
+      "_CG_FIT_EVIDENCE": {
+        "declared": [
+          {
+            "backed": true,
+            "family": "BE",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "BEINF",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "BI",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "EXP",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "GA",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "GEOM",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "GU",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "IG",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "IGAMMA",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "LO",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO2",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "NET",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "NO",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "NO2",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "PO",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "WEI",
+            "requirement": "cg_fit"
+          },
+          {
+            "backed": true,
+            "family": "ZAGA",
+            "requirement": "cg_fit"
+          }
+        ],
+        "requirement": "cg_fit"
+      },
+      "_PREDICTION_EVIDENCE": {
+        "declared": [
+          {
+            "backed": true,
+            "family": "BE",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "BEINF",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "BI",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "EXP",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "GA",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "GEOM",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "GU",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "IG",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "IGAMMA",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "LO",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO2",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "NBI",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "NBII",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "NET",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "NO",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "NO2",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "PE",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "PO",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "RG",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "WEI",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "ZAGA",
+            "requirement": "prediction"
+          },
+          {
+            "backed": true,
+            "family": "ZIP",
+            "requirement": "prediction"
+          }
+        ],
+        "requirement": "prediction"
+      },
+      "_PRODUCTION_SAFE": {
+        "declared": [
+          {
+            "backed": true,
+            "family": "BE",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "BEINF",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "BI",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "EXP",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "GA",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "GEOM",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "GU",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "IG",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "IGAMMA",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "LO",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO2",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "NBI",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "NBII",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "NET",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "NO",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "NO2",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "PE",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "PO",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "RG",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "WEI",
+            "requirement": "production_safe"
+          },
+          {
+            "backed": true,
+            "family": "ZAGA",
+            "requirement": "production_safe"
+          }
+        ],
+        "requirement": "production_safe"
+      },
+      "_RS_FIT_EVIDENCE": {
+        "declared": [
+          {
+            "backed": true,
+            "family": "BE",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "BEINF",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "BI",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "EXP",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "GA",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "GEOM",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "GU",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "IG",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "IGAMMA",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "LO",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO2",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "NBI",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "NBII",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "NET",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "NO",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "NO2",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "PE",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "PO",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "RG",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "WEI",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "ZAGA",
+            "requirement": "rs_fit"
+          },
+          {
+            "backed": true,
+            "family": "ZIP",
+            "requirement": "rs_fit"
+          }
+        ],
+        "requirement": "rs_fit"
+      },
+      "_SAMPLING_EVIDENCE": {
+        "declared": [
+          {
+            "backed": true,
+            "family": "BE",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "BEINF",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "BI",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "EXP",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "GA",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "GEOM",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "GU",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "IG",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "IGAMMA",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "LO",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "LOGNO2",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "NBI",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "NBII",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "NET",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "NO",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "NO2",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "PE",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "PO",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "RG",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "WEI",
+            "requirement": "sampling"
+          },
+          {
+            "backed": true,
+            "family": "ZAGA",
+            "requirement": "sampling"
+          }
+        ],
+        "requirement": "sampling"
+      },
+      "_SMOOTH_TERMS_EVIDENCE": {
+        "declared": [
+          {
+            "backed": true,
+            "family": "GA",
+            "requirement": "smooth_terms"
+          },
+          {
+            "backed": true,
+            "family": "NO",
+            "requirement": "smooth_terms"
+          }
+        ],
+        "requirement": "smooth_terms"
+      }
+    },
+    "violations": []
+  },
+  "schema_version": 1,
+  "scope": "production_safe admission evidence for the frozen promoted families",
+  "sources": {
+    "capability_sets": "omnilss/src/omnilss/family_capabilities.py",
+    "frozen_families": "docs/development/highfreq-families-frozen.json",
+    "layered_parity": "docs/development/layered-parity-2026-11-15.json",
+    "m2_assessment": "docs/development/m2-assessment-2026-11-15.json",
+    "parity_scan": "docs/development/rs-parity-scan-2026-11-15.json"
+  },
+  "summary": {
+    "admitted": [
+      "BE",
+      "BEINF",
+      "BI",
+      "EXP",
+      "GA",
+      "GEOM",
+      "GU",
+      "IG",
+      "IGAMMA",
+      "LO",
+      "LOGNO",
+      "LOGNO2",
+      "NBI",
+      "NBII",
+      "NET",
+      "NO",
+      "NO2",
+      "PE",
+      "PO",
+      "RG",
+      "WEI",
+      "ZAGA"
+    ],
+    "blocked": [],
+    "eligible_not_admitted": []
+  },
+  "target_version": "0.9.0",
+  "verdict": {
+    "admission_inventory_complete": true,
+    "admitted_subset_of_eligible": true,
+    "notes": "This is an inventory, not an admission decision. Of 22 promoted families: 22 admitted, 0 eligible but unregistered, 0 blocked. Soft flags (flat_ridge / r_side_route_error) are carried in the family rows and must travel with any admission record. M3 also requires P3-1/P3-2/P3-3, which this artifact does not cover.",
+    "registry_claims_backed": true
+  }
+}

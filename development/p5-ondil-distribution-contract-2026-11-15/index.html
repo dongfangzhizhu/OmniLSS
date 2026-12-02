@@ -1,0 +1,3044 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-Performance GAMLSS in Python using JAX">
+      
+      
+        <meta name="author" content="OmniLSS Team">
+      
+      
+        <link rel="canonical" href="https://dongfangzhizhu.github.io/OmniLSS/development/p5-ondil-distribution-contract-2026-11-15/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>P5-1：OmniLSS ↔ ondil 分布契约（v0.1，文档阶段） - OmniLSS Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#p5-1omnilss-ondil-v01" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="OmniLSS Documentation" class="md-header__button md-logo" aria-label="OmniLSS Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OmniLSS Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              P5-1：OmniLSS ↔ ondil 分布契约（v0.1，文档阶段）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/dongfangzhizhu/OmniLSS" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dongfangzhizhu/OmniLSS
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../tutorials/quickstart/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../api/user-api/" class="md-tabs__link">
+          
+  
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../benchmarks/wp14-r-vs-omnilss-benchmark/" class="md-tabs__link">
+          
+  
+  
+  Validation and Testing
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../offline-dev-bootstrap-2026-05-17/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../architecture/core-pro-boundary/" class="md-tabs__link">
+          
+  
+  
+  Architecture
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../maintenance/code-audit-2026-05-15/" class="md-tabs__link">
+          
+  
+  
+  Maintenance and Notes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../legal/license-audit-phase0/" class="md-tabs__link">
+          
+  
+  
+  Legal
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="OmniLSS Documentation" class="md-nav__button md-logo" aria-label="OmniLSS Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OmniLSS Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dongfangzhizhu/OmniLSS
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-families/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distribution Families & Capability Gates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-fitting-algorithms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fitting Algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-smoothers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Smoothers & Random Effects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-prediction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prediction & Serialization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-model-selection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Selection & Diagnostics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-custom-extensions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Distributions & Smoothers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-industry-showcases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Industry Showcases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-r-consistency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Consistency & Golden Artifacts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tutorial-grpc-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC & HTTP Serving
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/user-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/algorithms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/grpc-boundary-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC Boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/serving-runtime-prototype/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving Runtime Prototype
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/monitoring-runtime-prototype/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring Runtime Prototype
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Testing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation and Testing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks/wp14-r-vs-omnilss-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WP-1.4 R vs OmniLSS Benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks/wp21-panel-scale-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WP-2.1 10K Panel Scale Benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../validation/cg-algorithm-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CG Algorithm Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reports/hessian_audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hessian Audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/test-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/r-consistency-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Consistency Coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../offline-dev-bootstrap-2026-05-17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline Development Bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../r-environment-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Environment Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CODE_OF_CONDUCT.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code of Conduct
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/core-pro-boundary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core/Pro Boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/30-day-feature-freeze/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    30-Day Feature Freeze
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-001-distribution-protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 001 Distribution Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-002-optimizer-interface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 002 Optimizer Interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-003-formula-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 003 Formula System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-004-parameter-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 004 Parameter System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-005-jax-functional-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 005 JAX Functional Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-006-device-aware-method-selection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 006 Device-Aware Method Selection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintenance and Notes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Maintenance and Notes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintenance/code-audit-2026-05-15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code Audit (2026-05-15)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../maintenance/30-day-refactor-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    30-Day Refactor Status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../positioning-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Positioning Phase 0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notes/family-math-derivations-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Family Math Derivations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notes/note-01-differentiable-rs-jax/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differentiable RS JAX
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notes/note-02-numerical-stability-distributional-regression/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical Stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notes/note-03-differentiable-distribution-runtime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differentiable Runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notes/phase1-blog-series/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 Blog Series
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../notes/phase1-paper-draft-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 Paper Outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Legal
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Legal
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../legal/license-audit-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License Audit Phase 0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../legal/license-firewall-phase1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License Firewall Phase 1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 两侧现状（事实）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-theta-params" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 数据模型：theta ↔ params
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 字段映射表
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 链接函数：方向陷阱（本契约最容易写错的地方）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 密度与分布函数约定
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 导数约定（最需要修的一处）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 初始化
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 随机数与可复现性
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 支持集与约束
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 已知缺陷清单（两侧，均已定位）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-p5-1b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 适配层设计草案（P5-1b，本次不实现）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-golden-p5-1c" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. 流式 golden 契约（P5-1c，本次只定义）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. 验收拆分
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. 未决问题（需要拍板）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="p5-1omnilss-ondil-v01">P5-1：OmniLSS ↔ ondil 分布契约（v0.1，文档阶段）</h1>
+<blockquote>
+<p>状态：<strong>契约草案，已核对两侧源码</strong>（D2.269）。本文只定义契约与差异，不含适配层实现。
+后续：P5-1b 适配层 + 一致性扫描工件，P5-1c 独立流式 golden。
+轨道说明：ondil 是<strong>在线层参考实现</strong>，只作设计 oracle，不改变 R 优先级；L1 的 R golden
+只证明 kernel，不证明在线 estimator —— 流式部分的验收必须独立。</p>
+</blockquote>
+<h2 id="1">1. 两侧现状（事实）</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>OmniLSS</th>
+<th>ondil（<code>ondil/</code>，vendored）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>分发形态</td>
+<td>146 个 <code>FamilyDefinition</code>，dict 参数 + R 风格 <code>d/p/q/r</code></td>
+<td>22+ 个 <code>Distribution</code> 子类，<code>theta</code> 矩阵 + 方法</td>
+</tr>
+<tr>
+<td>契约入口</td>
+<td><code>omnilss/core/distributions/protocol.py:25</code>（<code>DistributionProtocol</code>）</td>
+<td><code>ondil/src/ondil/base/distribution.py:16</code>（<code>Distribution</code> ABC）</td>
+</tr>
+<tr>
+<td>适配现状</td>
+<td><code>core/distributions/adapters.py:86</code>（<code>FamilyDistributionAdapter</code>，迁移桥）</td>
+<td>各分布直接继承 ABC / <code>ScipyMixin</code></td>
+</tr>
+<tr>
+<td>参数表达</td>
+<td><code>Mapping[str, ArrayLike]</code>，按名字、可广播</td>
+<td><code>theta: (n_rows, n_params)</code>，按列序</td>
+</tr>
+<tr>
+<td>约束/链接</td>
+<td><code>Constraint</code>（validate/project）+ <code>Link</code>（transform/inverse/derivative）</td>
+<td><code>parameter_support</code>/ <code>link_support</code> 元组 + <code>LinkFunction</code> 五方法</td>
+</tr>
+<tr>
+<td>导数</td>
+<td><code>score()</code> / <code>hessian()</code> 返回嵌套 dict</td>
+<td><code>dl1_dp1</code> / <code>dl2_dp2</code> / <code>dl2_dpp</code> 按参数下标</td>
+</tr>
+<tr>
+<td>在线估计</td>
+<td>无</td>
+<td><code>partial_fit</code> / <code>update</code> / forget factor（<code>base/estimator.py:34</code>）</td>
+</tr>
+<tr>
+<td><strong>可导入性</strong></td>
+<td>是</td>
+<td><strong>否</strong>：<code>ondil/pyproject.toml:39</code> 硬依赖 <code>scikit-learn&gt;=1.5</code> + <code>numba</code>，本仓库 venv 两者都没有 → ondil 只能作<strong>源码参考</strong>，不能作运行时 oracle</td>
+</tr>
+</tbody>
+</table>
+<p><strong>重叠面（已逐族核对）</strong>：ondil 的 22 个 <code>corresponding_gamlss</code> 名称在 OmniLSS 全部可解析，
+且<strong>参数名与顺序 1:1 一致</strong>（无一处错位）：</p>
+<p><code>BE BEINF BEINF0 EXP GA GU IG IGAMMA JSUo LO LOGNO LOGNO2 NO NO2 PE PO RG ST3 SST TF WEI ZAGA</code></p>
+<p>（<code>JSU</code> 在 OmniLSS 有、ondil 只有 <code>JSUo</code>；ondil 的 <code>mv_*</code> 多元分布无 GAMLSS 名，不在本表。）</p>
+<h2 id="2-theta-params">2. 数据模型：<code>theta</code> ↔ <code>params</code></h2>
+<p>契约固定为<strong>列序 = 族参数声明序</strong>：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>theta[:, j]  ↔  params[family.parameters[j]]     j = 0 .. p-1
+</code></pre></div>
+<ul>
+<li>OmniLSS 侧唯一真源是 <code>FamilyDefinition.parameters</code>（并且 <code>estimable_parameters</code> 可能更短，
+  例如 <code>BB</code> 的 <code>bd</code> 是数据参数、<code>NET</code> 的 <code>nu/tau</code> 固定不估）。<strong>theta 只承载 estimable 参数。</strong></li>
+<li>adapter 交换 <code>theta</code> 时必须逐名比对 <code>family.estimable_parameters == tuple(ondil.parameter_names.values())</code>，
+  <strong>不允许按位置直接塞</strong>：22 个族今天一致不代表第 23 个也一致，错位会静默给出错误梯度。</li>
+<li>广播：OmniLSS 参数可以是标量/向量/矩阵；进入 <code>theta</code> 前统一广播到 <code>(n_rows,)</code>，
+  多元参数（矩阵/LowerTriangular）在 P5-1b 之前<strong>明确不支持</strong>。</li>
+</ul>
+<h2 id="3">3. 字段映射表</h2>
+<table>
+<thead>
+<tr>
+<th>ondil 成员（<code>base/distribution.py</code>）</th>
+<th>OmniLSS 对应</th>
+<th>语义</th>
+<th>差异处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>parameter_names</code></td>
+<td><code>family.parameters</code></td>
+<td>列序</td>
+<td>名字集合必须相等；顺序必须相等</td>
+</tr>
+<tr>
+<td><code>parameter_shape</code></td>
+<td>无</td>
+<td>每参数结构</td>
+<td>标量族一律 <code>SCALAR</code>；多元推迟</td>
+</tr>
+<tr>
+<td><code>distribution_support</code></td>
+<td><strong>无对应字段</strong></td>
+<td>响应支撑</td>
+<td><strong>需新增</strong>（见 §9、§15-Q1）</td>
+</tr>
+<tr>
+<td><code>parameter_support</code></td>
+<td><code>Constraint</code></td>
+<td>参数域</td>
+<td>只比较开闭/有限性，不比字面 eps（§9）</td>
+</tr>
+<tr>
+<td><code>links</code>（<code>dict[int, LinkFunction]</code>）</td>
+<td><code>Parameter.link</code> / <code>family.links</code>（名字）</td>
+<td>链接</td>
+<td>4 个方法的方向差异见 §4</td>
+</tr>
+<tr>
+<td><code>logpdf</code>/<code>logpmf</code></td>
+<td><code>d(..., log=True)</code></td>
+<td>对数密度/质量</td>
+<td>OmniLSS 对数空间是权威，禁止 <code>log(density)</code></td>
+</tr>
+<tr>
+<td><code>pdf</code>/<code>pmf</code></td>
+<td><code>d(...)</code></td>
+<td>密度/质量</td>
+<td>仅用于展示；golden 只比对数</td>
+</tr>
+<tr>
+<td><code>cdf</code></td>
+<td><code>p(y, ...)</code></td>
+<td>下尾概率</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>logcdf</code></td>
+<td><code>p(y, ..., log_p=True)</code></td>
+<td>对数下尾</td>
+<td>OmniLSS 原生支持 <code>log_p</code>/<code>lower_tail</code>；ondil 侧若无非对数实现则标 unsupported，不得 <code>log(cdf)</code> 回退</td>
+</tr>
+<tr>
+<td><code>ppf</code>/<code>quantile</code></td>
+<td><code>q(p, ...)</code></td>
+<td>分位数</td>
+<td><code>quantile</code> 是 <code>ppf</code> 的别名（<code>distribution.py:181</code>）</td>
+</tr>
+<tr>
+<td><code>rvs(size, theta)</code></td>
+<td><code>r(key, n, ...)</code></td>
+<td>抽样</td>
+<td>RNG 语义不同（§8）</td>
+</tr>
+<tr>
+<td><code>dl1_dp1(y, theta, param)</code></td>
+<td><code>score()[name]</code></td>
+<td>∂ℓ/∂θ_j，<strong>逐观测</strong></td>
+<td>OmniLSS 现实现有缺陷（§6、§10-D2）</td>
+</tr>
+<tr>
+<td><code>dl2_dp2(y, theta, param)</code></td>
+<td><code>hessian()[name][name]</code></td>
+<td>∂²ℓ/∂θ_j²</td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code>dl2_dpp(y, theta, (i,j))</code></td>
+<td><code>hessian()[name_i][name_j]</code></td>
+<td>交叉二阶导</td>
+<td>ondil 传 <code>i == j</code> 直接报错</td>
+</tr>
+<tr>
+<td><code>initial_values(y)</code></td>
+<td><code>init_params(y)</code></td>
+<td>初始值</td>
+<td>ondil 返回 <code>(n, p)</code> 平铺；OmniLSS 返回逐参数标量</td>
+</tr>
+<tr>
+<td><code>calculate_conditional_initial_values</code></td>
+<td>无</td>
+<td>顺序 warm start</td>
+<td>P5-1c 再定</td>
+</tr>
+<tr>
+<td><code>is_discrete</code></td>
+<td><code>family.type</code></td>
+<td>离散标记</td>
+<td><code>Discrete</code>→<code>True</code>；<code>Continuous</code>→<code>False</code>；<strong><code>Mixed</code>→<code>False</code></strong>（与 ondil 一致：<code>BEINF</code>/<code>ZAGA</code> 只重写 <code>pdf</code>/<code>logpdf</code> 的原子质量，只有 <code>PO</code> 设 <code>is_discrete=True</code>；<code>pmf</code>/<code>logpmf</code> 对 Mixed 标 unsupported）</td>
+</tr>
+<tr>
+<td><code>corresponding_gamlss</code></td>
+<td><code>family.name</code></td>
+<td>互查键</td>
+<td>用<strong>族名</strong>互查，不用类名</td>
+</tr>
+<tr>
+<td><code>crps</code></td>
+<td>无</td>
+<td>评分规则</td>
+<td>可选，依赖 <code>scoringrules</code>，<strong>不进入 golden</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="4">4. 链接函数：方向陷阱（本契约最容易写错的地方）</h2>
+<p>两侧都有"链接导数"，但<strong>方向相反</strong>：</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ondil  Log:  link(x)=log x, inverse(η)=exp η,
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>             inverse_derivative(η) = exp η   = dμ/dη
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>             link_derivative(x)    = 1/x     = dη/dμ
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>OmniLSS LogLink: transform(v)=log v, inverse(η)=exp η,
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>             derivative(η) = exp η          = dμ/dη   ← 对应 inverse_derivative
+</code></pre></div>
+<p>（<code>ondil/src/ondil/links/loglinks.py:21-33</code>、<code>omnilss/core/links/__init__.py:60</code>）</p>
+<p>因此：</p>
+<table>
+<thead>
+<tr>
+<th>契约方向</th>
+<th>ondil</th>
+<th>OmniLSS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>μ = g⁻¹(η)</td>
+<td><code>inverse</code></td>
+<td><code>inverse</code></td>
+</tr>
+<tr>
+<td>η = g(μ)</td>
+<td><code>link</code></td>
+<td><code>transform</code></td>
+</tr>
+<tr>
+<td><strong>dμ/dη</strong></td>
+<td><code>inverse_derivative</code></td>
+<td><code>derivative</code></td>
+</tr>
+<tr>
+<td>dη/dμ</td>
+<td><code>link_derivative</code></td>
+<td>不存在，需 <code>1/derivative</code></td>
+</tr>
+<tr>
+<td>d²η/dμ²</td>
+<td><code>link_second_derivative</code></td>
+<td>不存在，需 <code>-derivative'(η)/derivative(η)³</code></td>
+</tr>
+</tbody>
+</table>
+<p>链接名映射（OmniLSS 族声明 → 规范 <code>Parameter</code> → ondil 类）：</p>
+<table>
+<thead>
+<tr>
+<th>OmniLSS 名字</th>
+<th><code>core.params</code> 规范对象</th>
+<th>ondil 类</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>identity</code></td>
+<td><code>IdentityLink</code> / <code>Real</code></td>
+<td><code>Identity</code></td>
+<td>双向可逆，无差异</td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td><code>LogLink</code> / <code>Positive</code></td>
+<td><code>Log</code></td>
+<td>见上面的方向陷阱</td>
+</tr>
+<tr>
+<td><code>logit</code></td>
+<td><code>LogitLink</code> / <code>UnitInterval</code></td>
+<td><code>Logit</code></td>
+<td><code>derivative</code>=<code>p(1-p)</code> ↔ <code>inverse_derivative</code></td>
+</tr>
+<tr>
+<td><code>softplus</code></td>
+<td><code>SoftplusLink</code></td>
+<td><strong>无</strong></td>
+<td>显式标 unsupported，禁止用 Log 顶替</td>
+</tr>
+<tr>
+<td>—</td>
+<td>无</td>
+<td><code>LogShiftValue</code>/<code>LogShiftTwo</code>/<code>LogIdent</code></td>
+<td>ondil 独有（<code>TF</code> 的 <code>nu&gt;2</code> 等），OmniLSS 侧若需要另开能力项</td>
+</tr>
+</tbody>
+</table>
+<p><strong>强制校验</strong>：映射后必须满足 <code>link_support ⊆ parameter_support</code>（ondil 只在构造时 warn，
+不报错 —— 契约要求 adapter 直接 raise）。</p>
+<h2 id="5">5. 密度与分布函数约定</h2>
+<ol>
+<li><strong>对数空间优先</strong>：golden 只比 <code>logpdf</code>/<code>logpmf</code>/<code>logcdf</code>；密度值仅用于绘图。
+   原因见 D2.53：<code>log K_ν</code> 的钳位曾把 SI 密度放大 1.04e4 倍，而密度值看起来"只是大一点"。</li>
+<li><strong>尾参数</strong>：OmniLSS <code>p/q</code> 的 <code>lower_tail</code>/<code>log_p</code> 是契约的一部分，映射 <code>logcdf</code> 用
+   <code>p(..., log_p=True)</code>；上尾用 <code>lower_tail=False, log_p=True</code>（避免 <code>log(1-p)</code> 抵消）。</li>
+<li><strong>支撑集外</strong>：离散族在非整数点返回 0（密度）/ <code>-inf</code>（对数），<strong>不返回 NaN</strong>；
+   <code>NaN</code> 只用于参数非法（如 <code>sigma&lt;=0</code>）。两侧必须一致，golden 显式覆盖支撑集外点。</li>
+<li><strong>离散支撑</strong>：<code>distribution_support</code> 的下界是<strong>闭</strong>的（<code>PO</code> 是 <code>[0, ∞)</code>），
+   连续族上下界开——<strong>但 <code>EXP</code> 例外</strong>：R 的 <code>dexp(0) = rate &gt; 0</code>，所以下界闭（ondil 声明开，
+   <code>SUPPORT_EXEMPTIONS</code> 记账）。<code>Mixed</code>（零膨胀/膨胀）的响应支撑仍是 <code>[0, ∞)</code> 或 <code>[0, 1]</code>，
+   边界点上的原子质量走对数密度，不返回 <code>-inf</code>。</li>
+<li><strong>钳位 vs 支撑集（D8）</strong>：OmniLSS 有 5 个族用 <code>maximum(y, eps)</code> 换取拟合期数值稳定，
+   代价是支撑集外的对数密度不是 <code>-inf</code>。这是<strong>已知豁免</strong>，由 §11 的棘轮固定；新族不得
+   再加入该名单。</li>
+<li><strong>dtype</strong>：交换数组一律 <code>float64</code>（x64 已 pin）；整数响应保留整数用于 <code>pmf</code> 分支判断。</li>
+</ol>
+<h2 id="6">6. 导数约定（最需要修的一处）</h2>
+<p>契约：<strong>score/hessian 一律逐观测、按参数名、对对数似然求导，不求和</strong>。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>score[name]        shape (n,)      = ∂ℓ_i/∂θ_name
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>hessian[a][b]      shape (n,)      = ∂²ℓ_i/∂θ_a∂θ_b     （a、b 均可取全部 estimable 参数）
+</code></pre></div>
+<p>现状偏差（<code>omnilss/core/distributions/adapters.py</code>）：</p>
+<ul>
+<li><code>score()</code> 的 <code>score_functions</code> 分支返回逐观测数组 ✓；<strong>autodiff 分支先 <code>jnp.sum(...)</code> 再求导，
+  返回的是标量</strong>（:105-122）→ 形状随族实现路径变化，属于<strong>契约违反</strong>，必须在 P5-1b 修掉。</li>
+<li><code>hessian()</code> 的 <code>hessian_functions</code> 分支只填对角 <code>{name: {name: arr}}</code>，交叉项缺失（:124-143）；
+  autodiff 分支同样求和成标量 → <code>dl2_dpp</code> 无法映射。</li>
+</ul>
+<p>数值判据（P5-1b 的 golden）：</p>
+<table>
+<thead>
+<tr>
+<th>比较项</th>
+<th>容差</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logpdf</code>/<code>logpmf</code></td>
+<td><code>1e-12</code> 绝对（对 ℓ 量级 <code>|ℓ|&lt;1e3</code>）</td>
+<td>两侧都走解析式</td>
+</tr>
+<tr>
+<td><code>cdf</code>/<code>ppf</code></td>
+<td><code>1e-10</code> 相对</td>
+<td><code>ppf</code> 用二分/牛顿，误差放大</td>
+</tr>
+<tr>
+<td><code>score</code></td>
+<td><code>1e-10</code> 相对</td>
+<td>与 <code>jax.grad</code> 对拍 + 与 ondil 对拍</td>
+</tr>
+<tr>
+<td><code>hessian</code></td>
+<td><code>1e-8</code> 相对</td>
+<td>二阶导条件数差，容差放宽一档</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7">7. 初始化</h2>
+<ul>
+<li>OmniLSS <code>init_params(y)</code> 走 <code>Parameter.initializer</code>（<code>mu</code>→均值、<code>sigma</code>→1 等），逐参数标量；
+  ondil <code>initial_values(y)</code> 返回 <code>(n, p)</code> 平铺矩阵。</li>
+<li>契约：adapter 提供 <code>initial_theta(y) -&gt; (n, p)</code>，由 <code>init_params</code> 广播得到；
+  反向不提供（不把 ondil 的初值塞回 OmniLSS 拟合）。</li>
+<li>初值<strong>不是</strong>拟合结果，golden 里只做形状/有限性/支撑检查，不比数值相等。</li>
+</ul>
+<h2 id="8">8. 随机数与可复现性</h2>
+<ul>
+<li>OmniLSS：<code>r(key, n, ...)</code> 走 JAX PRNG，显式 key，可 <code>jit</code>/<code>vmap</code>。</li>
+<li>ondil：<code>rvs(size, theta)</code> 走 scipy 全局 <code>np.random</code>（<code>distribution.py:469</code>），无 key 参数。</li>
+<li>契约：<strong>抽样不比原始样本</strong>。golden 用概率积分变换（PIT）比较：
+  <code>cdf(rvs(...)) ~ U(0,1)</code> 的 KS 统计量 + 固定 seed 下的均值/方差区间；
+  需要逐样本对齐的场合一律用 OmniLSS 侧 key（ondil 不参与）。</li>
+</ul>
+<h2 id="9">9. 支持集与约束</h2>
+<table>
+<thead>
+<tr>
+<th>OmniLSS <code>Constraint</code></th>
+<th>数值域</th>
+<th>ondil <code>parameter_support</code></th>
+<th>差异</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Real</code></td>
+<td><code>(-inf, inf)</code></td>
+<td><code>(-np.inf, np.inf)</code></td>
+<td>一致</td>
+</tr>
+<tr>
+<td><code>Positive(eps=1e-12)</code></td>
+<td><code>(1e-12, inf)</code></td>
+<td><code>(np.nextafter(0,1), inf)</code> ≈ <code>5e-324</code></td>
+<td><strong>eps 不同</strong>，只比"开区间+正"</td>
+</tr>
+<tr>
+<td><code>UnitInterval(eps=1e-12)</code></td>
+<td><code>(1e-12, 1-1e-12)</code></td>
+<td><code>(nextafter(0,1), nextafter(1,0))</code></td>
+<td>同上</td>
+</tr>
+<tr>
+<td>无</td>
+<td>—</td>
+<td>位移链接的下界（<code>LogShiftTwo</code> → <code>(2, inf)</code>）</td>
+<td>OmniLSS 无对应，映射时标 unsupported</td>
+</tr>
+</tbody>
+</table>
+<p>契约：比较支持集用<strong>规范化描述</strong> <code>(closed_lower, closed_upper, finite_lower, finite_upper)</code>，
+不比较 eps 字面值；投影行为（<code>project</code>）不进入 golden（它是数值稳定手段，不是分布定义）。</p>
+<h2 id="10">10. 已知缺陷清单（两侧，均已定位）</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>侧</th>
+<th>位置</th>
+<th>问题</th>
+<th>影响</th>
+<th>处置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D1</td>
+<td>ondil</td>
+<td><code>base/estimator.py:34-60</code></td>
+<td><code>OnlineEstimator.partial_fit(sample_weight=...)</code> 转发给 <code>fit(sample_weight=...)</code>，而 <code>Estimator.fit</code> 形参是 <code>sample_weights</code>（:90）</td>
+<td>基类路径 <code>TypeError</code>；子类各自用 <code>sample_weight</code> 才没暴露</td>
+<td>契约统一 <strong><code>sample_weights</code></strong>；适配层不改 ondil，调用时用子类签名</td>
+</tr>
+<tr>
+<td>D2</td>
+<td>OmniLSS</td>
+<td><code>core/distributions/adapters.py:105-143</code></td>
+<td><code>score</code>/<code>hessian</code> 的 autodiff 分支 <code>jnp.sum</code> 后求导 → 标量；hessian 只填对角</td>
+<td>形状随实现路径漂移，<code>dl2_dpp</code> 无法映射</td>
+<td>P5-1b 必修（§6）</td>
+</tr>
+<tr>
+<td>D3</td>
+<td>ondil</td>
+<td><code>base/distribution.py:430</code></td>
+<td><code>ScipyMixin.logpmf</code> 里调的是 <code>super().cdf(...)</code> 而非 <code>super().logpmf(...)</code></td>
+<td>离散/连续守卫失效：连续族调 <code>logpmf</code> 不会报错</td>
+<td>契约要求 adapter 自行守卫；上游 bug 记录在案</td>
+</tr>
+<tr>
+<td>D4</td>
+<td>ondil</td>
+<td><code>base/distribution.py:469</code></td>
+<td><code>rvs</code> 用 scipy 全局 RNG，无 key/random_state</td>
+<td>不可复现，不能进 golden</td>
+<td>§8：抽样只做 PIT/矩检验</td>
+</tr>
+<tr>
+<td>D5</td>
+<td>两侧</td>
+<td><code>Positive</code> eps vs <code>nextafter</code></td>
+<td>参数下界差 300 个数量级</td>
+<td>极端参数下"合法/非法"判定不同</td>
+<td>§9：只比规范化开闭性，golden 点避开 eps 邻域</td>
+</tr>
+<tr>
+<td>D6</td>
+<td>OmniLSS</td>
+<td><code>core/links</code></td>
+<td><code>Link.derivative</code> 与 ondil <code>link_derivative</code> 同名不同向</td>
+<td>直接把 <code>link_derivative</code> 接到 <code>derivative</code> 会静默错梯度</td>
+<td>§4 表；命名建议见 §15-Q4</td>
+</tr>
+<tr>
+<td>D7</td>
+<td>ondil</td>
+<td><code>ondil/pyproject.toml:39</code></td>
+<td>硬依赖 <code>scikit-learn&gt;=1.5</code> + <code>numba</code>，本仓库 venv 都没有 → <code>import ondil</code> 直接 <code>ModuleNotFoundError: sklearn</code></td>
+<td><strong>ondil 不能作运行时 oracle</strong>；若把"对 ondil 对拍"写成硬门禁，CI 上永远是 skip 或红</td>
+<td>契约改为 scipy + 解析导数基线，ondil 直连对拍标 optional（§11、§15-Q6）</td>
+</tr>
+<tr>
+<td>D8</td>
+<td>OmniLSS</td>
+<td><code>dpqr_functions.py</code> 的 IG/IGAMMA/LOGNO/LOGNO2/ZAGA</td>
+<td>对数密度在支撑集外返回 <code>nan</code> 或有限值（<code>maximum(y, eps)</code> 钳位），而 R 返回 <code>-Inf</code></td>
+<td>违反 §5 第 3 条；会影响任何按"对数密度 = -inf ⇔ 支撑集外"做的判定</td>
+<td><strong>棘轮</strong>：<code>ondil_contract.KNOWN_BOUNDARY_VIOLATIONS</code> 冻结这 5 个，测试要求集合只减不增；去钳位会动拟合稳定性，另开任务</td>
+</tr>
+<tr>
+<td>D9</td>
+<td>OmniLSS</td>
+<td><code>dpqr_functions.py:167</code> <code>dPO</code></td>
+<td><code>log=True</code> 时 <code>x&lt;0</code> 仍填 <code>0.0</code>（概率填进了对数）</td>
+<td><code>dPO(-1, log=True)</code> 应为 <code>-Inf</code>，实际 0</td>
+<td><strong>已修</strong>（D2.270）：填充值跟随 <code>log</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="11-p5-1b">11. 适配层设计草案（P5-1b，本次不实现）</h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># omnilss/src/omnilss/ondil_contract.py（草案）</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">def</span><span class="w"> </span><span class="nf">theta_from_params</span><span class="p">(</span><span class="n">family</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>        <span class="c1"># (n, p)，列序 = estimable_parameters</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">def</span><span class="w"> </span><span class="nf">params_from_theta</span><span class="p">(</span><span class="n">family</span><span class="p">,</span> <span class="n">theta</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">def</span><span class="w"> </span><span class="nf">contract_report</span><span class="p">(</span><span class="n">family</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>                        <span class="c1"># 逐字段：mapped / unsupported / mismatch</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">as_ondil</span><span class="p">(</span><span class="n">family</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"OndilDistributionView"</span>             <span class="c1"># 只读视图，numpy 侧，不依赖 ondil 安装</span>
+</code></pre></div>
+<ul>
+<li><code>as_ondil(...)</code> 返回<strong>本包自己的 numpy 视图</strong>，方法签名照 ondil ABC；ondil 若未安装也能跑契约扫描。</li>
+<li>扫描工具 <code>tools/ondil_contract_scan.py</code> 输出 <code>docs/development/p5-ondil-contract-&lt;date&gt;.json</code>：
+  每族一行的 <code>mapped/unsupported/mismatch</code> + 22 族的参数序一致性 + 支撑集规范化比较。</li>
+<li><strong>对拍基线（D7 决定）</strong>：ondil 在本 venv 不可导入，所以<strong>不能</strong>把 "对 ondil 对拍" 当硬门禁。
+  基线分两层：</li>
+<li><strong>解析/独立基线</strong>（硬门禁）：scipy.stats 对应分布（ondil 的 <code>ScipyMixin</code> 同源）比
+     <code>logpdf/cdf/ppf</code>；<code>score/hessian</code> 与 <code>jax.grad</code>/<code>jax.hessian</code> 对拍；<code>BEINF</code>/<code>ZAGA</code> 等
+     scipy 无对应的族用<strong>手写闭式</strong>（与 R golden 无关，独立推导）比。</li>
+<li><strong>ondil 直连对拍</strong>（optional）：仅当环境能 <code>import ondil</code> 时运行，否则 <code>pytest.skip</code>，
+     并在工件里记 <code>ondil_available: false</code> —— 不允许把 skip 当成通过。</li>
+<li>一致性测试 <code>test_ondil_contract.py</code>：对 22 个重叠族，在 3 组参数点 × 支撑集内/外，
+  比 <code>logpdf/cdf/ppf/score/hessian</code>（容差见 §6）。</li>
+</ul>
+<h2 id="12-golden-p5-1c">12. 流式 golden 契约（P5-1c，本次只定义）</h2>
+<p><strong>目标</strong>：证明"在线估计器"的正确性，而不是再证一遍 kernel。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>约定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入口</td>
+<td><code>partial_fit(X, y, sample_weights=None)</code>；首次调用等价 <code>fit</code>，其后等价 <code>update</code></td>
+</tr>
+<tr>
+<td>遗忘因子</td>
+<td><code>forget ∈ [0, 1)</code>，权重 <code>γ = (1-forget)^(N-n)</code>（<code>ondil/gram.py:6</code>）；<code>forget=0</code> 即等权累积</td>
+</tr>
+<tr>
+<td>分批不变性</td>
+<td><code>update(A); update(B)</code> 与 <code>update(concat(A,B))</code> 的系数差 <code>&lt;= 1e-10</code>（同一 <code>forget</code>）</td>
+</tr>
+<tr>
+<td>顺序敏感性</td>
+<td><code>forget&gt;0</code> 时<strong>不要求</strong>顺序不变；只要求"漂移方向正确"（后验权重更大）的定性检查</td>
+</tr>
+<tr>
+<td>warm start</td>
+<td><code>partial_fit</code> 首块用 <code>max_iter=k</code>，与一次性 <code>fit(max_iter=k)</code> 的系数差 <code>&lt;= 1e-8</code></td>
+</tr>
+<tr>
+<td>数据</td>
+<td><strong>自造 DGP</strong>（固定 seed、解析真值），<strong>不复用 R golden</strong>；R 侧最多用来确认族参数化一致</td>
+</tr>
+<tr>
+<td>缺失/漂移</td>
+<td>缺失率 0/5/20% 下的偏差上界；分布漂移（参数跳变）后的追赶半衰期</td>
+</tr>
+<tr>
+<td>性能/内存</td>
+<td>单块 <code>update</code> 的 O(p²) 内存、每观测耗时不随 N 增长（斜率检验），区分 cold/warm</td>
+</tr>
+</tbody>
+</table>
+<p>判据写死为<strong>可复跑的命令 + 容差</strong>，工件由工具生成；不接受手写常数（D2.268 的教训：
+写死在工具里的"实测值"等于誊抄）。</p>
+<h2 id="13">13. 验收拆分</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+<th>判据</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P5-1a</td>
+<td>本契约文档</td>
+<td>映射表逐项有源码出处；22 族参数序经脚本核对；缺陷清单可定位</td>
+<td><strong>本次交付</strong></td>
+</tr>
+<tr>
+<td>P5-1b</td>
+<td>适配层 + 扫描工件 + 一致性测试</td>
+<td>22 族 <code>logpdf/logcdf/score/hessian</code> 对<strong>解析/scipy 基线</strong>达 §6 容差（ondil 直连对拍为 optional）；工件可重生成；D2 修复</td>
+<td><strong>D2.270 完成</strong>：<code>omnilss/ondil_contract.py</code>（theta/支持集/链接/导数视图）+ <code>tools/ondil_contract_scan.py</code>（工件 <code>docs/development/p5-ondil-contract-2026-11-15.json</code>，ondil 源码正则交叉核对：22 族参数序 0 错位、支持集 0 失配）+ <code>test_ondil_contract.py</code> 78 例；adapters 的 score/hessian 改为逐观测（修 D2）；D9 已修，D8 棘轮冻结 5 族</td>
+</tr>
+<tr>
+<td>P5-1c</td>
+<td>流式契约 + 独立 golden</td>
+<td>§12 七项判据全部可复跑</td>
+<td>待做</td>
+</tr>
+</tbody>
+</table>
+<p>P5-1 的整体勾选条件是 <strong>a+b+c</strong>；只有 a 完成时在 plan 里标 <code>P5-1a [x]</code>，不勾总项。</p>
+<h2 id="14">14. 未决问题（需要拍板）</h2>
+<ul>
+<li><strong>Q1 响应支撑从哪来？</strong> 方案 A：给 <code>FamilyDefinition</code> 加 <code>support: tuple[float, float]</code>
+  （显式、可校验、146 族要补数据）；方案 B：从 <code>d()</code> 在若干点探测（无侵入、可能误判 Mixed）。
+  <strong>建议 A</strong>，但只对 22 个重叠族先补，其余保持 <code>None</code>（映射时标 unsupported）。</li>
+<li><strong>Q2 <code>theta</code> 要不要成为 OmniLSS 公共 API？</strong> 建议<strong>不要</strong>：<code>theta</code> 只存在于 adapter 边界，
+  内部继续用 dict（可读、可广播），避免两套参数表示长期并存。</li>
+<li><strong>Q3 ondil 的上游 bug（D1/D3）修不修？</strong> 建议<strong>不修 vendored 代码</strong>，在适配层规避并记录；
+  若后续把 ondil 变成正式依赖，再单独提 issue。</li>
+<li><strong>Q4 <code>Link.derivative</code> 要不要改名？</strong> 建议在 P5-1b 加<strong>别名</strong> <code>inverse_derivative</code>
+  （不破坏现有调用），并在文档标 <code>derivative</code> = dμ/dη；不做全局重命名。</li>
+<li><strong>Q5 流式实现在哪一侧？</strong> 建议 OmniLSS 侧只做<strong>契约与验证</strong>（P5-1c 的 golden 驱动 ondil），
+  不自研在线估计器 —— 除非 Q2 决定要 <code>theta</code> 公共 API。</li>
+<li><strong>Q6 要不要为对拍把 scikit-learn + numba 装进 venv？</strong> 建议<strong>不装</strong>：两个重依赖只服务于
+  "对 ondil 直连对拍"，而 ondil 的数值内容在 22 个重叠族里绝大多数就是 scipy 本身（§11 基线 1）。
+  若确需直连对拍，单独建一个 <code>ondil-oracle</code> 环境，不污染主 venv。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,7904 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-Performance GAMLSS in Python using JAX">
+      
+      
+        <meta name="author" content="OmniLSS Team">
+      
+      
+        <link rel="canonical" href="https://dongfangzhizhu.github.io/OmniLSS/migration-progress/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>OmniLSS — R gamlss / gamlss.dist 迁移进度 - OmniLSS Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#omnilss-r-gamlss-gamlssdist" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="OmniLSS Documentation" class="md-header__button md-logo" aria-label="OmniLSS Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OmniLSS Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              OmniLSS — R gamlss / gamlss.dist 迁移进度
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/dongfangzhizhu/OmniLSS" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dongfangzhizhu/OmniLSS
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tutorials/quickstart/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/user-api/" class="md-tabs__link">
+          
+  
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../benchmarks/wp14-r-vs-omnilss-benchmark/" class="md-tabs__link">
+          
+  
+  
+  Validation and Testing
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../development/offline-dev-bootstrap-2026-05-17/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../architecture/core-pro-boundary/" class="md-tabs__link">
+          
+  
+  
+  Architecture
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../maintenance/code-audit-2026-05-15/" class="md-tabs__link">
+          
+  
+  
+  Maintenance and Notes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../legal/license-audit-phase0/" class="md-tabs__link">
+          
+  
+  
+  Legal
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="OmniLSS Documentation" class="md-nav__button md-logo" aria-label="OmniLSS Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OmniLSS Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dongfangzhizhu/OmniLSS
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-families/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distribution Families & Capability Gates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-fitting-algorithms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fitting Algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-smoothers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Smoothers & Random Effects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-prediction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prediction & Serialization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-model-selection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Selection & Diagnostics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-custom-extensions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Distributions & Smoothers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-industry-showcases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Industry Showcases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-r-consistency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Consistency & Golden Artifacts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-grpc-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC & HTTP Serving
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/user-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/algorithms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/grpc-boundary-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC Boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/serving-runtime-prototype/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving Runtime Prototype
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/monitoring-runtime-prototype/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring Runtime Prototype
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Testing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation and Testing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/wp14-r-vs-omnilss-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WP-1.4 R vs OmniLSS Benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/wp21-panel-scale-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WP-2.1 10K Panel Scale Benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/cg-algorithm-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CG Algorithm Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reports/hessian_audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hessian Audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/test-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/r-consistency-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Consistency Coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/offline-dev-bootstrap-2026-05-17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline Development Bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/r-environment-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Environment Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CODE_OF_CONDUCT.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code of Conduct
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/core-pro-boundary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core/Pro Boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/30-day-feature-freeze/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    30-Day Feature Freeze
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-001-distribution-protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 001 Distribution Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-002-optimizer-interface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 002 Optimizer Interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-003-formula-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 003 Formula System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-004-parameter-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 004 Parameter System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-005-jax-functional-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 005 JAX Functional Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-006-device-aware-method-selection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 006 Device-Aware Method Selection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintenance and Notes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Maintenance and Notes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintenance/code-audit-2026-05-15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code Audit (2026-05-15)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintenance/30-day-refactor-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    30-Day Refactor Status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../positioning-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Positioning Phase 0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/family-math-derivations-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Family Math Derivations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/note-01-differentiable-rs-jax/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differentiable RS JAX
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/note-02-numerical-stability-distributional-regression/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical Stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/note-03-differentiable-distribution-runtime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differentiable Runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/phase1-blog-series/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 Blog Series
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/phase1-paper-draft-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 Paper Outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Legal
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Legal
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../legal/license-audit-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License Audit Phase 0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../legal/license-firewall-phase1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License Firewall Phase 1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-gamlss" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. gamlss 核心包
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. gamlss 核心包">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.1 拟合引擎
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.2 预测与线性预测器
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.3 模型诊断与残差
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.4 绘图与可视化
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.5 模型选择与逐步回归
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#16-smoothers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.6 平滑项（Smoothers）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#17-lms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.7 分位数图表与 LMS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.8 其他工具函数
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-gamlssdist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. gamlss.dist 分布包
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. gamlss.dist 分布包">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 连续分布（实数域）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 连续分布（正实数域）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 有界连续分布（0,1）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-box-cox" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 Box-Cox 变换族
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 离散计数分布
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.6 零膨胀 / 零截断分布
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.7 分布族辅助函数
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#28" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.8 矩与分位数形状工具
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#29" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.9 通用族构造器
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#210-distributions3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.10 distributions3 接口
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-omnilss-r" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. OmniLSS 扩展功能（超出 R 范围）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. OmniLSS 扩展功能（超出 R 范围）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 算法扩展
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-gamlss" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 神经网络 GAMLSS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-scikit-learn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 scikit-learn 集成
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 概率评分
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#35" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 模型序列化
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#36-bootstrap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.6 Bootstrap 与正则化
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#37-r" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.7 平滑项扩展（超出 R）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#38-rest-grpc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.8 服务层（REST / gRPC）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#39" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.9 诊断扩展
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 总体进度统计
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 总体进度统计">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-gamlss-rgamlssr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 gamlss 核心包（R/gamlss/R/）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-gamlssdist-rgamlssdistr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 gamlss.dist 分布包（R/gamlss.dist/R/）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 综合汇总
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 关键缺口（优先级排序）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4.4 关键缺口（优先级排序）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        高优先级（影响核心功能）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        中优先级（影响完整性）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        低优先级（辅助/内部函数）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 文件映射速查表
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. 文件映射速查表">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#python-r" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Python 模块 → R 源文件
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 未实现功能完整清单
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. 未实现功能完整清单">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-gamlss" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1 gamlss 核心包未实现列表
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-gamlssdist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.2 gamlss.dist 分布包未实现列表
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="omnilss-r-gamlss-gamlssdist">OmniLSS — R <code>gamlss</code> / <code>gamlss.dist</code> 迁移进度</h1>
+<blockquote>
+<p>⚠️ <strong>本文件已过时（2026-05-23 历史快照，基于 omnilss 0.3.0）。
+下文所有百分比（含 63% 综合完成率）、「已实现/等价」标注都是当时的人工逐文件
+盘点，不是当前完成率，也不是 validated 数值证据或 R 等价声明，请勿用于任何
+交付/完成率/等价宣称。</strong>
+当前权威、可重生成的数据以 <code>docs/development/r-symbol-coverage.json</code> 与
+<code>docs/development/symbol-coverage-diff.json</code> 为准（生成器
+<code>tools/generate_symbol_coverage.py</code>、<code>tools/coverage_diff_report.py</code>）。
+本文件<strong>不写死计数</strong>：数字随每批迁移持续变化，一律以工件实时值为准。证据层级见
+工件 <code>stats.per_layer</code>：surface matched ≠ 数值等价 ≠ validated parity ≠ production-safe。
+<strong><code>gamlss2</code> 为明确 OUT OF SCOPE</strong>（<code>scope.out_of_scope_packages</code>，单一真源
+<code>tools/coverage_scope.py</code>）：独立 spec/版本/证据链，不计入 1.0 交付目标，也不计入 1.0 缺失。</p>
+<p>生成时间：2026-05-23<br />
+基准版本：R <code>gamlss</code> 5.5-3，<code>gamlss.dist</code> 6.1-1（<code>R/gamlss/</code> 和 <code>R/gamlss.dist/</code> 目录）<br />
+Python 包：<code>omnilss</code> 0.3.0（<code>omnilss/src/omnilss/</code>）</p>
+</blockquote>
+<p>本文档逐文件、逐函数列出 R 目录下所有功能的迁移状态。</p>
+<p><strong>状态说明</strong></p>
+<table>
+<thead>
+<tr>
+<th>标记</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✅ 已实现</td>
+<td>Python 中有对应实现，可从 <code>omnilss</code> 包导入</td>
+</tr>
+<tr>
+<td>⚠️ 部分实现</td>
+<td>有 Python 入口，但功能不完整（见备注）</td>
+</tr>
+<tr>
+<td>❌ 未实现</td>
+<td>尚无 Python 对应实现</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1-gamlss-核心包">gamlss 核心包（R/gamlss/R/）</a></li>
+<li>1.1 <a href="#11-拟合引擎">拟合引擎</a></li>
+<li>1.2 <a href="#12-预测与线性预测器">预测与线性预测器</a></li>
+<li>1.3 <a href="#13-模型诊断与残差">模型诊断与残差</a></li>
+<li>1.4 <a href="#14-绘图与可视化">绘图与可视化</a></li>
+<li>1.5 <a href="#15-模型选择与逐步回归">模型选择与逐步回归</a></li>
+<li>1.6 <a href="#16-平滑项-smoothers">平滑项（Smoothers）</a></li>
+<li>1.7 <a href="#17-分位数图表与-lms">分位数图表与 LMS</a></li>
+<li>1.8 <a href="#18-其他工具函数">其他工具函数</a></li>
+<li><a href="#2-gamlssdist-分布包">gamlss.dist 分布包（R/gamlss.dist/R/）</a></li>
+<li>2.1 <a href="#21-连续分布实数域">连续分布（实数域）</a></li>
+<li>2.2 <a href="#22-连续分布正实数域">连续分布（正实数域）</a></li>
+<li>2.3 <a href="#23-有界连续分布01">有界连续分布（0,1）</a></li>
+<li>2.4 <a href="#24-box-cox-变换族">Box-Cox 变换族</a></li>
+<li>2.5 <a href="#25-离散计数分布">离散计数分布</a></li>
+<li>2.6 <a href="#26-零膨胀--零截断分布">零膨胀 / 零截断分布</a></li>
+<li>2.7 <a href="#27-分布族辅助函数">分布族辅助函数</a></li>
+<li>2.8 <a href="#28-矩与分位数形状工具">矩与分位数形状工具</a></li>
+<li>2.9 <a href="#29-通用族构造器">通用族构造器</a></li>
+<li>2.10 <a href="#210-distributions3-接口">distributions3 接口</a></li>
+<li><a href="#3-omnilss-扩展功能超出-r-范围">OmniLSS 扩展功能（超出 R 范围）</a></li>
+<li><a href="#4-总体进度统计">总体进度统计</a></li>
+</ol>
+<hr />
+<h2 id="1-gamlss">1. gamlss 核心包</h2>
+<h3 id="11">1.1 拟合引擎</h3>
+<p><strong>R 文件：<code>gamlss-5.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gamlss()</code></td>
+<td>主拟合函数（RS/CG/Mixed 算法）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.fitting.gamlss</code></td>
+</tr>
+<tr>
+<td><code>gamlss.control()</code></td>
+<td>拟合控制参数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.controls.gamlss_control</code></td>
+</tr>
+<tr>
+<td><code>glim.control()</code></td>
+<td>GLIM 内层控制参数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.controls.glim_control</code></td>
+</tr>
+<tr>
+<td><code>gamlssNews()</code></td>
+<td>显示版本新闻</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>rqres()</code></td>
+<td>随机化分位数残差（内部）</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.methods.get_rqres_samples</code></td>
+</tr>
+<tr>
+<td><code>parameterOut()</code></td>
+<td>参数输出辅助（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>get.smoothers()</code></td>
+<td>提取平滑项列表（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>get.object()</code></td>
+<td>获取拟合对象（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>gamlssML.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gamlssML()</code></td>
+<td>最大似然拟合（无平滑）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.gamlssML.gamlssML</code></td>
+</tr>
+<tr>
+<td><code>fitted.gamlssML()</code></td>
+<td>拟合值（S3 方法）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.fitted</code></td>
+</tr>
+<tr>
+<td><code>vcov.gamlssML()</code></td>
+<td>协方差矩阵（S3 方法）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.vcov_gamlss.vcov</code></td>
+</tr>
+<tr>
+<td><code>summary.gamlssML()</code></td>
+<td>摘要（S3 方法）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.SUMMARY.summary</code></td>
+</tr>
+<tr>
+<td><code>predict.gamlssML()</code></td>
+<td>预测（S3 方法）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.predict_gamlss_23_12_21.predict</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>gamlssVGD_23_12_21.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gamlssVGD()</code></td>
+<td>VGD 算法拟合</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.gamlssVGD_23_12_21.gamlssVGD</code></td>
+</tr>
+<tr>
+<td><code>VGD()</code></td>
+<td>VGD 对象构造</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.gamlssVGD_23_12_21.VGD</code></td>
+</tr>
+<tr>
+<td><code>getTGD()</code></td>
+<td>获取 TGD 对象</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.gamlssVGD_23_12_21.getTGD</code></td>
+</tr>
+<tr>
+<td><code>TGD()</code></td>
+<td>TGD 对象构造</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepTGD.extractTGD</code></td>
+</tr>
+<tr>
+<td><code>gamlssCV()</code></td>
+<td>交叉验证拟合</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.gamlssVGD_23_12_21.gamlssCV</code></td>
+</tr>
+<tr>
+<td><code>CV()</code></td>
+<td>CV 对象构造</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.gamlssVGD_23_12_21.CV</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>update.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>update.gamlss()</code></td>
+<td>更新模型公式/参数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.update.update</code></td>
+</tr>
+<tr>
+<td><code>refit()</code></td>
+<td>重新拟合模型</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.refit</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>add.r</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>additive.fit()</code></td>
+<td>加性拟合内核（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="12">1.2 预测与线性预测器</h3>
+<p><strong>R 文件：<code>predict.gamlss_23_12_21.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>predict.gamlss()</code></td>
+<td>预测（新数据/训练数据）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.predict_gamlss_23_12_21.predict</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>predictAll_22_08_22.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>predictAll()</code></td>
+<td>预测所有参数</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.predictAll_22_08_22.predict_all</code>（顶层 <code>predictAll</code> 未导出）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>lpred.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lpred()</code></td>
+<td>线性预测器</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.lpred.lpred</code></td>
+</tr>
+<tr>
+<td><code>lp()</code></td>
+<td><code>lpred</code> 别名</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.lp</code></td>
+</tr>
+<tr>
+<td><code>fv()</code></td>
+<td>拟合值（fitted values）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.fv</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>prodist.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prodist.gamlss()</code></td>
+<td>预测分布对象</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.prodist.prodist_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>Formulae2data.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Formulae2data()</code></td>
+<td>公式转数据矩阵</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.Formulae2data.Formulae2data</code>（委托内部函数，smooth 路径脆弱）</td>
+</tr>
+<tr>
+<td><code>getAll.formulae2data()</code></td>
+<td>内部辅助</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>extra.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>refit()</code></td>
+<td>重新拟合</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.refit</code></td>
+</tr>
+<tr>
+<td><code>fitted.gamlss()</code></td>
+<td>拟合值</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.fitted</code></td>
+</tr>
+<tr>
+<td><code>coef.gamlss()</code></td>
+<td>系数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.coef</code></td>
+</tr>
+<tr>
+<td><code>coefAll()</code></td>
+<td>所有参数系数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.coef_all</code></td>
+</tr>
+<tr>
+<td><code>residuals.gamlss()</code></td>
+<td>残差</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.residuals</code></td>
+</tr>
+<tr>
+<td><code>deviance.gamlss()</code></td>
+<td>偏差</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.deviance</code></td>
+</tr>
+<tr>
+<td><code>lp()</code></td>
+<td>线性预测器</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.lp</code></td>
+</tr>
+<tr>
+<td><code>fv()</code></td>
+<td>拟合值</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.fv</code></td>
+</tr>
+<tr>
+<td><code>model.frame.gamlss()</code></td>
+<td>模型框架</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.model_frame</code></td>
+</tr>
+<tr>
+<td><code>terms.gamlss()</code></td>
+<td>模型项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.terms</code></td>
+</tr>
+<tr>
+<td><code>model.matrix.gamlss()</code></td>
+<td>设计矩阵</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.model_matrix</code></td>
+</tr>
+<tr>
+<td><code>formula.gamlss()</code></td>
+<td>公式</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.formula</code></td>
+</tr>
+<tr>
+<td><code>is.gamlss()</code></td>
+<td>类型检查</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.is_gamlss</code></td>
+</tr>
+<tr>
+<td><code>IC()</code></td>
+<td>信息准则</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.ic</code></td>
+</tr>
+<tr>
+<td><code>AIC.gamlss()</code></td>
+<td>AIC</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.gaic</code>（k=2）</td>
+</tr>
+<tr>
+<td><code>GAIC()</code></td>
+<td>广义 AIC</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.gaic</code></td>
+</tr>
+<tr>
+<td><code>GAIC_table()</code></td>
+<td>GAIC 比较表</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.gaic_table</code></td>
+</tr>
+<tr>
+<td><code>GAIC_scaled()</code></td>
+<td>缩放 GAIC</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.gaic_scaled</code></td>
+</tr>
+<tr>
+<td><code>Rsq()</code></td>
+<td>伪 R²</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.Rsq.rsq</code></td>
+</tr>
+<tr>
+<td><code>numeric.deriv()</code></td>
+<td>数值导数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.numeric_deriv</code></td>
+</tr>
+<tr>
+<td><code>.hat.WX()</code></td>
+<td>帽子矩阵</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.hat_wx</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="13">1.3 模型诊断与残差</h3>
+<p><strong>R 文件：<code>rqres.R</code> / <code>rqresplot_new.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rqres()</code></td>
+<td>随机化分位数残差</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.methods.get_rqres_samples</code></td>
+</tr>
+<tr>
+<td><code>rqres1()</code></td>
+<td>单参数版本（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>get.rqres()</code></td>
+<td>获取残差样本</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.methods.get_rqres_samples</code></td>
+</tr>
+<tr>
+<td><code>rqres.plot()</code></td>
+<td>残差诊断图</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>acfResid.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acfResid()</code></td>
+<td>残差自相关函数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.acfResid.acf_residuals</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>wp.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wp()</code></td>
+<td>Worm plot（蠕虫图）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.worm_plot.wp</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>qstats.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Q.stats()</code></td>
+<td>Q 统计量区间诊断</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.qstats.q_stats</code></td>
+</tr>
+<tr>
+<td><code>Qtest()</code></td>
+<td>Q 检验（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>get.par.df()</code></td>
+<td>获取参数自由度（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>LR-test-12-06-2013.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LR.test()</code></td>
+<td>似然比检验</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.LR_test_12_06_2013.likelihood_ratio_test</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>VuongClarkTest.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VC.test()</code></td>
+<td>Vuong-Clarke 非嵌套模型检验</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.VuongClarkTest.vuong_clarke_test</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>DevianceIncr.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>devianceIncr()</code></td>
+<td>偏差增量</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.DevianceIncr.devianceIncr</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>hatvalues.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hatvalues.gamlss()</code></td>
+<td>帽子值（杠杆值）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.hatvalues.hatvalues</code></td>
+</tr>
+<tr>
+<td><code>model2formulae2data()</code></td>
+<td>内部辅助</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>logLik.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logLik.gamlss()</code></td>
+<td>对数似然</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.logLik.logLik</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>vcov-gamlss.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vcov.gamlss()</code></td>
+<td>协方差矩阵</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.vcov_gamlss.vcov</code></td>
+</tr>
+<tr>
+<td><code>get.K()</code></td>
+<td>获取参数数量 K</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.vcov_gamlss.get_K</code></td>
+</tr>
+<tr>
+<td><code>rvcov()</code></td>
+<td>鲁棒协方差矩阵</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.vcov_gamlss.rvcov</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>confint-gamlss-29-06-22.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>confint.gamlss()</code></td>
+<td>置信区间</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.confint_gamlss_29_06_22.confint</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>SUMMARY.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>summary.gamlss()</code></td>
+<td>模型摘要</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.SUMMARY.summary</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>print.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>print.gamlss()</code></td>
+<td>打印模型</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.print.print_model</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>edf.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>edf()</code></td>
+<td>有效自由度（单项）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>edfAll()</code></td>
+<td>所有参数有效自由度</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.getSmo.edfAll</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>getSmo-18-6-13.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>getSmo()</code></td>
+<td>提取平滑项信息</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.getSmo.getSmo</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>get-K-rvcov-16-06-2913.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>get.K()</code></td>
+<td>参数数量</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.vcov_gamlss.get_K</code></td>
+</tr>
+<tr>
+<td><code>rvcov()</code></td>
+<td>鲁棒协方差</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.vcov_gamlss.rvcov</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>gen-Likelihood.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gen.likelihood()</code></td>
+<td>生成似然函数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.gen_likelihood.gen_likelihood</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>PROFILE_new_19-08-12.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prof.dev()</code></td>
+<td>剖面偏差（结构化数据）</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.prof_dev.prof_dev</code>（不执行重拟合）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>profterm_18_05_13.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prof.term()</code></td>
+<td>项剖面偏差</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.prof_dev.prof_term</code>（不执行重拟合）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>findhyper-23-05-13.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>find.hyper()</code></td>
+<td>超参数搜索</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.find_hyper.find_hyper</code>（只汇总预计算结果，不执行网格搜索重拟合）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>dtop.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dtop()</code></td>
+<td>偏差排名（top deviance）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dtop.dtop</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="14">1.4 绘图与可视化</h3>
+<p><strong>R 文件：<code>plot.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plot.gamlss()</code></td>
+<td>四合一诊断图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.plot.plot_diagnostics</code>（返回数据，不直接绘图）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>fitted-plot.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fittedPlot()</code></td>
+<td>拟合值图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.fitted_plot.fitted_plot_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>pdfplot.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pdf.plot()</code></td>
+<td>概率密度图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.pdfplot.pdf_plot_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>term.plot-new.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>term.plot()</code></td>
+<td>项效应图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.term_plot_new.term_plot_data</code></td>
+</tr>
+<tr>
+<td><code>plotLME()</code></td>
+<td>LME 项图（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>draw.polys.in()</code></td>
+<td>多边形绘制（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>CheckSmoList()</code></td>
+<td>平滑项列表检查（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>par_plot-21-5-13.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>par.plot()</code></td>
+<td>参数诊断图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.par_plot.par_plot</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>plot2way.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plot2way()</code></td>
+<td>双向交互效应图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.plot2way.plot2way_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>HistDist-03-10-13.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>histDist()</code></td>
+<td>直方图 + 分布拟合图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.HistDist_03_10_13.hist_dist_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>histSmo.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>histSmo()</code></td>
+<td>直方图平滑（普通）</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.histSmo.histSmo</code>（四变体实现相同，未区分平滑方法）</td>
+</tr>
+<tr>
+<td><code>histSmoO()</code></td>
+<td>直方图平滑（有序）</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.histSmo.histSmoO</code></td>
+</tr>
+<tr>
+<td><code>histSmoC()</code></td>
+<td>直方图平滑（连续）</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.histSmo.histSmoC</code></td>
+</tr>
+<tr>
+<td><code>histSmoP()</code></td>
+<td>直方图平滑（惩罚）</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.histSmo.histSmoP</code></td>
+</tr>
+<tr>
+<td><code>plot.histSmo()</code></td>
+<td>绘图方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>lines.histSmo()</code></td>
+<td>添加线条</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.histSmo()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>getPEF.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>getPEF()</code></td>
+<td>偏效应函数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.getPEF.get_pef_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>getQuantile.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>getQuantile()</code></td>
+<td>获取分位数曲线</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.getQuantile.get_quantile_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>FitTail.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>loglogSurv1/2/3()</code></td>
+<td>对数-对数生存曲线变体</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.FitTail.loglogSurv</code>（合并实现）</td>
+</tr>
+<tr>
+<td><code>loglogSurv()</code></td>
+<td>对数-对数生存曲线</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.FitTail.loglogSurv</code></td>
+</tr>
+<tr>
+<td><code>logSurv()</code></td>
+<td>对数生存曲线</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.FitTail.logSurv</code></td>
+</tr>
+<tr>
+<td><code>logSurv0()</code></td>
+<td>对数生存曲线（别名）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.loglogSurv.logSurv0</code></td>
+</tr>
+<tr>
+<td><code>loglogplot()</code></td>
+<td>对数-对数图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.loglogplot.loglogplot</code></td>
+</tr>
+<tr>
+<td><code>loglogplot0()</code></td>
+<td>对数-对数图（别名）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>ECDF()</code></td>
+<td>经验累积分布函数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.ECDF.ECDF</code></td>
+</tr>
+<tr>
+<td><code>ESURV()</code></td>
+<td>经验生存函数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>quantile_weights()</code></td>
+<td>分位数权重（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>bp.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bp()</code></td>
+<td>箱线图平滑</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>momBucket()</code></td>
+<td>矩桶（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>boundaryR()</code></td>
+<td>边界（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>draw.Jarque.Bera()</code></td>
+<td>JB 检验图（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="15">1.5 模型选择与逐步回归</h3>
+<p><strong>R 文件：<code>stepGAIC-03-10-13..R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stepGAIC()</code></td>
+<td>逐步 GAIC 选择</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepGAIC_03_10_13.stepGAIC</code></td>
+</tr>
+<tr>
+<td><code>stepGAIC.VR()</code></td>
+<td>VR 版本逐步选择</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>stepGAIC.CH()</code></td>
+<td>CH 版本逐步选择</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.scope()</code></td>
+<td>作用域定义</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>extractAIC.gamlss()</code></td>
+<td>提取 AIC</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepGAIC_03_10_13.extractAIC</code></td>
+</tr>
+<tr>
+<td><code>drop1.gamlss()</code></td>
+<td>删除一项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.methods.dropterm</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>stepGAICAll-A-parallel.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stepGAICAll.A()</code></td>
+<td>全参数逐步选择（A 型）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepGAICAll_A_parallel.stepGAICAll_A</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>stepGAICAll-B-Parallel.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stepGAICAll.B()</code></td>
+<td>全参数逐步选择（B 型）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepGAICAll_B_Parallel.stepGAICAll_B</code></td>
+</tr>
+<tr>
+<td><code>drop1All()</code></td>
+<td>删除所有参数一项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.methods.dropterm_all</code></td>
+</tr>
+<tr>
+<td><code>add1All()</code></td>
+<td>添加所有参数一项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.methods.addterm_all</code></td>
+</tr>
+<tr>
+<td><code>droptermAllP()</code></td>
+<td>并行删除项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepGAICAll_B_Parallel.droptermAllP</code></td>
+</tr>
+<tr>
+<td><code>addtermAllP()</code></td>
+<td>并行添加项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepGAICAll_B_Parallel.addtermAllP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>DropAddStepGAIC-Parallel.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dropterm.gamlss()</code></td>
+<td>删除项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.methods.dropterm</code></td>
+</tr>
+<tr>
+<td><code>addterm.gamlss()</code></td>
+<td>添加项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.methods.addterm</code></td>
+</tr>
+<tr>
+<td><code>stepGAIC()</code></td>
+<td>逐步选择（重复导出）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepGAIC_03_10_13.stepGAIC</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>stepTGD.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>extractTGD()</code></td>
+<td>提取 TGD</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepTGD.extractTGD</code></td>
+</tr>
+<tr>
+<td><code>drop1TGD()</code></td>
+<td>TGD 删除一项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepTGD.drop1TGD</code></td>
+</tr>
+<tr>
+<td><code>add1TGD()</code></td>
+<td>TGD 添加一项</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepTGD.add1TGD</code></td>
+</tr>
+<tr>
+<td><code>stepTGD()</code></td>
+<td>TGD 逐步选择</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepTGD.stepTGD</code></td>
+</tr>
+<tr>
+<td><code>drop1TGDP()</code></td>
+<td>TGD 并行删除</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepTGD.drop1TGDP</code></td>
+</tr>
+<tr>
+<td><code>add1TGDP()</code></td>
+<td>TGD 并行添加</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.stepTGD.add1TGDP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>stepTGDAll-A-parallel.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stepTGDAll.A()</code></td>
+<td>全参数 TGD 逐步选择</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>fitDist.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fitDist()</code></td>
+<td>分布拟合与排名</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.fitDist.fitDist</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>fitDistPred.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fitDistPred()</code></td>
+<td>预测分布拟合</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.fitDistPred.fitDistPred</code></td>
+</tr>
+<tr>
+<td><code>gamlssMLpred()</code></td>
+<td>ML 预测拟合</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.fitDistPred.gamlssMLpred</code></td>
+</tr>
+<tr>
+<td><code>predictAll.V()</code></td>
+<td>预测所有（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>chooseDistParallel.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chooseDist()</code></td>
+<td>自动选择最优分布</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.chooseDistParallel.chooseDist</code></td>
+</tr>
+<tr>
+<td><code>chooseDistPred()</code></td>
+<td>预测导向分布选择</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.chooseDistParallel.chooseDistPred</code></td>
+</tr>
+<tr>
+<td><code>getOrder()</code></td>
+<td>获取排名顺序</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.chooseDistParallel.getOrder</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="16-smoothers">1.6 平滑项（Smoothers）</h3>
+<blockquote>
+<p>OmniLSS 在公式解析器中识别 <code>pb</code>、<code>ps</code>、<code>cs</code>、<code>random</code>、<code>re</code>、<code>lo</code>，但顶层 <code>pb()</code>/<code>ps()</code>/<code>cs()</code> 函数未从 <code>omnilss</code> 包直接导出（需通过 <code>omnilss.smoothers</code> 子模块访问）。</p>
+</blockquote>
+<p><strong>R 文件：<code>pb.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pb()</code></td>
+<td>P-样条平滑（自动 λ）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.smoothers.pb.fit_pspline</code>（公式中用 <code>pb(x)</code>）</td>
+</tr>
+<tr>
+<td><code>pb.control()</code></td>
+<td>P-样条控制参数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.smoothers.pb</code>（内嵌参数）</td>
+</tr>
+<tr>
+<td><code>gamlss.pb()</code></td>
+<td>内层拟合函数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.smooth_fitting</code>（内部）</td>
+</tr>
+<tr>
+<td><code>plot.pb()</code></td>
+<td>绘图方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>coef.pb()</code></td>
+<td>系数方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fitted.pb()</code></td>
+<td>拟合值方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.pb()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>knots.pb()</code></td>
+<td>节点方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>PS.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ps()</code></td>
+<td>P-样条（等间距节点）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.smoothers.ps.fit_pspline_smooth</code></td>
+</tr>
+<tr>
+<td><code>gamlss.ps()</code></td>
+<td>内层拟合</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.smooth_fitting</code>（内部）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>cubicSplines-10-08-12.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cs()</code></td>
+<td>三次平滑样条</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.smoothers.cs.fit_cubic_spline</code></td>
+</tr>
+<tr>
+<td><code>cs.control()</code></td>
+<td>控制参数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.smoothers.cs</code>（内嵌）</td>
+</tr>
+<tr>
+<td><code>gamlss.cs()</code></td>
+<td>内层拟合</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.smooth_fitting</code>（内部）</td>
+</tr>
+<tr>
+<td><code>scs()</code></td>
+<td>平滑三次样条（别名）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>pbm.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pbm()</code></td>
+<td>单调 P-样条</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>pbm.control()</code></td>
+<td>控制参数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.pbm()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.pbm()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>pb_goingtozero.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pbz()</code></td>
+<td>趋零 P-样条</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>pbz.control()</code></td>
+<td>控制参数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.pbz()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.pbz()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>pbo_original.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pbo()</code></td>
+<td>带偏移 P-样条</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>pbo.control()</code></td>
+<td>控制参数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.pbo()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>pbp.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pbp()</code></td>
+<td>正值 P-样条</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>pbp.control()</code></td>
+<td>控制参数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.pbp()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>pbc.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pbc()</code></td>
+<td>循环 P-样条</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>pbc.control()</code></td>
+<td>控制参数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.pbc()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.pbc()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>pvc.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pvc()</code></td>
+<td>变系数 P-样条</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>pvc.control()</code></td>
+<td>控制参数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.pvc()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>coef.pvc()</code></td>
+<td>系数方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fitted.pvc()</code></td>
+<td>拟合值方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.pvc()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>plot.pvc()</code></td>
+<td>绘图方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>cy.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cy()</code></td>
+<td>循环样条</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>cy.control()</code></td>
+<td>控制参数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.cy()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.cy()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>fracpoly.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fp()</code></td>
+<td>分数多项式</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>bfp()</code></td>
+<td>最优分数多项式</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.fp()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>lo_new.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lo()</code></td>
+<td>LOESS 平滑</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.lo</code>（公式解析器识别，无实际 LOESS 拟合）</td>
+</tr>
+<tr>
+<td><code>lo.control()</code></td>
+<td>控制参数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.lo()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>vis.lo()</code></td>
+<td>LOESS 可视化</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.vis_lo.vis_lo</code>（只排序 x/y，无 LOESS）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>random.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>random()</code></td>
+<td>随机效应项</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.random</code>（公式解析器识别，无 nlme 后端）</td>
+</tr>
+<tr>
+<td><code>gamlss.random()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>plot.random()</code></td>
+<td>绘图方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>coef.random()</code></td>
+<td>系数方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fitted.random()</code></td>
+<td>拟合值方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.random()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>getMarginal()</code></td>
+<td>边际效应（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>re_gamlss_lme_test.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>re()</code></td>
+<td>混合效应项（nlme）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.re()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>ri.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ri()</code></td>
+<td>岭回归项</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.ri()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>plot.ri()</code></td>
+<td>绘图方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>coef.ri()</code></td>
+<td>系数方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fitted.ri()</code></td>
+<td>拟合值方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.ri()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>ridge.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ridge()</code></td>
+<td>岭回归平滑</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.ridge()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>powerpoly.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pp()</code></td>
+<td>幂多项式</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.pp()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>POLY.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>polyS()</code></td>
+<td>正交多项式</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>poly.matrix()</code></td>
+<td>多项式矩阵（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>p-categorical.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pcat()</code></td>
+<td>惩罚分类项</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.pcat()</code></td>
+<td>内层拟合</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>plotDF()</code></td>
+<td>自由度图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.plotDF</code>（数据层）</td>
+</tr>
+<tr>
+<td><code>plotLambda()</code></td>
+<td>λ 图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.plotLambda</code>（数据层）</td>
+</tr>
+<tr>
+<td><code>plot.pcat()</code></td>
+<td>绘图方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>coef.pcat()</code></td>
+<td>系数方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.pcat()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fitted.pcat()</code></td>
+<td>拟合值方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>pbm.R</code>（getZmatrix）</strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>getZmatrix()</code></td>
+<td>获取 Z 矩阵</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.getZmatrix.getZmatrix</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="17-lms">1.7 分位数图表与 LMS</h3>
+<p><strong>R 文件：<code>centilesPLOT.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>centiles()</code></td>
+<td>分位数曲线图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.centilesPLOT.centiles_data</code></td>
+</tr>
+<tr>
+<td><code>centiles.split()</code></td>
+<td>分组分位数图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.centilesPLOT.centiles_split_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>centilescom.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>centiles.com()</code></td>
+<td>分位数比较图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.centilescom.centiles_comparison_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>centilesFan.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>centiles.fan()</code></td>
+<td>扇形分位数图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.centilesFan.centiles_fan</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>centile-pred_30_06_22.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>centiles.pred()</code></td>
+<td>分位数预测</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.centile_pred_30_06_22.centile_pred_data</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>lms.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lms()</code></td>
+<td>LMS 方法（Box-Cox z-score）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.lms.lms</code></td>
+</tr>
+<tr>
+<td><code>z.scores()</code></td>
+<td>LMS z-score 计算</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.lms.z_scores</code></td>
+</tr>
+<tr>
+<td><code>findPower()</code></td>
+<td>寻找最优 Box-Cox 幂</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.quantSheets.findPower</code></td>
+</tr>
+<tr>
+<td><code>ptrans()</code></td>
+<td>幂变换（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>predict.lms()</code></td>
+<td>LMS 预测（S3 方法）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>calibration()</code></td>
+<td>校准函数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>quantSheets.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>quantSheets()</code></td>
+<td>分位数表</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.quantSheets.quantSheets</code></td>
+</tr>
+<tr>
+<td><code>quantSheets.control()</code></td>
+<td>控制参数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.quantSheets_control.quantSheets_control</code></td>
+</tr>
+<tr>
+<td><code>findPower()</code></td>
+<td>寻找最优幂</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.quantSheets.findPower</code></td>
+</tr>
+<tr>
+<td><code>z.scoresQS()</code></td>
+<td>分位数表 z-score</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.quantSheets.z_scoresQS</code></td>
+</tr>
+<tr>
+<td><code>invptrans()</code></td>
+<td>逆幂变换（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.quantSheets()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>fitted.quantSheets()</code></td>
+<td>拟合值方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>predict.quantSheets()</code></td>
+<td>预测方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>residuals.quantSheets()</code></td>
+<td>残差方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="18">1.8 其他工具函数</h3>
+<p><strong>R 文件：<code>PROFILE_new_19-08-12.R</code> / <code>profterm_18_05_13.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prof.dev()</code></td>
+<td>剖面偏差</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.prof_dev.prof_dev</code></td>
+</tr>
+<tr>
+<td><code>prof.term()</code></td>
+<td>项剖面偏差</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.prof_dev.prof_term</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>findhyper-23-05-13.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>find.hyper()</code></td>
+<td>超参数搜索</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.find_hyper.find_hyper</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-gamlssdist">2. gamlss.dist 分布包</h2>
+<h3 id="21">2.1 连续分布（实数域）</h3>
+<table>
+<thead>
+<tr>
+<th>R 文件</th>
+<th>分布族</th>
+<th>d/p/q/r</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NO.r</code></td>
+<td><code>NO</code> 正态分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.NO</code></td>
+</tr>
+<tr>
+<td><code>NO.r</code></td>
+<td><code>NO2</code> 正态（方差参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b2.NO2</code></td>
+</tr>
+<tr>
+<td><code>Logistic.R</code></td>
+<td><code>LO</code> 逻辑斯谛分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.LO</code></td>
+</tr>
+<tr>
+<td><code>TF.R</code></td>
+<td><code>TF</code> Student-t 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.TF</code></td>
+</tr>
+<tr>
+<td><code>TF2.R</code></td>
+<td><code>TF2</code> Student-t（另一参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b16.TF2</code></td>
+</tr>
+<tr>
+<td><code>GU.R</code></td>
+<td><code>GU</code> Gumbel 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b1.GU</code></td>
+</tr>
+<tr>
+<td><code>RG.R</code></td>
+<td><code>RG</code> 反 Gumbel 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b1.RG</code></td>
+</tr>
+<tr>
+<td><code>PE.R</code></td>
+<td><code>PE</code> 幂指数分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b2.PE</code></td>
+</tr>
+<tr>
+<td><code>PE2.R</code></td>
+<td><code>PE2</code> 幂指数（另一参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b13.PE2</code></td>
+</tr>
+<tr>
+<td><code>NET.R</code></td>
+<td><code>NET</code> 正态-指数-t 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b8.NET</code></td>
+</tr>
+<tr>
+<td><code>SHASH.R</code></td>
+<td><code>SHASH</code> Sinh-Arcsinh 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b3.SHASH</code></td>
+</tr>
+<tr>
+<td><code>SHASHo.R</code></td>
+<td><code>SHASHo</code> Sinh-Arcsinh（原始参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b14.SHASHo</code></td>
+</tr>
+<tr>
+<td><code>SHASHo2.R</code></td>
+<td><code>SHASHo2</code> Sinh-Arcsinh（第二参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b14.SHASHo2</code></td>
+</tr>
+<tr>
+<td><code>LOGSHASH.R</code></td>
+<td><code>LOGSHASH</code> 对数 Sinh-Arcsinh</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.LOGSHASH</code></td>
+</tr>
+<tr>
+<td><code>LOGSHASHo.R</code></td>
+<td><code>LOGSHASHo</code> 对数 Sinh-Arcsinh（原始）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b16.LOGSHASHo</code></td>
+</tr>
+<tr>
+<td><code>JSU.R</code></td>
+<td><code>JSU</code> Johnson SU 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.JSU</code></td>
+</tr>
+<tr>
+<td><code>JSUo.R</code></td>
+<td><code>JSUo</code> Johnson SU（原始参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b14.JSUo</code></td>
+</tr>
+<tr>
+<td><code>SN1.R</code></td>
+<td><code>SN1</code> 偏正态 1</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b3.SN1</code></td>
+</tr>
+<tr>
+<td><code>SN2.R</code></td>
+<td><code>SN2</code> 偏正态 2</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b3.SN2</code></td>
+</tr>
+<tr>
+<td><code>GT.R</code></td>
+<td><code>GT</code> 广义 t 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b3.GT</code></td>
+</tr>
+<tr>
+<td><code>ST1.R</code></td>
+<td><code>ST1</code> 偏 t 分布 1</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_st_compat.ST1</code></td>
+</tr>
+<tr>
+<td><code>ST2.R</code></td>
+<td><code>ST2</code> 偏 t 分布 2</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_st_compat.ST2</code></td>
+</tr>
+<tr>
+<td><code>ST3.R</code></td>
+<td><code>ST3</code> 偏 t 分布 3</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_st_compat.ST3</code></td>
+</tr>
+<tr>
+<td><code>ST3C.R</code></td>
+<td><code>ST3C</code> 偏 t 分布 3C</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.ST3C</code></td>
+</tr>
+<tr>
+<td><code>ST4.R</code></td>
+<td><code>ST4</code> 偏 t 分布 4</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_st_compat.ST4</code></td>
+</tr>
+<tr>
+<td><code>ST5.R</code></td>
+<td><code>ST5</code> 偏 t 分布 5</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b14.ST5</code></td>
+</tr>
+<tr>
+<td><code>SST.R</code></td>
+<td><code>SST</code> 标准化偏 t</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.SST</code></td>
+</tr>
+<tr>
+<td><code>SEP.R</code></td>
+<td><code>SEP</code> 偏指数幂</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b16.SEP</code></td>
+</tr>
+<tr>
+<td><code>SEP1.R</code></td>
+<td><code>SEP1</code> 偏指数幂 1</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.SEP1</code></td>
+</tr>
+<tr>
+<td><code>SEP2.R</code></td>
+<td><code>SEP2</code> 偏指数幂 2</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.SEP2</code></td>
+</tr>
+<tr>
+<td><code>SEP3.R</code></td>
+<td><code>SEP3</code> 偏指数幂 3</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.SEP3</code></td>
+</tr>
+<tr>
+<td><code>SEP4.R</code></td>
+<td><code>SEP4</code> 偏指数幂 4</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.SEP4</code></td>
+</tr>
+<tr>
+<td><code>exGAUS.R</code></td>
+<td><code>exGAUS</code> 指数-高斯分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b2.exGAUS</code></td>
+</tr>
+<tr>
+<td><code>EGB2.R</code></td>
+<td><code>EGB2</code> 指数广义 Beta 2</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.EGB2</code></td>
+</tr>
+<tr>
+<td><code>LQNO.R</code></td>
+<td><code>LQNO</code> 对数分位数正态</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.LQNO</code></td>
+</tr>
+<tr>
+<td><code>LOGIT_NO.R</code></td>
+<td><code>LOGITNO</code> Logit 正态</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b13.LOGITNO</code></td>
+</tr>
+<tr>
+<td><code>LNO.R</code></td>
+<td><code>LNO</code> 对数正态（位置参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b8.LNO</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="22">2.2 连续分布（正实数域）</h3>
+<table>
+<thead>
+<tr>
+<th>R 文件</th>
+<th>分布族</th>
+<th>d/p/q/r</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GA.R</code></td>
+<td><code>GA</code> Gamma 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.GA</code></td>
+</tr>
+<tr>
+<td><code>GAF.R</code></td>
+<td><code>GAF</code> Gamma（自由参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b12.GAF</code></td>
+</tr>
+<tr>
+<td><code>logNO.R</code></td>
+<td><code>LOGNO</code> 对数正态</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.LOGNO</code></td>
+</tr>
+<tr>
+<td><code>logNO2.R</code></td>
+<td><code>LOGNO2</code> 对数正态 2</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b2.LOGNO2</code></td>
+</tr>
+<tr>
+<td><code>WEI.R</code></td>
+<td><code>WEI</code> Weibull 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.WEI</code></td>
+</tr>
+<tr>
+<td><code>WEI2.R</code></td>
+<td><code>WEI2</code> Weibull（另一参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b12.WEI2</code></td>
+</tr>
+<tr>
+<td><code>WEI3.R</code></td>
+<td><code>WEI3</code> Weibull（第三参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b12.WEI3</code></td>
+</tr>
+<tr>
+<td><code>EXP.R</code></td>
+<td><code>EXP</code> 指数分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.EXP</code></td>
+</tr>
+<tr>
+<td><code>IG.R</code></td>
+<td><code>IG</code> 逆高斯分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.IG</code></td>
+</tr>
+<tr>
+<td><code>IGA.R</code></td>
+<td><code>IGAMMA</code> 逆 Gamma 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b1.IGAMMA</code></td>
+</tr>
+<tr>
+<td><code>GG.R</code></td>
+<td><code>GG</code> 广义 Gamma 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b8.GG</code></td>
+</tr>
+<tr>
+<td><code>GIG.R</code></td>
+<td><code>GIG</code> 广义逆高斯</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b11.GIG</code></td>
+</tr>
+<tr>
+<td><code>GB2.R</code></td>
+<td><code>GB2</code> 广义 Beta 2</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b8.GB2</code></td>
+</tr>
+<tr>
+<td><code>GB1.R</code></td>
+<td><code>GB1</code> 广义 Beta 1</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b11.GB1</code></td>
+</tr>
+<tr>
+<td><code>PARETO.R</code></td>
+<td><code>PARETO</code> Pareto 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b8.PARETO</code></td>
+</tr>
+<tr>
+<td><code>PARETO1.R</code></td>
+<td><code>PARETO1</code> Pareto 1 型</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b16.PARETO1</code></td>
+</tr>
+<tr>
+<td><code>PARETO1_mu_fixed.R</code></td>
+<td><code>PARETO1o</code> Pareto 1（μ 固定）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b16.PARETO1o</code></td>
+</tr>
+<tr>
+<td><code>PARETO2.R</code></td>
+<td><code>PARETO2</code> Pareto 2 型</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b1.PARETO2</code></td>
+</tr>
+<tr>
+<td><code>PARETO2o.R</code></td>
+<td><code>PARETO2o</code> Pareto 2（另一参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b12.PARETO2o</code></td>
+</tr>
+<tr>
+<td><code>NOF-13-3-13.R</code></td>
+<td><code>NOF</code> 正态（自由参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b12.NOF</code></td>
+</tr>
+<tr>
+<td><code>RGE.R</code></td>
+<td><code>RGE</code> 反广义极值</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b12.RGE</code></td>
+</tr>
+<tr>
+<td><code>GeneralisedPareto.R</code></td>
+<td><code>GP</code> 广义 Pareto</td>
+<td>✅</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>GeneralisedPoisson.R</code></td>
+<td><code>GPO</code> 广义 Poisson（连续）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.GPO</code></td>
+</tr>
+<tr>
+<td><code>SIMPLEX.R</code></td>
+<td><code>SIMPLEX</code> 单纯形分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b2.SIMPLEX</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="23-01">2.3 有界连续分布（0,1）</h3>
+<table>
+<thead>
+<tr>
+<th>R 文件</th>
+<th>分布族</th>
+<th>d/p/q/r</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BE.R</code></td>
+<td><code>BE</code> Beta 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.BE</code></td>
+</tr>
+<tr>
+<td><code>BEo.R</code></td>
+<td><code>BEo</code> Beta（原始参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b12.BEo</code></td>
+</tr>
+<tr>
+<td><code>BEINF.R</code></td>
+<td><code>BEINF</code> Beta 膨胀（0 和 1）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b4.BEINF</code></td>
+</tr>
+<tr>
+<td><code>BEINF0.R</code></td>
+<td><code>BEINF0</code> Beta 膨胀（0）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b4.BEINF0</code></td>
+</tr>
+<tr>
+<td><code>BEINF1.R</code></td>
+<td><code>BEINF1</code> Beta 膨胀（1）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b4.BEINF1</code></td>
+</tr>
+<tr>
+<td><code>BEOI.r</code></td>
+<td><code>BEOI</code> Beta 一膨胀</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b4.BEOI</code></td>
+</tr>
+<tr>
+<td><code>BEZI.r</code></td>
+<td><code>BEZI</code> Beta 零膨胀</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b4.BEZI</code></td>
+</tr>
+<tr>
+<td><code>BEINF.R</code></td>
+<td><code>plotBEINF()</code></td>
+<td>—</td>
+<td>⚠️ 部分实现（结构化曲线数据）</td>
+<td><code>omnilss.plotBEINF</code></td>
+</tr>
+<tr>
+<td><code>BEINF.R</code></td>
+<td><code>meanBEINF()</code></td>
+<td>—</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.meanBEINF</code></td>
+</tr>
+<tr>
+<td><code>BEINF0.R</code></td>
+<td><code>plotBEINF0()</code> / <code>meanBEINF0()</code></td>
+<td>—</td>
+<td>⚠️ 部分实现（结构化曲线数据、<code>meanBEINF0</code>）</td>
+<td><code>omnilss.plotBEINF0</code>, <code>omnilss.meanBEINF0</code></td>
+</tr>
+<tr>
+<td><code>BEINF1.R</code></td>
+<td><code>plotBEINF1()</code> / <code>meanBEINF1()</code></td>
+<td>—</td>
+<td>⚠️ 部分实现（结构化曲线数据、<code>meanBEINF1</code>）</td>
+<td><code>omnilss.plotBEINF1</code>, <code>omnilss.meanBEINF1</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="24-box-cox">2.4 Box-Cox 变换族</h3>
+<table>
+<thead>
+<tr>
+<th>R 文件</th>
+<th>分布族</th>
+<th>d/p/q/r</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BCCG.R</code></td>
+<td><code>BCCG</code> Box-Cox Cole-Green</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.BCCG</code></td>
+</tr>
+<tr>
+<td><code>BCCG.R</code></td>
+<td><code>BCCGo</code> BCCG（原始参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b16.BCCGo</code></td>
+</tr>
+<tr>
+<td><code>BCCG.R</code></td>
+<td><code>BCCGuntr</code> BCCG（非截断）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_boxcox_compat.BCCGuntr</code></td>
+</tr>
+<tr>
+<td><code>BCPE.R</code></td>
+<td><code>BCPE</code> Box-Cox 幂指数</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.BCPE</code></td>
+</tr>
+<tr>
+<td><code>BCPE.R</code></td>
+<td><code>BCPEo</code> BCPE（原始参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b14.BCPEo</code></td>
+</tr>
+<tr>
+<td><code>BCPE.R</code></td>
+<td><code>BCPEuntr</code> BCPE（非截断）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_boxcox_compat.BCPEuntr</code></td>
+</tr>
+<tr>
+<td><code>BCT.R</code></td>
+<td><code>BCT</code> Box-Cox t 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.BCT</code></td>
+</tr>
+<tr>
+<td><code>BCT.R</code></td>
+<td><code>BCTo</code> BCT（原始参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b14.BCTo</code></td>
+</tr>
+<tr>
+<td><code>BCT.R</code></td>
+<td><code>BCTuntr</code> BCT（非截断）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_boxcox_compat.BCTuntr</code></td>
+</tr>
+<tr>
+<td><code>BCPE.R</code></td>
+<td><code>checkBCPE()</code></td>
+<td>—</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="25">2.5 离散计数分布</h3>
+<table>
+<thead>
+<tr>
+<th>R 文件</th>
+<th>分布族</th>
+<th>d/p/q/r</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>po.r</code></td>
+<td><code>PO</code> Poisson 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.PO</code></td>
+</tr>
+<tr>
+<td><code>NBI.R</code></td>
+<td><code>NBI</code> 负二项 I 型</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.NBI</code></td>
+</tr>
+<tr>
+<td><code>NBII.R</code></td>
+<td><code>NBII</code> 负二项 II 型</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b1.NBII</code></td>
+</tr>
+<tr>
+<td><code>NBF.R</code></td>
+<td><code>NBF</code> 负二项（自由参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.NBF</code></td>
+</tr>
+<tr>
+<td><code>BI.R</code></td>
+<td><code>BI</code> 二项分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.BI</code></td>
+</tr>
+<tr>
+<td><code>BB.R</code></td>
+<td><code>BB</code> Beta-二项分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b7.BB</code></td>
+</tr>
+<tr>
+<td><code>BNB.R</code></td>
+<td><code>BNB</code> Beta-负二项分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b7.BNB</code></td>
+</tr>
+<tr>
+<td><code>DoubleBinomial.R</code></td>
+<td><code>DBI</code> 双二项分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b11.DBI</code></td>
+</tr>
+<tr>
+<td><code>DoubleBinomial.R</code></td>
+<td><code>GetBI_C()</code> 内部 C 函数</td>
+<td>—</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dpqr_functions.GetBI_C</code></td>
+</tr>
+<tr>
+<td><code>DoublePoisson-30-12-14.R</code></td>
+<td><code>DPO</code> 双 Poisson 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b6.DPO</code></td>
+</tr>
+<tr>
+<td><code>DoublePoisson-30-12-14.R</code></td>
+<td><code>DPO1</code> 双 Poisson（另一参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b16.DPO1</code></td>
+</tr>
+<tr>
+<td><code>DoublePoisson-30-12-14.R</code></td>
+<td><code>get_C()</code> 归一化常数</td>
+<td>—</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dpqr_functions.get_C</code></td>
+</tr>
+<tr>
+<td><code>GEOM.R</code></td>
+<td><code>GEOM</code> 几何分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.GEOM</code></td>
+</tr>
+<tr>
+<td><code>GEOMo.R</code></td>
+<td><code>GEOMo</code> 几何（原始参数化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b12.GEOMo</code></td>
+</tr>
+<tr>
+<td><code>PIG.R</code></td>
+<td><code>PIG</code> Poisson-逆高斯</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b6.PIG</code></td>
+</tr>
+<tr>
+<td><code>PIG2.R</code></td>
+<td><code>PIG2</code> Poisson-逆高斯 2</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b13.PIG2</code></td>
+</tr>
+<tr>
+<td><code>SICHEL-10-09-12.R</code></td>
+<td><code>SICHEL</code> Sichel 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b6.SICHEL</code></td>
+</tr>
+<tr>
+<td><code>SICHEL-10-09-12.R</code></td>
+<td><code>tofySICHEL()</code> 变换辅助</td>
+<td>—</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dpqr_functions.tofySICHEL</code></td>
+</tr>
+<tr>
+<td><code>SICHEL-10-09-12.R</code></td>
+<td><code>VSICHEL()</code> 方差函数</td>
+<td>—</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dpqr_functions.VSICHEL</code></td>
+</tr>
+<tr>
+<td><code>SI.R</code></td>
+<td><code>SI</code> Sichel（简化）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b6.SI</code></td>
+</tr>
+<tr>
+<td><code>SI.R</code></td>
+<td><code>tofyS()</code> 变换辅助</td>
+<td>—</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dpqr_functions.tofyS</code></td>
+</tr>
+<tr>
+<td><code>DELAPORT.R</code></td>
+<td><code>DEL</code> Delaporte 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b6.DEL</code></td>
+</tr>
+<tr>
+<td><code>DELAPORT.R</code></td>
+<td><code>DELAPORT</code> Delaporte（别名）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b13.DELAPORT</code></td>
+</tr>
+<tr>
+<td><code>LG.R</code></td>
+<td><code>LG</code> 对数分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b9.LG</code></td>
+</tr>
+<tr>
+<td><code>WARING_BOB.r</code></td>
+<td><code>WARING</code> Waring 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b6.WARING</code></td>
+</tr>
+<tr>
+<td><code>YULE.R</code></td>
+<td><code>YULE</code> Yule 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b6.YULE</code></td>
+</tr>
+<tr>
+<td><code>discBURR12.R</code></td>
+<td><code>DBURR12</code> 离散 Burr XII</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b11.DBURR12</code></td>
+</tr>
+<tr>
+<td><code>MN3.R</code></td>
+<td><code>MN3</code> 多项分布（3 类）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b7.MN3</code></td>
+</tr>
+<tr>
+<td><code>MN4.R</code></td>
+<td><code>MN4</code> 多项分布（4 类）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b7.MN4</code></td>
+</tr>
+<tr>
+<td><code>MN5.R</code></td>
+<td><code>MN5</code> 多项分布（5 类）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b7.MN5</code></td>
+</tr>
+<tr>
+<td><code>multin-23-09-12.R</code></td>
+<td><code>MULTIN</code> 通用多项分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_discrete_compat.MULTIN</code></td>
+</tr>
+<tr>
+<td><code>multin-23-09-12.R</code></td>
+<td><code>fittedMN()</code> 多项拟合值</td>
+<td>—</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dpqr_functions.fittedMN</code></td>
+</tr>
+<tr>
+<td><code>ZIPF.R</code></td>
+<td><code>ZIPF</code> Zipf 分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b9.ZIPF</code></td>
+</tr>
+<tr>
+<td><code>ZIPF.R</code></td>
+<td><code>zetaP()</code> Zeta 函数</td>
+<td>—</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dpqr_functions.zetaP</code></td>
+</tr>
+<tr>
+<td><code>IGA.R</code></td>
+<td><code>IGAMMA</code> 逆 Gamma</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b1.IGAMMA</code></td>
+</tr>
+<tr>
+<td><code>GeneralisedPoisson.R</code></td>
+<td><code>GPO</code> 广义 Poisson（离散）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.GPO</code></td>
+</tr>
+<tr>
+<td><code>GeneralisedPoisson.R</code></td>
+<td><code>GP</code> 广义 Pareto</td>
+<td>✅</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="26">2.6 零膨胀 / 零截断分布</h3>
+<table>
+<thead>
+<tr>
+<th>R 文件</th>
+<th>分布族</th>
+<th>d/p/q/r</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ZIP.R</code></td>
+<td><code>ZIP</code> 零膨胀 Poisson</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions.ZIP</code></td>
+</tr>
+<tr>
+<td><code>ZIP2.R</code></td>
+<td><code>ZIP2</code> 零膨胀 Poisson 2</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b5.ZIP2</code></td>
+</tr>
+<tr>
+<td><code>ZAP.R</code></td>
+<td><code>ZAP</code> 零截断 Poisson</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b5.ZAP</code></td>
+</tr>
+<tr>
+<td><code>ZAGA.R</code></td>
+<td><code>ZAGA</code> 零截断 Gamma</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b5.ZAGA</code></td>
+</tr>
+<tr>
+<td><code>ZAGA.R</code></td>
+<td><code>plotZAGA()</code> / <code>meanZAGA()</code></td>
+<td>—</td>
+<td>⚠️ 部分实现（<code>meanZAGA</code>）</td>
+<td><code>omnilss.meanZAGA</code></td>
+</tr>
+<tr>
+<td><code>ZAIG.R</code></td>
+<td><code>ZAIG</code> 零截断逆高斯</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b5.ZAIG</code></td>
+</tr>
+<tr>
+<td><code>ZAIG.R</code></td>
+<td><code>plotZAIG()</code> / <code>meanZAIG()</code></td>
+<td>—</td>
+<td>⚠️ 部分实现（<code>meanZAIG</code>）</td>
+<td><code>omnilss.meanZAIG</code></td>
+</tr>
+<tr>
+<td><code>ZINBI.R</code></td>
+<td><code>ZINBI</code> 零膨胀负二项 I</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b5.ZINBI</code></td>
+</tr>
+<tr>
+<td><code>ZANBI.R</code></td>
+<td><code>ZANBI</code> 零截断负二项 I</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZANBI</code></td>
+</tr>
+<tr>
+<td><code>ZIBI.R</code></td>
+<td><code>ZIBI</code> 零膨胀二项</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZIBI</code></td>
+</tr>
+<tr>
+<td><code>ZABI.R</code></td>
+<td><code>ZABI</code> 零截断二项</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZABI</code></td>
+</tr>
+<tr>
+<td><code>ZIBB.R</code></td>
+<td><code>ZIBB</code> 零膨胀 Beta-二项</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZIBB</code></td>
+</tr>
+<tr>
+<td><code>ZABB.R</code></td>
+<td><code>ZABB</code> 零截断 Beta-二项</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZABB</code></td>
+</tr>
+<tr>
+<td><code>ZIBNB.R</code></td>
+<td><code>ZIBNB</code> 零膨胀 Beta-负二项</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZIBNB</code></td>
+</tr>
+<tr>
+<td><code>ZABNB.R</code></td>
+<td><code>ZABNB</code> 零截断 Beta-负二项</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZABNB</code></td>
+</tr>
+<tr>
+<td><code>ZINBF.R</code></td>
+<td><code>ZINBF</code> 零膨胀负二项（自由）</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b15.ZINBF</code></td>
+</tr>
+<tr>
+<td><code>ZIPIG.R</code></td>
+<td><code>ZIPIG</code> 零膨胀 Poisson-逆高斯</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZIPIG</code></td>
+</tr>
+<tr>
+<td><code>ZAPIG.R</code></td>
+<td><code>ZAPIG</code> 零截断 Poisson-逆高斯</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZAPIG</code></td>
+</tr>
+<tr>
+<td><code>ZASICHEL.R</code></td>
+<td><code>ZASICHEL</code> 零截断 Sichel</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZASICHEL</code></td>
+</tr>
+<tr>
+<td><code>ZISICHEL.R</code></td>
+<td><code>ZISICHEL</code> 零膨胀 Sichel</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZISICHEL</code></td>
+</tr>
+<tr>
+<td><code>ZALG.R</code></td>
+<td><code>ZALG</code> 零截断对数分布</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b9.ZALG</code></td>
+</tr>
+<tr>
+<td><code>ZAZIPF.R</code></td>
+<td><code>ZAZIPF</code> 零截断 Zipf</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b10_zero_variants.ZAZIPF</code></td>
+</tr>
+<tr>
+<td><code>BEOI.r</code></td>
+<td><code>BEOI</code> Beta 一膨胀</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b4.BEOI</code></td>
+</tr>
+<tr>
+<td><code>BEOI.r</code></td>
+<td><code>plotBEOI()</code> / <code>meanBEOI()</code></td>
+<td>—</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>BEZI.r</code></td>
+<td><code>BEZI</code> Beta 零膨胀</td>
+<td>✅</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_b4.BEZI</code></td>
+</tr>
+<tr>
+<td><code>BEZI.r</code></td>
+<td><code>plotBEZI()</code> / <code>meanBEZI()</code></td>
+<td>—</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="27">2.7 分布族辅助函数</h3>
+<p><strong>R 文件：<code>gamlss-family.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>as.family()</code></td>
+<td>转换为 gamlss.family 对象</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.family()</code></td>
+<td>创建 gamlss 族对象</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>gamlss.family.default()</code></td>
+<td>默认方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>as.gamlss.family()</code></td>
+<td>转换方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>print.gamlss.family()</code></td>
+<td>打印方法</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>checklink()</code></td>
+<td>检查链接函数有效性</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>numeric.deriv()</code></td>
+<td>数值导数（gamlss.dist 版）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.operations.numeric_deriv</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>make-link-gamlss.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>show.link()</code></td>
+<td>显示可用链接函数</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>make.link.gamlss()</code></td>
+<td>创建链接函数对象</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>hazard.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hazardFun()</code></td>
+<td>危险函数 h(x) = f(x)/(1-F(x))</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.hazardFun.hazardFun</code></td>
+</tr>
+<tr>
+<td><code>gen.hazard()</code></td>
+<td>通用危险函数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.hazardFun.gen_hazard</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>flexDist.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>flexDist()</code></td>
+<td>灵活分布摘要</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.flexDist.flexDist</code>（只计算经验统计量，不拟合参数分布）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>multin-23-09-12.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MULTIN()</code></td>
+<td>通用多项分布构造器</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions_discrete_compat.MULTIN</code></td>
+</tr>
+<tr>
+<td><code>fittedMN()</code></td>
+<td>多项拟合值</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.dpqr_functions.fittedMN</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>R 文件：<code>PlottingDistributions.R</code>（分布绘图骨架）</strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>count_1_31()</code> 等 19 个骨架</td>
+<td>计数/二项/连续分布绘图骨架</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.gen_family_builder.build_gen_family_skeleton</code>（结构骨架，无绘图）</td>
+</tr>
+<tr>
+<td><code>mtexti()</code></td>
+<td>边距文字（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="28">2.8 矩与分位数形状工具</h3>
+<p><strong>R 文件：<code>Functions_for_SK_in_gamlss.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>momentSK()</code></td>
+<td>矩（均值/方差/偏度/峰度）</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.momentSK.momentSK</code></td>
+</tr>
+<tr>
+<td><code>centileSK()</code></td>
+<td>分位数形状摘要</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.centileSK.centileSK</code></td>
+</tr>
+<tr>
+<td><code>centileSkew()</code></td>
+<td>分位数偏度</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>centileKurt()</code></td>
+<td>分位数峰度</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.centileKurt.centileKurt</code></td>
+</tr>
+<tr>
+<td><code>theoCentileSK()</code></td>
+<td>理论分位数 z 值</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.theoCentileSK.theoCentileSK</code></td>
+</tr>
+<tr>
+<td><code>plotCentileSK()</code></td>
+<td>分位数形状图</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.plotCentileSK.plotCentileSK</code></td>
+</tr>
+<tr>
+<td><code>checkMomentSK()</code></td>
+<td>矩一致性检查</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.checkMomentSK.checkMomentSK</code></td>
+</tr>
+<tr>
+<td><code>checkCentileSK()</code></td>
+<td>分位数一致性检查</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.checkCentileSK.checkCentileSK</code></td>
+</tr>
+<tr>
+<td><code>momentSkew()</code></td>
+<td>矩偏度</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.momentSK.momentSkew</code></td>
+</tr>
+<tr>
+<td><code>quantileW()</code></td>
+<td>加权分位数（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>SKmoment_col()</code> 等绘图辅助</td>
+<td>矩/分位数彩色图（内部）</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="29">2.9 通用族构造器</h3>
+<p><strong>R 文件：<code>genFamily.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gen.Family()</code></td>
+<td>通用族构造器</td>
+<td>⚠️ 部分实现</td>
+<td><code>omnilss.gen_family_builder.build_gen_family_skeleton</code>（骨架，不执行 R 的完整构造）</td>
+</tr>
+<tr>
+<td><code>Family()</code></td>
+<td>族对象</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>Family.d()</code></td>
+<td>密度函数接口</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>Family.p()</code></td>
+<td>分布函数接口</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>Family.q()</code></td>
+<td>分位数函数接口</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>Family.r()</code></td>
+<td>随机数接口</td>
+<td>❌ 未实现</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="210-distributions3">2.10 distributions3 接口</h3>
+<p><strong>R 文件：<code>distributions3.R</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>R 函数</th>
+<th>说明</th>
+<th>状态</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GAMLSS</code> S4 类</td>
+<td>distributions3 封装类</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions3</code>（模块级接口）</td>
+</tr>
+<tr>
+<td><code>format.GAMLSS()</code></td>
+<td>格式化方法</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions3</code></td>
+</tr>
+<tr>
+<td><code>print.GAMLSS()</code></td>
+<td>打印方法</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.distributions3</code></td>
+</tr>
+<tr>
+<td><code>mean.GAMLSS()</code></td>
+<td>均值</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.mean</code></td>
+</tr>
+<tr>
+<td><code>variance.GAMLSS()</code></td>
+<td>方差</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.variance</code></td>
+</tr>
+<tr>
+<td><code>skewness.GAMLSS()</code></td>
+<td>偏度</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.skewness</code></td>
+</tr>
+<tr>
+<td><code>kurtosis.GAMLSS()</code></td>
+<td>峰度</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.kurtosis</code></td>
+</tr>
+<tr>
+<td><code>pdf.GAMLSS()</code></td>
+<td>概率密度</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.pdf</code></td>
+</tr>
+<tr>
+<td><code>log_pdf.GAMLSS()</code></td>
+<td>对数密度</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.log_pdf</code></td>
+</tr>
+<tr>
+<td><code>cdf.GAMLSS()</code></td>
+<td>累积分布函数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.cdf</code></td>
+</tr>
+<tr>
+<td><code>quantile.GAMLSS()</code></td>
+<td>分位数函数</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.quantile</code></td>
+</tr>
+<tr>
+<td><code>random.GAMLSS()</code></td>
+<td>随机数生成</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.random</code></td>
+</tr>
+<tr>
+<td><code>support.GAMLSS()</code></td>
+<td>支撑集</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.support</code></td>
+</tr>
+<tr>
+<td><code>is_discrete.GAMLSS()</code></td>
+<td>是否离散</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.is_discrete</code></td>
+</tr>
+<tr>
+<td><code>is_continuous.GAMLSS()</code></td>
+<td>是否连续</td>
+<td>✅ 已实现</td>
+<td><code>omnilss.is_continuous</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-omnilss-r">3. OmniLSS 扩展功能（超出 R 范围）</h2>
+<p>以下功能是 OmniLSS 在 R <code>gamlss</code> 基础上新增的，R 中没有对应实现。</p>
+<h3 id="31">3.1 算法扩展</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RS-JAX 批量拟合</td>
+<td>使用 <code>jax.vmap</code> 批量拟合</td>
+<td><code>omnilss.fitting</code>（<code>method="RS_JAX"</code>）</td>
+</tr>
+<tr>
+<td>CG 完整 Hessian</td>
+<td>使用 <code>jax.hessian</code> 的 Cole-Green 算法</td>
+<td><code>omnilss.fitting_cg</code>（<code>method="CG"</code>）</td>
+</tr>
+<tr>
+<td>CG IRLS-cross</td>
+<td>带交叉导数修正的 IRLS 外循环</td>
+<td><code>omnilss.fitting_cg</code>（<code>cg_backend="irls_cross"</code>）</td>
+</tr>
+<tr>
+<td>Adam 联合优化</td>
+<td>基于 Optax 的 Adam 优化器</td>
+<td><code>omnilss.algorithms</code>（<code>method="joint", optimizer="adam"</code>）</td>
+</tr>
+<tr>
+<td>L-BFGS 拟牛顿</td>
+<td>L-BFGS 优化器</td>
+<td><code>omnilss.core.lbfgs_optimizer</code>（<code>method="lbfgs"</code>）</td>
+</tr>
+<tr>
+<td>Mixed 算法</td>
+<td>RS/CG 混合算法</td>
+<td><code>omnilss.fitting</code>（<code>method="Mixed"</code>）</td>
+</tr>
+<tr>
+<td>JIT RS 核心（实验）</td>
+<td><code>jax.lax.while_loop</code> 的 JIT 化 RS</td>
+<td><code>omnilss.fitting_jit.create_jit_rs_no_core</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="32-gamlss">3.2 神经网络 GAMLSS</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fit_deep_gamlss()</code></td>
+<td>神经网络输出分布参数</td>
+<td><code>omnilss.deep.deep_gamlss</code>（需 <code>flax</code>/<code>optax</code>）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="33-scikit-learn">3.3 scikit-learn 集成</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GAMLSSRegressor</code></td>
+<td>sklearn Pipeline 兼容包装器</td>
+<td><code>omnilss.sklearn_compat.GAMLSSRegressor</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="34">3.4 概率评分</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crps()</code></td>
+<td>连续排名概率评分</td>
+<td><code>omnilss.scoring.crps</code></td>
+</tr>
+<tr>
+<td><code>log_score()</code></td>
+<td>对数评分</td>
+<td><code>omnilss.scoring.log_score</code></td>
+</tr>
+<tr>
+<td><code>dss()</code></td>
+<td>Dawid-Sebastiani 评分</td>
+<td><code>omnilss.scoring.dss</code></td>
+</tr>
+<tr>
+<td><code>interval_score()</code></td>
+<td>区间评分</td>
+<td><code>omnilss.scoring.interval_score</code></td>
+</tr>
+<tr>
+<td><code>coverage()</code></td>
+<td>覆盖率</td>
+<td><code>omnilss.scoring.coverage</code></td>
+</tr>
+<tr>
+<td><code>pit_histogram()</code></td>
+<td>PIT 直方图</td>
+<td><code>omnilss.scoring.pit_histogram</code></td>
+</tr>
+<tr>
+<td><code>scoring_summary()</code></td>
+<td>综合评分摘要</td>
+<td><code>omnilss.scoring.scoring_summary</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="35">3.5 模型序列化</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>save_model()</code> / <code>load_model()</code></td>
+<td>JSON 模型保存/加载</td>
+<td><code>omnilss.serialization</code></td>
+</tr>
+<tr>
+<td><code>save_model_json()</code> / <code>load_model_json()</code></td>
+<td>JSON 格式</td>
+<td><code>omnilss.serialization</code></td>
+</tr>
+<tr>
+<td><code>save_model_pickle()</code> / <code>load_model_pickle()</code></td>
+<td>Pickle 格式</td>
+<td><code>omnilss.serialization</code></td>
+</tr>
+<tr>
+<td><code>validate_model_json()</code></td>
+<td>JSON 模型验证</td>
+<td><code>omnilss.serialization</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="36-bootstrap">3.6 Bootstrap 与正则化</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nonparametric_bootstrap()</code></td>
+<td>非参数 Bootstrap</td>
+<td><code>omnilss.bootstrap</code></td>
+</tr>
+<tr>
+<td><code>parametric_bootstrap()</code></td>
+<td>参数 Bootstrap</td>
+<td><code>omnilss.bootstrap</code></td>
+</tr>
+<tr>
+<td><code>residual_bootstrap()</code></td>
+<td>残差 Bootstrap</td>
+<td><code>omnilss.bootstrap</code></td>
+</tr>
+<tr>
+<td><code>fit_ridge()</code></td>
+<td>岭回归</td>
+<td><code>omnilss.regularization</code></td>
+</tr>
+<tr>
+<td><code>fit_lasso_coordinate_descent()</code></td>
+<td>Lasso 坐标下降</td>
+<td><code>omnilss.regularization</code></td>
+</tr>
+<tr>
+<td><code>fit_elastic_net()</code></td>
+<td>弹性网络</td>
+<td><code>omnilss.regularization</code></td>
+</tr>
+<tr>
+<td><code>cross_validate_lambda()</code></td>
+<td>λ 交叉验证</td>
+<td><code>omnilss.regularization</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="37-r">3.7 平滑项扩展（超出 R）</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>薄板样条 <code>tps()</code></td>
+<td>二维薄板样条</td>
+<td><code>omnilss.smoothers.tps</code></td>
+</tr>
+<tr>
+<td>张量积平滑 <code>te()</code> / <code>ti()</code></td>
+<td>多维张量积</td>
+<td><code>omnilss.smoothers.tensor_smooth</code></td>
+</tr>
+<tr>
+<td>GCV 自动 λ 选择</td>
+<td>广义交叉验证</td>
+<td><code>omnilss.smoothers.gcv</code></td>
+</tr>
+<tr>
+<td>REML 自动 λ 选择</td>
+<td>限制最大似然</td>
+<td><code>omnilss.smoothers.reml</code></td>
+</tr>
+<tr>
+<td>UBRE 自动 λ 选择</td>
+<td>无偏风险估计</td>
+<td><code>omnilss.smoothers.ubre</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="38-rest-grpc">3.8 服务层（REST / gRPC）</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REST API</td>
+<td>FastAPI 服务（<code>/fit</code>, <code>/predict</code>, <code>/diagnostics</code>）</td>
+<td><code>omnilss-server/main.py</code></td>
+</tr>
+<tr>
+<td>gRPC 服务</td>
+<td>protobuf 接口</td>
+<td><code>omnilss/src/omnilss/api/grpc/</code></td>
+</tr>
+<tr>
+<td>能力矩阵 API</td>
+<td>运行时族能力查询</td>
+<td><code>omnilss.family_capabilities</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="39">3.9 诊断扩展</h3>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+<th>Python 位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>quantile_residuals()</code></td>
+<td>分位数残差</td>
+<td><code>omnilss.diagnostics</code></td>
+</tr>
+<tr>
+<td><code>comprehensive_diagnostics()</code></td>
+<td>综合诊断</td>
+<td><code>omnilss.diagnostics</code></td>
+</tr>
+<tr>
+<td><code>calibration_check()</code></td>
+<td>校准检查</td>
+<td><code>omnilss.diagnostics</code></td>
+</tr>
+<tr>
+<td><code>cooks_distance()</code></td>
+<td>Cook 距离</td>
+<td><code>omnilss.diagnostics</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="4">4. 总体进度统计</h2>
+<blockquote>
+<p>⚠️ <strong>历史快照（2026-05-23，omnilss 0.3.0）——以下所有「完成率」百分比
+（54%/63%/76%/51% 等）均为当时人工盘点，不是当前完成率、不是 validated 证据、
+也不是 R 等价/可交付声明。</strong> 请勿引用本节任何数字作为现状。当前权威数据见
+<code>docs/development/r-symbol-coverage.json</code>（<code>stats.per_layer</code>）与
+<code>docs/development/symbol-coverage-diff.json</code>；<code>gamlss2</code> 为 OUT OF SCOPE。
+这些表格仅为保留历史盘点记录而留存。</p>
+</blockquote>
+<h3 id="41-gamlss-rgamlssr">4.1 gamlss 核心包（R/gamlss/R/）</h3>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>总计</th>
+<th>✅ 已实现</th>
+<th>⚠️ 部分实现</th>
+<th>❌ 未实现</th>
+<th>完成率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>拟合引擎</td>
+<td>14</td>
+<td>10</td>
+<td>1</td>
+<td>3</td>
+<td>71%</td>
+</tr>
+<tr>
+<td>预测与线性预测器</td>
+<td>18</td>
+<td>14</td>
+<td>2</td>
+<td>2</td>
+<td>78%</td>
+</tr>
+<tr>
+<td>模型诊断与残差</td>
+<td>38</td>
+<td>28</td>
+<td>5</td>
+<td>5</td>
+<td>74%</td>
+</tr>
+<tr>
+<td>绘图与可视化</td>
+<td>32</td>
+<td>20</td>
+<td>4</td>
+<td>8</td>
+<td>63%</td>
+</tr>
+<tr>
+<td>模型选择与逐步回归</td>
+<td>28</td>
+<td>24</td>
+<td>0</td>
+<td>4</td>
+<td>86%</td>
+</tr>
+<tr>
+<td>平滑项（Smoothers）</td>
+<td>62</td>
+<td>8</td>
+<td>4</td>
+<td>50</td>
+<td>13%</td>
+</tr>
+<tr>
+<td>分位数图表与 LMS</td>
+<td>18</td>
+<td>12</td>
+<td>1</td>
+<td>5</td>
+<td>67%</td>
+</tr>
+<tr>
+<td>其他工具函数</td>
+<td>6</td>
+<td>0</td>
+<td>3</td>
+<td>3</td>
+<td>0%</td>
+</tr>
+<tr>
+<td><strong>gamlss 合计</strong></td>
+<td><strong>216</strong></td>
+<td><strong>116</strong></td>
+<td><strong>20</strong></td>
+<td><strong>80</strong></td>
+<td><strong>54%</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="42-gamlssdist-rgamlssdistr">4.2 gamlss.dist 分布包（R/gamlss.dist/R/）</h3>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>总计</th>
+<th>✅ 已实现</th>
+<th>⚠️ 部分实现</th>
+<th>❌ 未实现</th>
+<th>完成率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>连续分布（实数域）族</td>
+<td>37</td>
+<td>36</td>
+<td>0</td>
+<td>1</td>
+<td>97%</td>
+</tr>
+<tr>
+<td>连续分布（正实数域）族</td>
+<td>25</td>
+<td>23</td>
+<td>0</td>
+<td>2</td>
+<td>92%</td>
+</tr>
+<tr>
+<td>有界连续分布（0,1）族</td>
+<td>15</td>
+<td>7</td>
+<td>0</td>
+<td>8</td>
+<td>47%</td>
+</tr>
+<tr>
+<td>Box-Cox 变换族</td>
+<td>10</td>
+<td>9</td>
+<td>0</td>
+<td>1</td>
+<td>90%</td>
+</tr>
+<tr>
+<td>离散计数分布族</td>
+<td>35</td>
+<td>29</td>
+<td>0</td>
+<td>6</td>
+<td>83%</td>
+</tr>
+<tr>
+<td>零膨胀/零截断分布族</td>
+<td>28</td>
+<td>22</td>
+<td>0</td>
+<td>6</td>
+<td>79%</td>
+</tr>
+<tr>
+<td>分布族辅助函数</td>
+<td>18</td>
+<td>4</td>
+<td>2</td>
+<td>12</td>
+<td>22%</td>
+</tr>
+<tr>
+<td>矩与分位数形状工具</td>
+<td>14</td>
+<td>10</td>
+<td>0</td>
+<td>4</td>
+<td>71%</td>
+</tr>
+<tr>
+<td>通用族构造器</td>
+<td>6</td>
+<td>0</td>
+<td>1</td>
+<td>5</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>distributions3 接口</td>
+<td>15</td>
+<td>15</td>
+<td>0</td>
+<td>0</td>
+<td>100%</td>
+</tr>
+<tr>
+<td><strong>gamlss.dist 合计</strong></td>
+<td><strong>203</strong></td>
+<td><strong>155</strong></td>
+<td><strong>3</strong></td>
+<td><strong>45</strong></td>
+<td><strong>76%</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="43">4.3 综合汇总</h3>
+<blockquote>
+<p>以下数字来自文档中所有详细表格的实际行数统计（451 个 R 符号条目）。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>包</th>
+<th>总符号数</th>
+<th>✅ 已实现</th>
+<th>⚠️ 部分实现</th>
+<th>❌ 未实现</th>
+<th>完成率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gamlss</code> 核心</td>
+<td>248</td>
+<td>127</td>
+<td>22</td>
+<td>99</td>
+<td>51%</td>
+</tr>
+<tr>
+<td><code>gamlss.dist</code> 分布</td>
+<td>203</td>
+<td>155</td>
+<td>3</td>
+<td>45</td>
+<td>76%</td>
+</tr>
+<tr>
+<td><strong>总计</strong></td>
+<td><strong>451</strong></td>
+<td><strong>282</strong></td>
+<td><strong>25</strong></td>
+<td><strong>144</strong></td>
+<td><strong>63%</strong></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>说明</strong>：完成率 = (已实现 + 部分实现×0.5) / 总计。<br />
+部分实现的功能有 Python 入口但缺少 R 中的完整计算逻辑（如 <code>prof.dev</code> 不执行重拟合、<code>histSmoO/C/P</code> 三变体实现相同等）。</p>
+</blockquote>
+<h3 id="44">4.4 关键缺口（优先级排序）</h3>
+<h4 id="_2">高优先级（影响核心功能）</h4>
+<ol>
+<li><strong>平滑项缺口（50 个未实现）</strong>：<code>pbm</code>、<code>pbo</code>、<code>pbz</code>、<code>pbc</code>、<code>pbp</code>、<code>pvc</code>、<code>cy</code>、<code>fp</code>/<code>bfp</code>、<code>re</code>/<code>random</code>（nlme 后端）、<code>ri</code>、<code>pp</code>、<code>pcat</code>、<code>scs</code>、<code>polyS</code></li>
+<li><strong><code>GP</code> 广义 Pareto 分布</strong>：gamlss.dist 中导出但 Python 中缺失</li>
+<li><strong><code>stepGAIC.VR</code> / <code>stepGAIC.CH</code></strong>：两种逐步选择变体</li>
+<li><strong><code>stepTGDAll.A</code></strong>：全参数 TGD 逐步选择</li>
+<li><strong><code>gamlss.scope()</code></strong>：作用域定义（stepGAIC 依赖）</li>
+<li><strong><code>predictAll()</code></strong>：顶层导出缺失（实现存在但未导出）</li>
+<li><strong><code>edf()</code></strong>：单项有效自由度（<code>edfAll</code> 已实现，<code>edf</code> 未实现）</li>
+</ol>
+<h4 id="_3">中优先级（影响完整性）</h4>
+<ol>
+<li><strong><code>prof.dev()</code> / <code>prof.term()</code> 完整实现</strong>：当前只结构化数据，不执行重拟合</li>
+<li><strong><code>find.hyper()</code> 完整实现</strong>：当前只汇总结果，不执行网格搜索</li>
+<li><strong><code>histSmo</code> 变体区分</strong>：<code>histSmoO/C/P</code> 应有不同平滑方法</li>
+<li><strong><code>flexDist()</code> 完整实现</strong>：应拟合参数分布，不只计算经验统计量</li>
+<li><strong><code>calibration()</code> / <code>predict.lms()</code></strong>：LMS 相关完整功能</li>
+<li><strong><code>rqres.plot()</code></strong>：残差诊断图</li>
+<li><strong><code>gamlss.family</code> 系统</strong>：<code>as.family</code>、<code>checklink</code>、<code>show.link</code>、<code>make.link.gamlss</code></li>
+<li><strong><code>fittedMN()</code></strong>：多项分布拟合值</li>
+</ol>
+<h4 id="_4">低优先级（辅助/内部函数）</h4>
+<ol>
+<li><strong>S3 方法</strong>：<code>plot.pb</code>、<code>coef.pb</code>、<code>print.pb</code>、<code>knots.pb</code> 等平滑项 S3 方法</li>
+<li><strong><code>plotBEINF/BEINF0/BEINF1/ZAGA/ZAIG/BEOI/BEZI</code></strong>：分布可视化辅助</li>
+<li><strong><code>meanBEINF/ZAGA/ZAIG</code> 等</strong>：分布均值辅助</li>
+<li><strong><code>tofySICHEL</code>、<code>VSICHEL</code>、<code>tofyS</code>、<code>zetaP</code></strong>：分布内部辅助</li>
+<li><strong><code>GetBI_C</code>、<code>get_C</code></strong>：C 语言归一化常数辅助</li>
+<li><strong><code>gamlssNews()</code></strong>：版本新闻</li>
+<li><strong><code>quantileW</code>、<code>centileSkew</code>、<code>SKmoment_*</code> 等</strong>：形状工具内部辅助</li>
+</ol>
+<hr />
+<h2 id="5">5. 文件映射速查表</h2>
+<h3 id="python-r">Python 模块 → R 源文件</h3>
+<table>
+<thead>
+<tr>
+<th>Python 模块</th>
+<th>对应 R 文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>omnilss.fitting</code></td>
+<td><code>gamlss/R/gamlss-5.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.fitting_cg</code></td>
+<td><code>gamlss/R/gamlss-5.R</code>（CG 算法扩展）</td>
+</tr>
+<tr>
+<td><code>omnilss.gamlssML</code></td>
+<td><code>gamlss/R/gamlssML.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.gamlssVGD_23_12_21</code></td>
+<td><code>gamlss/R/gamlssVGD_23_12_21.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.controls</code></td>
+<td><code>gamlss/R/gamlss-5.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.update</code></td>
+<td><code>gamlss/R/update.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.predict_gamlss_23_12_21</code></td>
+<td><code>gamlss/R/predict.gamlss_23_12_21.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.predictAll_22_08_22</code></td>
+<td><code>gamlss/R/predictAll_22_08_22.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.lpred</code></td>
+<td><code>gamlss/R/lpred.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.prodist</code></td>
+<td><code>gamlss/R/prodist.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.Formulae2data</code></td>
+<td><code>gamlss/R/Formulae2data.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.operations</code></td>
+<td><code>gamlss/R/extra.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.acfResid</code></td>
+<td><code>gamlss/R/acfResid.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.worm_plot</code></td>
+<td><code>gamlss/R/wp.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.qstats</code></td>
+<td><code>gamlss/R/qstats.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.LR_test_12_06_2013</code></td>
+<td><code>gamlss/R/LR-test-12-06-2013.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.VuongClarkTest</code></td>
+<td><code>gamlss/R/VuongClarkTest.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.DevianceIncr</code></td>
+<td><code>gamlss/R/DevianceIncr.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.hatvalues</code></td>
+<td><code>gamlss/R/hatvalues.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.logLik</code></td>
+<td><code>gamlss/R/logLik.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.vcov_gamlss</code></td>
+<td><code>gamlss/R/vcov-gamlss.R</code> + <code>get-K-rvcov-16-06-2913.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.confint_gamlss_29_06_22</code></td>
+<td><code>gamlss/R/confint-gamlss-29-06-22.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.SUMMARY</code></td>
+<td><code>gamlss/R/SUMMARY.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.print</code></td>
+<td><code>gamlss/R/print.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.getSmo</code></td>
+<td><code>gamlss/R/getSmo-18-6-13.R</code> + <code>edf.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.gen_likelihood</code></td>
+<td><code>gamlss/R/gen-Likelihood.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.prof_dev</code></td>
+<td><code>gamlss/R/PROFILE_new_19-08-12.R</code> + <code>profterm_18_05_13.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.find_hyper</code></td>
+<td><code>gamlss/R/findhyper-23-05-13.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.dtop</code></td>
+<td><code>gamlss/R/dtop.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.plot</code></td>
+<td><code>gamlss/R/plot.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.fitted_plot</code></td>
+<td><code>gamlss/R/fitted-plot.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.pdfplot</code></td>
+<td><code>gamlss/R/pdfplot.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.term_plot_new</code></td>
+<td><code>gamlss/R/term.plot-new.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.par_plot</code></td>
+<td><code>gamlss/R/par_plot-21-5-13.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.plot2way</code></td>
+<td><code>gamlss/R/plot2way.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.HistDist_03_10_13</code></td>
+<td><code>gamlss/R/HistDist-03-10-13.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.histSmo</code></td>
+<td><code>gamlss/R/histSmo.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.getPEF</code></td>
+<td><code>gamlss/R/getPEF.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.getQuantile</code></td>
+<td><code>gamlss/R/getQuantile.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.FitTail</code></td>
+<td><code>gamlss/R/FitTail.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.loglogSurv</code></td>
+<td><code>gamlss/R/FitTail.R</code>（<code>logSurv0</code> 别名）</td>
+</tr>
+<tr>
+<td><code>omnilss.loglogplot</code></td>
+<td><code>gamlss/R/FitTail.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.ECDF</code></td>
+<td><code>gamlss/R/FitTail.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.stepGAIC_03_10_13</code></td>
+<td><code>gamlss/R/stepGAIC-03-10-13..R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.stepGAICAll_A_parallel</code></td>
+<td><code>gamlss/R/stepGAICAll-A-parallel.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.stepGAICAll_B_Parallel</code></td>
+<td><code>gamlss/R/stepGAICAll-B-Parallel.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.DropAddStepGAIC_Parallel</code></td>
+<td><code>gamlss/R/DropAddStepGAIC-Parallel.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.stepTGD</code></td>
+<td><code>gamlss/R/stepTGD.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.fitDist</code></td>
+<td><code>gamlss/R/fitDist.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.fitDistPred</code></td>
+<td><code>gamlss/R/fitDistPred.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.chooseDistParallel</code></td>
+<td><code>gamlss/R/chooseDistParallel.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.centilesPLOT</code></td>
+<td><code>gamlss/R/centilesPLOT.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.centilescom</code></td>
+<td><code>gamlss/R/centilescom.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.centilesFan</code></td>
+<td><code>gamlss/R/centilesFan.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.centile_pred_30_06_22</code></td>
+<td><code>gamlss/R/centile-pred_30_06_22.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.lms</code></td>
+<td><code>gamlss/R/lms.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.quantSheets</code></td>
+<td><code>gamlss/R/quantSheets.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.quantSheets_control</code></td>
+<td><code>gamlss/R/quantSheets.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.getZmatrix</code></td>
+<td><code>gamlss/R/pbm.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.vis_lo</code></td>
+<td><code>gamlss/R/lo_new.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.Rsq</code></td>
+<td><code>gamlss/R/extra.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.smoothers.pb</code></td>
+<td><code>gamlss/R/pb.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.smoothers.ps</code></td>
+<td><code>gamlss/R/PS.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.smoothers.cs</code></td>
+<td><code>gamlss/R/cubicSplines-10-08-12.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.hazardFun</code></td>
+<td><code>gamlss.dist/R/hazard.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.flexDist</code></td>
+<td><code>gamlss.dist/R/flexDist.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.momentSK</code></td>
+<td><code>gamlss.dist/R/Functions_for_SK_in_gamlss.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.centileSK</code></td>
+<td><code>gamlss.dist/R/Functions_for_SK_in_gamlss.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.centileKurt</code></td>
+<td><code>gamlss.dist/R/Functions_for_SK_in_gamlss.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.theoCentileSK</code></td>
+<td><code>gamlss.dist/R/Functions_for_SK_in_gamlss.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.plotCentileSK</code></td>
+<td><code>gamlss.dist/R/Functions_for_SK_in_gamlss.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.checkMomentSK</code></td>
+<td><code>gamlss.dist/R/Functions_for_SK_in_gamlss.R</code></td>
+</tr>
+<tr>
+<td><code>omnilss.checkCentileSK</code></td>
+<td><code>gamlss.dist/R/Functions_for_SK_in_gamlss.R</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="6">6. 未实现功能完整清单</h2>
+<p>以下是所有 ❌ 未实现的 R 符号，按包和文件分组，供开发时直接参考。</p>
+<h3 id="61-gamlss">6.1 gamlss 核心包未实现列表</h3>
+<p><strong>拟合引擎</strong>
+- <code>gamlssNews()</code> — <code>gamlss-5.R</code>
+- <code>parameterOut()</code> — <code>gamlss-5.R</code>（内部）
+- <code>get.smoothers()</code> — <code>gamlss-5.R</code>（内部）
+- <code>get.object()</code> — <code>gamlss-5.R</code>（内部）
+- <code>additive.fit()</code> — <code>add.r</code>（内部）</p>
+<p><strong>预测</strong>
+- <code>predictAll()</code> — <code>predictAll_22_08_22.R</code>（顶层导出缺失）
+- <code>getAll.formulae2data()</code> — <code>Formulae2data.R</code>（内部）
+- <code>concat()</code> — <code>predict.gamlss_23_12_21.R</code>（内部）</p>
+<p><strong>诊断</strong>
+- <code>rqres1()</code> — <code>rqres.R</code>（内部）
+- <code>rqres.plot()</code> — <code>rqresplot_new.R</code>
+- <code>Qtest()</code> — <code>qstats.R</code>（内部）
+- <code>get.par.df()</code> — <code>qstats.R</code>（内部）
+- <code>model2formulae2data()</code> — <code>hatvalues.R</code>（内部）
+- <code>edf()</code> — <code>edf.R</code>（单项有效自由度）</p>
+<p><strong>绘图</strong>
+- <code>plotLME()</code> — <code>term.plot-new.R</code>（内部）
+- <code>draw.polys.in()</code> — <code>term.plot-new.R</code>（内部）
+- <code>CheckSmoList()</code> — <code>term.plot-new.R</code>（内部）
+- <code>loglogplot0()</code> — <code>FitTail.R</code>（别名）
+- <code>ESURV()</code> — <code>FitTail.R</code>
+- <code>quantile_weights()</code> — <code>FitTail.R</code>（内部）
+- <code>bp()</code> 及其所有内部函数 — <code>bp.R</code>
+- <code>plot.histSmo()</code> / <code>lines.histSmo()</code> / <code>print.histSmo()</code> — <code>histSmo.R</code></p>
+<p><strong>模型选择</strong>
+- <code>stepGAIC.VR()</code> — <code>stepGAIC-03-10-13..R</code>
+- <code>stepGAIC.CH()</code> — <code>stepGAIC-03-10-13..R</code>
+- <code>gamlss.scope()</code> — <code>stepGAIC-03-10-13..R</code>
+- <code>stepTGDAll.A()</code> — <code>stepTGDAll-A-parallel.R</code>
+- <code>predictAll.V()</code> — <code>fitDistPred.R</code>（内部）</p>
+<p><strong>平滑项（全部未实现）</strong>
+- <code>pbm()</code> / <code>pbm.control()</code> / <code>gamlss.pbm()</code> / <code>print.pbm()</code> — <code>pbm.R</code>
+- <code>pbz()</code> / <code>pbz.control()</code> / <code>gamlss.pbz()</code> / <code>print.pbz()</code> — <code>pb_goingtozero.R</code>
+- <code>pbo()</code> / <code>pbo.control()</code> / <code>gamlss.pbo()</code> — <code>pbo_original.R</code>
+- <code>pbp()</code> / <code>pbp.control()</code> / <code>gamlss.pbp()</code> — <code>pbp.R</code>
+- <code>pbc()</code> / <code>pbc.control()</code> / <code>gamlss.pbc()</code> / <code>print.pbc()</code> — <code>pbc.R</code>
+- <code>pvc()</code> / <code>pvc.control()</code> / <code>gamlss.pvc()</code> / <code>coef.pvc()</code> / <code>fitted.pvc()</code> / <code>print.pvc()</code> / <code>plot.pvc()</code> — <code>pvc.R</code>
+- <code>cy()</code> / <code>cy.control()</code> / <code>gamlss.cy()</code> / <code>print.cy()</code> — <code>cy.R</code>
+- <code>fp()</code> / <code>bfp()</code> / <code>gamlss.fp()</code> — <code>fracpoly.R</code>
+- <code>lo.control()</code> / <code>gamlss.lo()</code> — <code>lo_new.R</code>（<code>lo()</code> 和 <code>vis.lo()</code> 部分实现）
+- <code>gamlss.random()</code> / <code>plot.random()</code> / <code>coef.random()</code> / <code>fitted.random()</code> / <code>print.random()</code> / <code>getMarginal()</code> — <code>random.R</code>
+- <code>re()</code> / <code>gamlss.re()</code> — <code>re_gamlss_lme_test.R</code>
+- <code>ri()</code> / <code>gamlss.ri()</code> / <code>plot.ri()</code> / <code>coef.ri()</code> / <code>fitted.ri()</code> / <code>print.ri()</code> — <code>ri.R</code>
+- <code>ridge()</code> / <code>gamlss.ridge()</code> — <code>ridge.R</code>
+- <code>pp()</code> / <code>gamlss.pp()</code> — <code>powerpoly.R</code>
+- <code>polyS()</code> / <code>poly.matrix()</code> — <code>POLY.R</code>
+- <code>pcat()</code> / <code>gamlss.pcat()</code> / <code>plot.pcat()</code> / <code>coef.pcat()</code> / <code>print.pcat()</code> / <code>fitted.pcat()</code> — <code>p-categorical.R</code>
+- <code>scs()</code> — <code>cubicSplines-10-08-12.R</code>
+- <code>plot.pb()</code> / <code>coef.pb()</code> / <code>fitted.pb()</code> / <code>print.pb()</code> / <code>knots.pb()</code> — <code>pb.R</code>（S3 方法）</p>
+<p><strong>LMS / 分位数</strong>
+- <code>ptrans()</code> — <code>lms.R</code>（内部）
+- <code>predict.lms()</code> — <code>lms.R</code>（S3 方法）
+- <code>calibration()</code> — <code>lms.R</code>
+- <code>invptrans()</code> — <code>quantSheets.R</code>（内部）
+- <code>print.quantSheets()</code> / <code>fitted.quantSheets()</code> / <code>predict.quantSheets()</code> / <code>residuals.quantSheets()</code> — <code>quantSheets.R</code>（S3 方法）</p>
+<h3 id="62-gamlssdist">6.2 gamlss.dist 分布包未实现列表</h3>
+<p><strong>分布族</strong>
+- <code>GP</code> 广义 Pareto — <code>GeneralisedPareto.R</code></p>
+<p><strong>分布辅助函数</strong>
+- <code>as.family()</code> / <code>gamlss.family()</code> / <code>gamlss.family.default()</code> / <code>as.gamlss.family()</code> / <code>print.gamlss.family()</code> / <code>checklink()</code> — <code>gamlss-family.R</code>
+- <code>show.link()</code> / <code>make.link.gamlss()</code> — <code>make-link-gamlss.R</code>
+- <code>plotBEINF()</code> / <code>meanBEINF()</code> — <code>BEINF.R</code>
+- <code>plotBEINF0()</code> / <code>meanBEINF0()</code> — <code>BEINF0.R</code>
+- <code>plotBEINF1()</code> / <code>meanBEINF1()</code> — <code>BEINF1.R</code>
+- <code>plotZAGA()</code> / <code>meanZAGA()</code> — <code>ZAGA.R</code>
+- <code>plotZAIG()</code> / <code>meanZAIG()</code> — <code>ZAIG.R</code>
+- <code>plotBEOI()</code> / <code>meanBEOI()</code> — <code>BEOI.r</code>
+- <code>plotBEZI()</code> / <code>meanBEZI()</code> — <code>BEZI.r</code>
+- <code>tofySICHEL()</code> / <code>VSICHEL()</code> — <code>SICHEL-10-09-12.R</code>
+- <code>tofyS()</code> — <code>SI.R</code>
+- <code>zetaP()</code> — <code>ZIPF.R</code>
+- <code>checkBCPE()</code> — <code>checkBCPE.R</code>
+- <code>GetBI_C()</code> — <code>DoubleBinomial.R</code>
+- <code>get_C()</code> — <code>DoublePoisson-30-12-14.R</code>
+- <code>fittedMN()</code> — <code>multin-23-09-12.R</code></p>
+<p><strong>通用族构造器</strong>
+- <code>Family()</code> / <code>Family.d()</code> / <code>Family.p()</code> / <code>Family.q()</code> / <code>Family.r()</code> — <code>genFamily.R</code></p>
+<p><strong>矩/分位数工具</strong>
+- <code>centileSkew()</code> — <code>Functions_for_SK_in_gamlss.R</code>
+- <code>quantileW()</code> — <code>Functions_for_SK_in_gamlss.R</code>（内部）
+- <code>SKmoment_col()</code> / <code>SKmoment_gray()</code> / <code>SKmomentBoth()</code> / <code>SKcentile_col()</code> / <code>SKcentile_gray()</code> / <code>SKcentileBoth()</code> — <code>Functions_for_SK_in_gamlss.R</code>（内部绘图）</p>
+<p><strong>绘图骨架</strong>
+- <code>mtexti()</code> — <code>PlottingDistributions.R</code>（内部）</p>
+<hr />
+<p><em>本文档由 OmniLSS 项目自动审计生成，最后更新：2026-05-23</em><br />
+<em>参考：<a href="../R/gamlss/NAMESPACE">R/gamlss/NAMESPACE</a>、<a href="../R/gamlss.dist/NAMESPACE">R/gamlss.dist/NAMESPACE</a></em></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

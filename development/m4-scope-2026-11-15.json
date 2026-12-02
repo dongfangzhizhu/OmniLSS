@@ -1,0 +1,239 @@
+{
+  "counts": {
+    "missing_symbols": 0,
+    "no_function_surface": 1,
+    "out_of_scope": 3,
+    "packages": 9,
+    "packages_without_evidence_tests": 0,
+    "surface_complete": 8,
+    "surface_gap": 0
+  },
+  "decision": "D2.246",
+  "milestone": "M4",
+  "out_of_scope": {
+    "gamlss": "core package; its surface is the M1/M3 coverage target, not P4",
+    "gamlss.dist": "core distribution package; validated by the golden/parity gates",
+    "gamlss2": "separate specification / version / evidence track; must not block 1.0"
+  },
+  "packages": [
+    {
+      "evidence_tests": [
+        "test_gamlss_cens.py",
+        "test_censored_fit.py",
+        "test_censored_predict.py",
+        "test_censored_resid.py",
+        "test_censored_information_criteria.py"
+      ],
+      "exported": 5,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete and evidence modules exist",
+      "order": 99,
+      "package": "gamlss.cens",
+      "parity": {
+        "r_consistency_test": 4,
+        "tested": 1
+      },
+      "priority": 1,
+      "rationale": "censoring is a modelling need, not a presentation layer",
+      "status": "surface_complete",
+      "surface": {
+        "module_export": 5
+      },
+      "tracked_symbols": 5
+    },
+    {
+      "evidence_tests": [
+        "test_bct_truncation_parity.py",
+        "test_truncated_initial_values.py"
+      ],
+      "exported": 8,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete and evidence modules exist",
+      "order": 99,
+      "package": "gamlss.tr",
+      "parity": {
+        "r_consistency_test": 5,
+        "tested": 3
+      },
+      "priority": 1,
+      "rationale": "truncation pairs with censoring in the same user workflow",
+      "status": "surface_complete",
+      "surface": {
+        "module_export": 8
+      },
+      "tracked_symbols": 8
+    },
+    {
+      "evidence_tests": [
+        "test_mixtures.py",
+        "test_mixtures_accessors.py"
+      ],
+      "exported": 12,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete and evidence modules exist",
+      "order": 1,
+      "package": "gamlss.mx",
+      "parity": {
+        "r_consistency_test": 3,
+        "tested": 9
+      },
+      "priority": 2,
+      "rationale": "finite mixtures are the next modelling capability",
+      "status": "surface_complete",
+      "surface": {
+        "module_export": 12
+      },
+      "tracked_symbols": 12
+    },
+    {
+      "evidence_tests": [
+        "test_add_controls.py"
+      ],
+      "exported": 15,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete and evidence modules exist",
+      "order": 2,
+      "package": "gamlss.add",
+      "parity": {
+        "r_consistency_test": 4,
+        "tested": 11
+      },
+      "priority": 2,
+      "rationale": "additive terms (ga/ba/nn/fk/tr) extend the formula surface",
+      "status": "surface_complete",
+      "surface": {
+        "module_export": 15
+      },
+      "tracked_symbols": 15
+    },
+    {
+      "evidence_tests": [
+        "test_spatial.py"
+      ],
+      "exported": 9,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete and evidence modules exist",
+      "order": 1,
+      "package": "gamlss.spatial",
+      "parity": {
+        "r_consistency_test": 2,
+        "tested": 7
+      },
+      "priority": 3,
+      "rationale": "spatial smoothers build on the smooth-term framework",
+      "status": "surface_complete",
+      "surface": {
+        "module_export": 9
+      },
+      "tracked_symbols": 9
+    },
+    {
+      "evidence_tests": [
+        "test_gamlss_foreach_evidence.py"
+      ],
+      "exported": 13,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete and evidence modules exist",
+      "order": 2,
+      "package": "gamlss.foreach",
+      "parity": {
+        "r_consistency_test": 1,
+        "tested": 12
+      },
+      "priority": 3,
+      "rationale": "parallel/bootstrap helpers are infrastructure",
+      "status": "surface_complete",
+      "surface": {
+        "module_export": 13
+      },
+      "tracked_symbols": 13
+    },
+    {
+      "evidence_tests": [
+        "test_gamlss_prepdata_evidence.py"
+      ],
+      "exported": 59,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete and evidence modules exist",
+      "order": 3,
+      "package": "gamlss.prepdata",
+      "parity": {
+        "r_consistency_test": 1,
+        "tested": 58
+      },
+      "priority": 3,
+      "rationale": "data diagnostics support modelling but are not a fit path",
+      "status": "surface_complete",
+      "surface": {
+        "module_def": 1,
+        "module_export": 58
+      },
+      "tracked_symbols": 59
+    },
+    {
+      "evidence_tests": [
+        "test_gamlss_ggplots_evidence.py"
+      ],
+      "exported": 109,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete and evidence modules exist",
+      "order": 1,
+      "package": "gamlss.ggplots",
+      "parity": {
+        "r_consistency_test": 5,
+        "tested": 104
+      },
+      "priority": 4,
+      "rationale": "presentation layer; pixel parity is explicitly not required",
+      "status": "surface_complete",
+      "surface": {
+        "module_export": 109
+      },
+      "tracked_symbols": 109
+    },
+    {
+      "evidence_tests": [],
+      "exported": 0,
+      "missing_symbols": [],
+      "next_action": "hold: surface complete, no dedicated evidence module",
+      "order": 2,
+      "package": "gamlss.data",
+      "parity": {},
+      "priority": 4,
+      "rationale": "datasets only; no function surface to port",
+      "status": "no_function_surface",
+      "surface": {},
+      "tracked_symbols": 0
+    }
+  ],
+  "priority_groups": {
+    "1": [
+      "gamlss.cens",
+      "gamlss.tr"
+    ],
+    "2": [
+      "gamlss.mx",
+      "gamlss.add"
+    ],
+    "3": [
+      "gamlss.spatial",
+      "gamlss.foreach",
+      "gamlss.prepdata"
+    ],
+    "4": [
+      "gamlss.ggplots",
+      "gamlss.data"
+    ]
+  },
+  "schema_version": 1,
+  "sources": {
+    "coverage": "docs/development/r-symbol-coverage.json",
+    "plan_section": "DEVELOPMENT_PLAN section P4"
+  },
+  "task": "P4 scope",
+  "verdict": {
+    "first_work_item": null,
+    "inventory_complete": true,
+    "notes": "This is a scope inventory, not an M4 gate. All surrounding R packages with function surfaces are currently surface-complete with dedicated evidence modules (0 missing symbols); every package is in hold state pending M4 closure."
+  }
+}

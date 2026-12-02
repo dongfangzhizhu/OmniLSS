@@ -1,0 +1,1341 @@
+{
+  "generated_at": "2026-12-02T00:07:03.291751+00:00",
+  "source_repo_root": "D:\\AI\\my\\githubprojs\\OmniLSS",
+  "scope": {
+    "out_of_scope_packages": [
+      "gamlss2"
+    ],
+    "in_scope_definition": "A symbol is in scope for 1.0 iff its R package is not listed in out_of_scope_packages. See stats.in_scope_exports for the count.",
+    "counting_note": "Out-of-scope exports are still enumerated in the per-symbol matrix for completeness and ARE included in raw totals (e.g. r_exports_total / surface_missing); they are NOT OmniLSS 1.0 delivery targets and do not count against 1.0 completeness. Filter on in_scope / in_scope_exports for the 1.0 figure.",
+    "notice": "gamlss2 is out of scope for OmniLSS 1.0: separate spec / version / evidence, does not block 1.0 (deliverable plan sections 1.2, 22.6)."
+  },
+  "stats": {
+    "total_registered": 146,
+    "status_distribution": {
+      "experimental": 104,
+      "implemented": 22,
+      "compat_alias": 20
+    },
+    "validated_count": 22,
+    "experimental_count": 104,
+    "compat_alias_count": 20,
+    "placeholder_count": 0,
+    "missing_count": 0
+  },
+  "families": {
+    "BB": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCCG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCCGO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCCGUNTR": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCPE": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCPEO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCPEUNTR": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCT": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCTO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BCTUNTR": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BE": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "BEINF": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "BEINF0": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BEINF1": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BEO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BEOI": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BEZI": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BI": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "BINOM_1_31": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BINOM_2_33": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BINOM_3_33": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "BNB": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTR01_2_13": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTR01_4_33": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTRPLUS_1_1": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTRPLUS_2_11": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTRPLUS_3_13": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTRPLUS_4_33": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTR_2_12": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTR_3_11": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "CONTR_4_13": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "COUNT_1_22": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "COUNT_1_31": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "COUNT_2_32": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "COUNT_2_32R": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "COUNT_2_33": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "COUNT_3_32": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "COUNT_3_33": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "DBI": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "DBURR12": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "DEL": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "DELAPORT": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "DPO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "DPO1": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "EGB2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "EXGAUS": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "EXP": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "GA": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "GAF": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GB1": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GB2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GENERALISEDPOISSON": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GEOM": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "GEOMO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GIG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GP": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GPO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GT": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "GU": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "IG": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "IGA": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "IGAMMA": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "JSU": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "JSUO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "LG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "LNO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "LO": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "LOGITNO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "LOGNO": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "LOGNO2": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "LOGSHASH": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "LOGSHASHO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "LQNO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "MN3": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "MN4": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "MN5": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "MULTIN": {
+      "implementation_status": "compat_alias",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "NBF": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "NBI": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "NBII": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "NET": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "NO": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "NO2": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "NOF": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PARETO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PARETO1": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PARETO1O": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PARETO2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PARETO2O": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PE": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "PE2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PIG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PIG2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "PO": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "RG": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "RGE": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SEP": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SEP1": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SEP2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SEP3": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SEP4": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SHASH": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SHASHO": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SHASHO2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SI": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SICHEL": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SIMPLEX": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SN1": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SN2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "SST": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ST1": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ST2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ST3": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ST3C": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ST4": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ST5": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "TF": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "TF2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "WARING": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "WEI": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "WEI2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "WEI3": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "YULE": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZABB": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZABI": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZABNB": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZAGA": {
+      "implementation_status": "implemented",
+      "is_production_safe": true,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "ZAIG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZALG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZANBI": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZAP": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZAPIG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZASICHEL": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZAZIPF": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZIBB": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZIBI": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZIBNB": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZILG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZINBF": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZINBI": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZIP": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "VALIDATED"
+    },
+    "ZIP2": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZIPF": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "VALIDATED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZIPIG": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    },
+    "ZISICHEL": {
+      "implementation_status": "experimental",
+      "is_production_safe": false,
+      "has_dqr": true,
+      "has_fitting": true,
+      "has_smoothing": true,
+      "evidence_tier_dpqr": "UNSUPPORTED",
+      "evidence_tier_fitting": "EXPERIMENTAL"
+    }
+  }
+}

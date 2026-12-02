@@ -1,0 +1,2837 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="High-Performance GAMLSS in Python using JAX">
+      
+      
+        <meta name="author" content="OmniLSS Team">
+      
+      
+        <link rel="canonical" href="https://dongfangzhizhu.github.io/OmniLSS/OMNILSS_MASTER_DEVELOPMENT_PLAN/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>OmniLSS 24 周技术重构与商业化落地总规划（Master Development Plan） - OmniLSS Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#omnilss-24-master-development-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="OmniLSS Documentation" class="md-header__button md-logo" aria-label="OmniLSS Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OmniLSS Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              OmniLSS 24 周技术重构与商业化落地总规划（Master Development Plan）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/dongfangzhizhu/OmniLSS" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dongfangzhizhu/OmniLSS
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tutorials/quickstart/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/user-api/" class="md-tabs__link">
+          
+  
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../benchmarks/wp14-r-vs-omnilss-benchmark/" class="md-tabs__link">
+          
+  
+  
+  Validation and Testing
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../development/offline-dev-bootstrap-2026-05-17/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../architecture/core-pro-boundary/" class="md-tabs__link">
+          
+  
+  
+  Architecture
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../maintenance/code-audit-2026-05-15/" class="md-tabs__link">
+          
+  
+  
+  Maintenance and Notes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../legal/license-audit-phase0/" class="md-tabs__link">
+          
+  
+  
+  Legal
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="OmniLSS Documentation" class="md-nav__button md-logo" aria-label="OmniLSS Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OmniLSS Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dongfangzhizhu/OmniLSS
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-families/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distribution Families & Capability Gates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-fitting-algorithms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fitting Algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-smoothers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Smoothers & Random Effects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-prediction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prediction & Serialization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-model-selection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Selection & Diagnostics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-custom-extensions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Distributions & Smoothers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-industry-showcases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Industry Showcases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-r-consistency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Consistency & Golden Artifacts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tutorial-grpc-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC & HTTP Serving
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/user-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/algorithms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/grpc-boundary-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC Boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/serving-runtime-prototype/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving Runtime Prototype
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/monitoring-runtime-prototype/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring Runtime Prototype
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation and Testing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation and Testing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/wp14-r-vs-omnilss-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WP-1.4 R vs OmniLSS Benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/wp21-panel-scale-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WP-2.1 10K Panel Scale Benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/cg-algorithm-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CG Algorithm Integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reports/hessian_audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hessian Audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/test-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/r-consistency-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Consistency Coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/offline-dev-bootstrap-2026-05-17/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline Development Bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/r-environment-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R Environment Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CODE_OF_CONDUCT.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code of Conduct
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/dongfangzhizhu/OmniLSS/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/core-pro-boundary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core/Pro Boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/30-day-feature-freeze/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    30-Day Feature Freeze
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-001-distribution-protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 001 Distribution Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-002-optimizer-interface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 002 Optimizer Interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-003-formula-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 003 Formula System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-004-parameter-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 004 Parameter System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-005-jax-functional-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 005 JAX Functional Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-006-device-aware-method-selection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR 006 Device-Aware Method Selection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintenance and Notes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Maintenance and Notes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintenance/code-audit-2026-05-15/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code Audit (2026-05-15)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintenance/30-day-refactor-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    30-Day Refactor Status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../positioning-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Positioning Phase 0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/family-math-derivations-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Family Math Derivations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/note-01-differentiable-rs-jax/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differentiable RS JAX
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/note-02-numerical-stability-distributional-regression/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical Stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/note-03-differentiable-distribution-runtime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differentiable Runtime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/phase1-blog-series/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 Blog Series
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../notes/phase1-paper-draft-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 Paper Outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Legal
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Legal
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../legal/license-audit-phase0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License Audit Phase 0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../legal/license-firewall-phase1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License Firewall Phase 1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一、 执行摘要与北极星目标
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="一、 执行摘要与北极星目标">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.1 核心战略判断
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.2 24 周演进路线图
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adr" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        二、 基线诊断快照与关键决策记录（ADR）纠偏
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="二、 基线诊断快照与关键决策记录（ADR）纠偏">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 当前代码与实测基线
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-7-adr-appendix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 必须回写修正的 7 条历史技术决策记录（ADR Appendix）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        三、 24 周分阶段执行计划
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="三、 24 周分阶段执行计划">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#stage-0week-0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stage 0（Week 0 — 已完成）：仓库深度瘦身与坏味道清理
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stage-1weeks-16p0-jax" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stage 1（Weeks 1–6）：技术与学术止血（P0 数学修复 + JAX 内核重塑 + 诚实基准）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Stage 1（Weeks 1–6）：技术与学术止血（P0 数学修复 + JAX 内核重塑 + 诚实基准）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#week-12-p0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 1–2：修复静默破坏数值正确性的 P0 级数学与语法硬伤
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#week-34jax-jax_rs_corepy-jax_rs_integrationpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 3–4：JAX 核心求解器重塑（jax_rs_core.py &amp; jax_rs_integration.py）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#week-56-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 5–6：重建可信基准测试与真实 CI 门禁
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stage-2weeks-714-joss" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stage 2（Weeks 7–14）：核心护城河突破与 JOSS 顶级学术发布
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Stage 2（Weeks 7–14）：核心护城河突破与 JOSS 顶级学术发布">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#week-710-jax-25-xla" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 7–10：统一纯 JAX 一等引擎（25 个旗舰分布 + 单模型惩罚 XLA 化）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#week-1112widedeep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 11–12：Wide&amp;Deep 与贝叶斯推断理论升级
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#week-1314joss-v050" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 13–14：JOSS 论文投稿与社区 v0.5.0 发布
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stage-3weeks-1524-gpl-mvp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stage 3（Weeks 15–24）：洁净室去 GPL 拆分与二期商业化 MVP
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Stage 3（Weeks 15–24）：洁净室去 GPL 拆分与二期商业化 MVP">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#week-1518clean-room-apache-20-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 15–18：法律与架构洁净室拆分（Clean-Room Apache-2.0 Core）（已由上述决策取消）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#week-1921" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 19–21：生产级服务硬化与安全工程（解决全部并发/安全隐患）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#week-2224-mvpomnilss-pro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Week 22–24：商业化二期 MVP（omnilss-pro 重建）与种子客户试点
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kpi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        四、 阶段验收门禁（KPI）与风险控制矩阵
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="四、 阶段验收门禁（KPI）与风险控制矩阵">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        关键风险与对策
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="omnilss-24-master-development-plan">OmniLSS 24 周技术重构与商业化落地总规划（Master Development Plan）</h1>
+<blockquote>
+<p><strong>规划基准说明</strong>：本规划完全基于当前仓库可执行源码的深度审计与 <code>.venv</code> + <code>Rscript</code> 实测数据制定，不采信任何历史宣传性文档。<br />
+<strong>战略定位（已确认）</strong>：
+1. <strong>阶段优先级</strong>：前 14 周以建立<strong>顶级学术开源声誉（JOSS 论文 + 可复现基准 + 纯 JAX 面板/Wide&amp;Deep/Bayes 引擎）</strong>为核心，第 15–24 周完成洁净室合规拆分与商业化二期 MVP 验证。
+2. <strong>许可证路径</strong>：<strong>洁净室拆分（Clean-Room Split）</strong>——将纯 JAX 核心引擎（<code>jax_rs_core</code> / <code>panel_batch</code> / <code>wide_deep</code> / <code>bayes</code>）独立重构为 <strong>Apache-2.0（或商业双许可）</strong> 核心包；原 1:1 移植的 R <code>gamlss</code> 兼容代码保留在独立可选的 <code>omnilss-r-compat</code>（<strong>GPLv3+</strong>）包中。
+3. <strong>团队与周期</strong>：1–2 名核心工程师（配合 AI 辅助开发），<strong>6 个月（24 周）</strong>分 4 个阶段推进。</p>
+</blockquote>
+<hr />
+<h2 id="_1">一、 执行摘要与北极星目标</h2>
+<h3 id="11">1.1 核心战略判断</h3>
+<p>经过对核心代码（118,371 行）、测试套件（10.4 万行）及竞品（<code>ondil</code>、<code>gamlss-python</code>、<code>R/gamlss</code>、<code>R/gamlss2</code>）的源码级对照，项目的真实护城河与短板如下：
+- <strong>唯一具备壁垒的技术资产（The Moat）</strong>：
+  1. <strong>分桶 XLA <code>vmap(lax.scan)</code> 大规模面板分布回归引擎</strong>（<a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/jax_rs_core.py">jax_rs_core.py</a>、<a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/jax_rs_batch.py">jax_rs_batch.py</a>、<a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/panel_batch.py">panel_batch.py</a>）——在本地 CPU 上实测 200 组线性模型预热后仅 <strong>73 ms（约 2,700 models/s）</strong>、200 组 <code>pb(x)</code> 面板仅 <strong>3.26 s</strong>，这是 <code>R/gamlss</code>、<code>R/gamlss2</code>、<code>ondil</code> 与 <code>gamlss-python</code> 均不具备的工程代差。
+  2. <strong>可微结构化加性宽深网络 <code>WideDeepGAMLSS</code></strong>（<a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/deep/wide_deep.py">wide_deep.py</a>）与 <strong>Laplace 预条件 JAX 贝叶斯桥</strong>（<a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/bayes.py">bayes.py</a>）。
+- <strong>必须立刻止损的伪资产与反模式</strong>：
+  - 放弃以纯 Python/NumPy 循环“全量复刻 R 146 个分布”（其中 19 个为克隆 <code>NO</code>/<code>PO</code> 的空桩，仅 22 个通过生产准入，单模型 <code>pb(x)</code> 耗时 <strong>851 ms vs R 80 ms</strong>，慢 10.6 倍）。
+  - 放弃直接在当前空壳 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss-pro/src/omnilss_pro">omnilss-pro</a>（481 行无护城河的 gRPC 封装）与 GPLv3 传染性代码之上打包商业化产品。</p>
+<h3 id="12-24">1.2 24 周演进路线图</h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>flowchart LR
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    S0["Stage 0 (Week 0)&lt;br/&gt;深度仓库清理&lt;br/&gt;已在本轮完成"] --&gt; S1["Stage 1 (Weeks 1-6)&lt;br/&gt;止血与科学可靠&lt;br/&gt;P0数学修复+JAX内核重塑+诚实基准"]
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    S1 --&gt; S2["Stage 2 (Weeks 7-14)&lt;br/&gt;护城河突破与学术发布&lt;br/&gt;25个纯JAX分布+正交WideDeep+JOSS投稿"]
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    S2 --&gt; S3A["Stage 3A (Weeks 15-18)&lt;br/&gt;洁净室去GPL拆分&lt;br/&gt;Apache-2.0核心 vs GPLv3 R兼容包"]
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    S3A --&gt; S3B["Stage 3B (Weeks 19-24)&lt;br/&gt;生产级服务硬化与商业MVP&lt;br/&gt;多Worker隔离+安全加固+行业试点"]
+</code></pre></div>
+<hr />
+<h2 id="adr">二、 基线诊断快照与关键决策记录（ADR）纠偏</h2>
+<h3 id="21">2.1 当前代码与实测基线</h3>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>审计发现（源码与实测事实）</th>
+<th>对应文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>代码冗余度</strong></td>
+<td>118,371 行源码、1,007 个 <code>__all__</code> 导出；4 套 CG 实现、3 套平滑器体系、多组伪并行文件（实为串行）</td>
+<td><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/fitting.py">fitting.py</a>, <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/__init__.py">algorithms/<strong>init</strong>.py</a></td>
+</tr>
+<tr>
+<td><strong>分布覆盖真相</strong></td>
+<td>注册 146 个名称，含 19 个克隆 <code>NO</code>/<code>PO</code> 空桩、5 个重复别名；生产准入 22 个；<code>RS_JAX</code> 仅支持 <strong>6 个</strong></td>
+<td><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/family_capabilities.py">family_capabilities.py</a>, <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/gen_family_builder.py">gen_family_builder.py</a></td>
+</tr>
+<tr>
+<td><strong>单模型性能</strong></td>
+<td>500 行 <code>NO pb(x)</code>：R <code>gamlss</code> <strong>80.0 ms</strong> vs OmniLSS <code>RS</code> <strong>851.3 ms</strong>（慢 10.6x）</td>
+<td><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/rs_algorithm.py">rs_algorithm.py</a></td>
+</tr>
+<tr>
+<td><strong><code>RS_JAX</code> CPU 实测 (<span class="arithmatex">\(n=50\text{k}\)</span>)</strong></td>
+<td>6 个分布全快于 NumPy <code>RS</code>（1.23x–16.1x）；但 <code>TF</code> 未收敛（<code>dev_diff=37.44</code>），且 <code>PO</code>/<code>BI</code> 的 CPU <code>rqres</code> 占总耗时 90%+</td>
+<td><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/jax_rs_integration.py">jax_rs_integration.py</a></td>
+</tr>
+<tr>
+<td><strong>面板批量性能</strong></td>
+<td><code>fit_panel_gamlss</code> 200 组线性热态 <strong>73 ms</strong>，200 组 <code>pb(x)</code> 冷态 <strong>3.26 s</strong>；但因属性名写错 <code>d_function</code> 错失通用 JAX 分布</td>
+<td><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/panel_batch.py#L109-L115">panel_batch.py</a></td>
+</tr>
+<tr>
+<td><strong>基准与测试公信力</strong></td>
+<td><code>three_way_comparison.py</code> 把 R 启动/读 CSV 计入耗时并虚构偏差断言；CI 仅跑 165/628（26.3%）测试；32 个 R 测试重复同一数组</td>
+<td><a href="file:///D:/AI/my/githubprojs/OmniLSS/benchmarks/three_way_comparison.py">three_way_comparison.py</a>, <a href="file:///D:/AI/my/githubprojs/OmniLSS/.github/workflows/ci.yml">.github/workflows/ci.yml</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-7-adr-appendix">2.2 必须回写修正的 7 条历史技术决策记录（ADR Appendix）</h3>
+<ol>
+<li><strong>ADR-01（warm-start vs 纯 JAX 冷启动）</strong>：历史记录“纯 JAX 常数初始值第一步 WLS 必定爆炸”已过时。当前 <code>jax_rs_integration.py</code> 已改用 2–9 ms OLS warm-start（不再跑 NumPy RS），且 <code>.venv</code> 实测纯 <code>jax_rs_fit_core</code> 在不传热启动时 6 个内置分布全部收敛且 <code>eta_clip_ratio = 0.000</code>。</li>
+<li><strong>ADR-02（<code>max_inner=1</code> 的原因）</strong>：原记录“R <code>glim.fit</code> 每次外层只做 1 步 IRLS、多次内迭代必振荡”<strong>与 R 源码直接矛盾</strong>。<a href="file:///D:/AI/my/githubprojs/OmniLSS/R/gamlss/R/gamlss-5.R#L209,L1263">R/gamlss/R/gamlss-5.R</a> 中 <code>glim.control</code> 默认 <code>cyc = 50</code>（最多 50 步内迭代）。实测 <code>max_inner=5</code> 在 6 分布上均无振荡且收敛更快，并将原本 <code>max_inner=1</code> 不收敛的 <code>TF</code> 恢复收敛。</li>
+<li><strong>ADR-03（step-halving 回退保持旧值）</strong>：“收敛点附近 score 不为零”违反极大似然驻点 <span class="arithmatex">\(\nabla\ell=0\)</span> 定理；且回退保持旧值令 <code>final_gdev == g_dev</code>，使外层 <code>|Δdev| &lt; tol</code> 触发<strong>假收敛（Stagnation Misreported as Converged）</strong>。</li>
+<li><strong>ADR-04（WEI 均值参数化）</strong>：R <a href="file:///D:/AI/my/githubprojs/OmniLSS/R/gamlss.dist/R/WEI.R#L41">WEI.R</a> 确实为 <span class="arithmatex">\(E[Y] = \mu\,\Gamma(1+1/\sigma)\)</span>（<code>WEI3</code> 才是 <span class="arithmatex">\(E[Y]=\mu\)</span>）。须同步修复 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/prediction_runtime.py#L38-L50">prediction_runtime.py</a> 中 <code>predict_mean()</code> 对非均值分布直接返回 <code>mu</code> 的残留 Bug。</li>
+<li><strong>ADR-05（<code>build_ad_family</code> 定位）</strong>：<a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/ad.py">ad.py</a> <code>grad(grad(logpdf))</code> 产出的只是<strong>逐点观测 Hessian</strong>（非对数凹分布可为正导致 IRLS 发散，需手写期望 Fisher 或退化为 BHHH <code>-(score)^2</code>），属于降低维护成本的实用工程封装，并非学术壁垒级创新。</li>
+<li><strong>ADR-06（CPU 性能与 <code>TF</code> 慢因）</strong>：当前 <code>RS_JAX</code> 在 CPU <span class="arithmatex">\(n=50\text{k}\)</span> 上 6 分布全部快于 NumPy <code>RS</code>；用未 JIT AD 跑出 4.13 s 的是 NumPy <code>RS</code> 下的 <code>distributions.py::TF()</code>，而非 <code>jax_family_specs.py::make_tf_spec()</code>（后者手写导数仅 257 ms，但因简陋近似 <code>hess_nu = -0.5/(nu+1)^2</code> 导致 <code>dev_diff=37.44</code> 未收敛）。</li>
+<li><strong>ADR-07（RTX 3060 GPU 慢因）</strong>：“小矩阵 <code>p=2</code> 单模型顺序 IRLS 不适合 GPU，GPU 优势在于大批量并行”方向完全正确；但 <strong><code>jax.lax.while_loop</code> 内绝不存在每步 <code>block_until_ready()</code> 同步</strong>。RTX 3060 慢的三大真实根因是：<strong>消费卡 FP64 算力 1:64 阉割</strong> + <strong><code>jnp.linalg.lstsq</code> 在 GPU 上触发高开销 cuSOLVER SVD</strong> + <strong>事后 CPU <code>rqres</code> 残差占去大量总耗时</strong>。</li>
+</ol>
+<hr />
+<h2 id="24">三、 24 周分阶段执行计划</h2>
+<h3 id="stage-0week-0">Stage 0（Week 0 — 已完成）：仓库深度瘦身与坏味道清理</h3>
+<p>本轮已按“深度瘦身”标准完成以下无用/临时/死代码文件清理（全程未触碰 <code>R/</code>、<code>ondil/</code>、<code>gamlss-python/</code>、<code>.venv/</code>、<code>debianjaxgpu/</code>、<code>paper/</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>清理类别</th>
+<th>清理明细</th>
+<th>数量与体积</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>临时日志与缓存</strong></td>
+<td><code>tmp/</code>（临时日志与调试 JSON）、<code>.hypothesis/</code> 缓存、各子工程 <code>__pycache__/</code></td>
+<td><strong>1,744 个文件（28.84 MB）</strong></td>
+</tr>
+<tr>
+<td><strong>零断言打印脚本</strong></td>
+<td><code>omnilss/tests/</code> 下 19 个无 <code>def test_</code> / <code>class Test</code> 的纯 <code>print</code> 脚本（<code>test_*_dpqr.py</code>、<code>test_verbose*.py</code>、<code>test_diagnostics_demo.py</code> 等）</td>
+<td><strong>19 个文件（73.3 KB）</strong></td>
+</tr>
+<tr>
+<td><strong>一次性诊断脚本</strong></td>
+<td>整个 <code>benchmarks/diagnostic/</code> 目录，并同步清零 <a href="file:///D:/AI/my/githubprojs/OmniLSS/tools/tiered_collection.py">tiered_collection.py</a> 的 <code>BENCHMARK_KNOWN_EXCLUSIONS</code></td>
+<td><strong>36 个文件（129.6 KB）</strong></td>
+</tr>
+<tr>
+<td><strong>零引用死源码与空壳</strong></td>
+<td><code>inference/</code>、<code>core/likelihood/</code>、<code>core/losses/</code>、<code>smooth/</code>、<code>core/mixture.py</code>、<code>core/laplace.py</code>、<code>algorithms/cg_algorithm_full.py</code>、<code>fitting_jit.py</code>、<code>memory_optimization.py</code>、<code>runtime/</code>、<code>validation/</code>、<code>api/public/</code></td>
+<td><strong>33 个源码文件（82.7 KB）</strong></td>
+</tr>
+<tr>
+<td><strong>孤立死模块自测</strong></td>
+<td>上述死模块的 13 个专属测试文件（保留 <code>test_week2_numerical_stability.py</code>），并同步更新 <a href="file:///D:/AI/my/githubprojs/OmniLSS/.github/workflows/ci.yml">.github/workflows/ci.yml</a> 与 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/core/__init__.py">core/__init__.py</a></td>
+<td><strong>13 个测试文件（25.2 KB）</strong></td>
+</tr>
+<tr>
+<td><strong>总计</strong></td>
+<td><strong>已安全清理并验证 4 层收集门禁全绿（0 errors）</strong></td>
+<td><strong>1,845 个文件（29.15 MB）</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h3 id="stage-1weeks-16p0-jax">Stage 1（Weeks 1–6）：技术与学术止血（P0 数学修复 + JAX 内核重塑 + 诚实基准）</h3>
+<h4 id="week-12-p0">Week 1–2：修复静默破坏数值正确性的 P0 级数学与语法硬伤</h4>
+<ol>
+<li><strong>修复公式与平滑器对齐致命 Bug</strong>：</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/smooth_fitting.py#L156-L157">smooth_fitting.py</a>：<code>linear_columns</code> 必须按真实展开列数（<code>factor(g)</code> 占 <span class="arithmatex">\(L-1\)</span> 列）累计，彻底杜绝 P-spline 惩罚矩阵错加到因子哑变量列上。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/formula_parser.py#L231-L260,L542">formula_parser.py</a>：废弃全局 <code>rhs.replace("-1", "")</code>（改用词法/AST 截距项识别，修复 <code>pb(x, lambda=1e-1)</code> 与 <code>I(z - 1)</code> 损坏及 <code>y ~ 0 + x</code> 失效）；用 <code>re.fullmatch</code> 修复 <code>pb(x) * z</code> 静默丢项；<code>inter</code>/<code>ps_intervals</code>/<code>k</code> 强制 <code>int()</code> 转换；对未真正接通的 <code>lo/fp/pbm/pbz</code> 2 列假基矩阵直接 fail-closed 报错或接入真实实现。</li>
+<li><strong>修复分布、删失与截断数学错误</strong>：</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/jax_family_specs.py#L581,L596">jax_family_specs.py</a>：修复二项 <code>BI</code> 在 <code>bd &gt; 1</code> 时 <code>y &lt;= 1.0</code> 将“1 次成功”篡改为“全部成功 <code>bd</code> 次”的灾难性 Bug（仅接收计数或显式 <code>proportion=True</code>）。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/gamlss_cens.py#L132-L134">gamlss_cens.py</a>：使用“安全占位差值”（如 <code>jnp.where(status == 3.0, t2, t1 + 1.0)</code>）彻底消除 <code>jnp.where</code> 内部 <code>log(0)</code> 的 JAX 反向传播 NaN 梯度 Bug。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/gamlss_tr.py#L89-L91">gamlss_tr.py</a>：修正离散双侧截断归一化为 <code>fam.p(p1 - 1) - fam.p(p0)</code> 与 CDF/分位数统一；右尾用 <code>lower_tail=False, log_p=True</code> 防止相消误差。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/distributions_b16.py#L671-L696">distributions_b16.py</a>：修复 <code>BCCGo</code> 先 clamp <code>y</code> 再判断 <code>y &gt; 0</code> 的次序错误及 <span class="arithmatex">\(\nu=0\)</span> 梯度 NaN。</li>
+<li><strong>修复 RS / 平滑器 / 推断基础理论错误</strong>：</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/rs_algorithm.py">rs_algorithm.py</a>：step-halving 时同步插值 <code>coef</code> 保证 <span class="arithmatex">\(\eta = X\beta + \text{offset}\)</span> 恒成立；计算真实惩罚偏差 <code>P.deviance = g_dev + sum(lam * beta^T P beta)</code>；修复 <code>_beta_l2_delta</code> 计算前后差范数；将 <code>termination_reason</code> 从误导性的 <code>"relative_deviance_converged"</code> 改为 <code>"absolute_deviance_converged"</code>。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/smoothers/pb.py">smoothers/pb.py</a>：默认改用等距扩展 B-spline 节点（对齐 Eilers-Marx 1996 与 R <code>pb()</code>），消除与 R 偏差 <code>0.69</code> 的系统性失配。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/smoothers/cs.py">smoothers/cs.py</a>：下线错误的 <code>UnivariateSpline(..., k=5, w=ws)</code> 假实现，替换为 Reinsch 自然立方平滑样条并在 RS 内层随 working weights 更新（或在此之前于准入层显式禁用）。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/vcov_gamlss.py#L258,L311,L384">vcov_gamlss.py</a>：<code>jax.jacrev</code> 改为 <code>jax.jacfwd</code>（复杂度 <span class="arithmatex">\(O(N) \to O(p)\)</span>）；检验 Hessian 正定性并在非正定时走修正/报错，严禁把负方差静默截断为 <code>SE = 0</code>。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/prediction_runtime.py#L38-L50">prediction_runtime.py</a>：<code>predict_mean</code> 按分布家族真期望分发（如 <code>WEI</code> 返回 <span class="arithmatex">\(\mu\,\Gamma(1+1/\sigma)\)</span>，<code>LOGNO</code> 返回 <span class="arithmatex">\(\exp(\mu+\sigma^2/2)\)</span>，<code>ZAGA</code> 返回 <span class="arithmatex">\((1-\nu)\mu\)</span>）。</li>
+<li><strong>清理欺诈性路径</strong>：删除 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/fitting.py#L2064-L2474">fitting.py</a> 不可达死代码；修复或下线不做 MLE 的 <code>gamlss_ml</code> 与实际调用牛顿法的 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/lbfgs_algorithm.py">lbfgs_algorithm.py</a>；修复 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/family_capabilities.py#L564-L588">family_capabilities.py</a> 永远不返回 <code>IMPLEMENTED</code> 的逻辑。</li>
+</ol>
+<h4 id="week-34jax-jax_rs_corepy-jax_rs_integrationpy">Week 3–4：JAX 核心求解器重塑（<code>jax_rs_core.py</code> &amp; <code>jax_rs_integration.py</code>）</h4>
+<ol>
+<li><strong>消除 GPU 性能杀手与惰性计算尾部开销</strong>：</li>
+<li>将 <code>_irls_step_inline</code> 中的 <code>jnp.linalg.lstsq(X_w, z_w)</code>（GPU SVD）替换为<strong>正规方程 <code>XtWX = (X_k * W[:, None]).T @ X_k</code> + Cholesky/<code>jnp.linalg.solve</code></strong>，仅在 <code>~all(isfinite)</code> 时通过 <code>lax.cond</code> 回退 <code>lstsq</code>（同时去掉惩罚路径 L265 在 <code>jnp.where</code> 中急切求值的冗余 <code>lstsq</code>）。</li>
+<li>将 <code>_build_rs_jax_model</code> 中的 CPU <code>rqres</code> 残差计算改为<strong>惰性属性/按需计算</strong>，立刻消除 <code>PO</code>/<code>BI</code>/<code>TF</code> 上 100–134 ms 的无效前置开销。</li>
+<li><strong>修复内层收敛与 <code>TF</code> 精度问题</strong>：</li>
+<li>将 <code>_irls_step_inline</code> 升级为带内层早停（<code>abs(dev_in_old - dev_in) &lt; tol_inner</code>）与内层步长回溯的 <code>jax.lax.while_loop</code>（默认 <code>max_inner=10</code> 或复用 <code>i_control.cyc</code>）。</li>
+<li>将 <code>make_tf_spec</code> 的 <code>hess_nu</code> 替换为精确 trigamma 期望 Fisher 信息：
+     $<span class="arithmatex">\(I_{\nu\nu} = \frac{1}{4}\left[\psi_1\!\left(\frac{\nu}{2}\right) - \psi_1\!\left(\frac{\nu+1}{2}\right)\right] - \frac{\nu+5}{2\nu(\nu+1)(\nu+3)}\)</span>$
+     确保 <code>TF</code> 在 <code>RS_JAX</code> 上与 R <code>gamlss</code> 偏差 <code>&lt; 1e-4</code>。</li>
+<li>区分“线搜索失败/原地停滞（<code>stagnated</code>）”与真正收敛（增加得分/梯度无穷范数容差校验，修复 <code>final_it == max_outer</code> 的 off-by-one 判定）。</li>
+<li><strong>封顶 XLA 编译缓存</strong>：将 <code>_COMPILED_RS_KERNELS</code> 与 <code>_COMPILED_BATCH_*</code> 改为有界 <code>OrderedDict</code>/LRU 缓存（<code>maxsize=64</code>），移除 <code>id(loglik_fn)</code>（改用不可变结构签名键）并把 <code>max_outer</code> / <code>max_inner</code> / <code>tol</code> 作为动态数组入参而非编译期键，根除内存泄漏与 ABA 问题。</li>
+</ol>
+<h4 id="week-56-ci">Week 5–6：重建可信基准测试与真实 CI 门禁</h4>
+<ol>
+<li><strong>彻底重写四大争议基准脚本</strong>：</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/benchmarks/three_way_comparison.py">three_way_comparison.py</a>：读取 R 内部 <code>proc.time()</code> 耗时而非子进程总时长；对齐 <code>ondil</code> 与 R/OmniLSS 的 <code>sigma</code> 公式；强制计算并校验 <code>deviance</code> 与系数误差。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/benchmarks/wp14_r_vs_omnilss_benchmark.py">wp14_r_vs_omnilss_benchmark.py</a> 与 <a href="file:///D:/AI/my/githubprojs/OmniLSS/benchmarks/gpu_crossover_sweep.py">gpu_crossover_sweep.py</a>：统一启用 <code>JAX_ENABLE_X64=true</code>、用 <code>jax.block_until_ready(device_array)</code> 替代误用的 <code>effects_barrier()</code>、对齐预热次数与收敛容差，并在报告中<strong>显式区分 CPU / 消费级 GPU (RTX 1:64 FP64) / 数据中心 GPU (A100 1:2 FP64)</strong> 三类硬件边界。</li>
+<li><a href="file:///D:/AI/my/githubprojs/OmniLSS/benchmarks/comprehensive_r_consistency_test.py">comprehensive_r_consistency_test.py</a>：移除静默丢弃 NaN 的掩码过滤，用 <code>AND</code> 逻辑替代宽松 <code>OR</code> 容差，补齐全参数（<code>mu, sigma, nu, tau</code>）一致性校验。</li>
+<li><strong>净化测试套件与 CI 门禁</strong>：</li>
+<li>合并/重写 32 个 <code>"central"</code> 与 <code>"tail"</code> 输入完全相同的复制粘贴测试文件，收紧 28 个 <code>rtol &gt;= 0.1</code> 的异常宽松测试，补齐真实尾部分位与拟合对比。</li>
+<li>升级 <a href="file:///D:/AI/my/githubprojs/OmniLSS/.github/workflows/ci.yml">.github/workflows/ci.yml</a> 与 <a href="file:///D:/AI/my/githubprojs/OmniLSS/.github/workflows/release.yml">release.yml</a>：将 CI 覆盖率从 26.3% 提升至全量核心测试，并在 <code>release.yml</code> 的 8 路分片中安装锁定版本的 R 环境，杜绝静默跳过；<code>mypy</code> 由 <code>continue-on-error: true</code> 转为核心模块强门禁。</li>
+</ol>
+<hr />
+<h3 id="stage-2weeks-714-joss">Stage 2（Weeks 7–14）：核心护城河突破与 JOSS 顶级学术发布</h3>
+<h4 id="week-710-jax-25-xla">Week 7–10：统一纯 JAX 一等引擎（25 个旗舰分布 + 单模型惩罚 XLA 化）</h4>
+<ol>
+<li><strong>解放 <code>panel_batch</code> 的 6 分布枷锁</strong>：</li>
+<li>修复 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/panel_batch.py#L109-L115">panel_batch.py</a> 将 <code>fam.d_function</code> 改为 <code>fam.d</code> / <code>family_to_jax_spec</code>；在面板基矩阵构造中引入可识别性约束（sum-to-zero 或截距正交化），解决截距列与无约束 B-spline 的严格秩亏。</li>
+<li><strong>打造 25 个纯 JAX 旗舰分布内核（零 SciPy/NumPy 回退）</strong>：</li>
+<li>优先覆盖精算、能源、生物统计与金融风控高频分布：<code>NO, GA, LOGNO, WEI, WEI3, PO, BI, NBI, NBII, ZAGA, ZIP, ZIBI, ZABI, BE, BEINF, IG, TF, BCCG, BCPE, BCT, SHASH, JSU, PE, LO, GU</code>。</li>
+<li>每个分布均提供纯 JAX <code>log_prob</code> + 解析得分 + 期望 Fisher 信息（禁止粗糙近似），并统一服务于 <strong>单模型 <code>RS</code>、<code>fit_panel_gamlss</code>、<code>WideDeepGAMLSS</code> 与 <code>bayes.sample_hmc</code></strong>，同时修复 <code>pig.py</code>/<code>SICHEL</code>/<code>gig.py</code> 的定长超大循环问题。</li>
+<li><strong>单模型带平滑器 XLA 化</strong>：</li>
+<li>将 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/algorithms/jax_rs_core.py#L864">jax_rs_core.py</a> 的 <code>jax_rs_fit_penalized_core</code> 接入主 <code>gamlss(..., method="RS")</code>（含 <code>pb(x)</code> + XLA 内 GCV/REML 自动寻优 <span class="arithmatex">\(\lambda\)</span>），目标是让单模型 <code>y ~ pb(x)</code> 在 CPU 上从 <strong>851 ms</strong> 降至 <strong>&lt; 40 ms（反超 R 的 80 ms）</strong>。</li>
+<li><strong>API 收敛</strong>：将顶层 <code>omnilss/__init__.py</code> 从 1,007 个膨胀导出整理为约 50 个核心高频公共 API，其余保留子模块导入。</li>
+</ol>
+<h4 id="week-1112widedeep">Week 11–12：Wide&amp;Deep 与贝叶斯推断理论升级</h4>
+<ol>
+<li><strong><code>WideDeepGAMLSS</code> 升级</strong>（<a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/deep/wide_deep.py">wide_deep.py</a>）：</li>
+<li>将仅作用于 mini-batch 均值的软正交惩罚，升级为基于 Stage-1 样条基的<strong>精确正交投影层</strong>（Rügamer et al., 2023：<span class="arithmatex">\(P_\perp = I - X_W (X_W^T X_W)^+ X_W^T\)</span>），使结构化线性/样条效应与深度残差项在数学上严格可辨识。</li>
+<li>消除每个 mini-batch 4 次 <code>float()</code> 同步与尾批变长导致的重复 JIT 编译（改用固定 batch padding + mask 或 <code>lax.scan</code> epoch 循环），支持 <code>factor()</code> 与 <code>offset()</code>。</li>
+<li><strong>贝叶斯桥严谨化</strong>（<a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/bayes.py">bayes.py</a>）：</li>
+<li>移除 <code>NumPyroBridge</code> 中硬编码的 <code>accept_rate = 0.85</code>（改读真实 NUTS <code>accept_prob</code>）；向量化后验评估（消除 <code>chains × draws</code> 双重 Python 循环）；修复 <code>predict_posterior_quantiles</code> 为真正的<strong>后验预测分布分位数</strong>（包含响应采样不确定性，而非条件分位数均值）。</li>
+</ol>
+<h4 id="week-1314joss-v050">Week 13–14：JOSS 论文投稿与社区 <code>v0.5.0</code> 发布</h4>
+<ul>
+<li>基于诚实且全量可复现的基准测试（对标 <code>R/gamlss</code>、<code>R/gamlss2</code>、<code>ondil</code>、<code>gamlss-python</code>，分别在单模型、万级面板、Wide&amp;Deep、GPU 吞吐四象限展示真实强项与适用边界），完善 <a href="file:///D:/AI/my/githubprojs/OmniLSS/paper/paper.md">paper/paper.md</a> 与 <a href="file:///D:/AI/my/githubprojs/OmniLSS/paper/paper.bib">paper/paper.bib</a>。</li>
+<li>完成 Zenodo 归档 DOI、全链路英文教程与公开 Benchmark 复现仓库，提交 JOSS 审稿并发布 <code>v0.5.0</code>。</li>
+</ul>
+<hr />
+<h3 id="stage-3weeks-1524-gpl-mvp">Stage 3（Weeks 15–24）：洁净室去 GPL 拆分与二期商业化 MVP</h3>
+<blockquote>
+<p><strong>2026-12-01 路线决策（覆盖本阶段 Weeks 15–18 的 Apache-2.0 目标）</strong>：
+已选择 <strong>C 方案</strong> —— 公开层 <code>omnilss</code> 保持 <code>GPL-3.0-or-later</code>，不再做 Apache-2.0
+净室拆分；商业化只在独立发行包 <code>omnilss-pro</code>（<code>LicenseRef-OmniLSS-Commercial</code>）
+中实现，且只经 gRPC IPC 访问核心，禁止包依赖或源码 import。
+原「Apache-2.0 核心与 GPL 兼容包完成物理拆分」验收项据此改为
+「GPL 核心 + Pro 仅经 IPC 访问的边界可验证」。
+评估数据、被否的 A/B 路线与生效门禁见 <code>docs/architecture/stage3-clean-room-split.md</code>。
+Weeks 19–24 的服务硬化与商业 MVP 继续按原文执行；C 路线的可运行商业进程
+与私有化 Helm 边界已落在 <code>omnilss-pro/src/omnilss_pro/service.py</code> 与
+<code>deploy/helm/omnilss-pro/</code>（见 <code>DEVELOPMENT_PLAN.md</code> D2.324）。</p>
+</blockquote>
+<h4 id="week-1518clean-room-apache-20-core">Week 15–18：法律与架构洁净室拆分（Clean-Room Apache-2.0 Core）（已由上述决策取消）</h4>
+<ul>
+<li><strong>物理隔离与合规边界</strong>：</li>
+<li><strong><code>omnilss</code>（<code>v1.0.0</code>，Apache-2.0 / 商业双许可）</strong>：仅包含基于公开学术文献独立编写的纯 JAX 内核（<code>jax_rs_core</code>、<code>jax_rs_batch</code>、<code>panel_batch</code>、<code>25 个纯 JAX 分布</code>、等距 <code>pb</code> + REML/GCV、<code>wide_deep</code>、<code>bayes</code>、现代 <code>Formula</code> 与预测引擎）。严格审计 git 历史与实现来源，确保<strong>零 R <code>gamlss</code> 源码逐行翻译残留</strong>。</li>
+<li><strong><code>omnilss-r-compat</code>（<code>GPL-3.0-or-later</code> 独立可选插件包）</strong>：承接所有遗留 R <code>gamlss</code> 移植接口（<code>HistDist</code>、<code>gamlssVGD</code>、其余 100+ R 翻译分布、<code>R</code> 兼容符号包装）。普通科研与企业用户安装 <code>pip install omnilss</code> 即可完全规避 GPL 传染风险。</li>
+</ul>
+<h4 id="week-1921">Week 19–21：生产级服务硬化与安全工程（解决全部并发/安全隐患）</h4>
+<ol>
+<li><strong>统一服务入口与修复容器交付</strong>：</li>
+<li>删除或合并分裂的 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss-server/main.py">omnilss-server/main.py</a> 与 <a href="file:///D:/AI/my/githubprojs/OmniLSS/omnilss/src/omnilss/api/http/fastapi_server.py">fastapi_server.py</a>，收敛为单一 FastAPI + gRPC 服务包。</li>
+<li>修复 <code>omnilss-server/Dockerfile</code> 漏拷贝 <code>grpc_main.py</code>、非 root <code>pip install</code> PATH 断裂、固定基础镜像 SHA256 摘要，并修复 <code>docker-compose.yml</code> token 与 TLS 健康检查。</li>
+<li><strong>多 Worker 并发与异步任务队列</strong>：</li>
+<li>将重量级 <code>fit</code>/<code>batch_fit</code> 从 asyncio 事件循环剥离至有界 Worker 任务队列（<code>ProcessPool</code>/Ray/Celery），返回 <code>job_id</code> 异步查询，确保 <code>/health</code> 与推理延迟毫秒级隔离。</li>
+<li>将 <code>_ModelRegistry</code> 从单进程内存字典 <code>self._paths</code> 改造为以 SQLite（WAL 模式）/PostgreSQL 为唯一事实源 + 原子临时文件 <code>os.replace</code> 写入 + 按租户配额淘汰。</li>
+<li><strong>安全闭环加固</strong>：</li>
+<li>HTTP/gRPC 默认 <strong>fail-closed 鉴权</strong>（未配置密钥拒绝绑定非 loopback 地址，支持 mTLS）；全部 Token 比对改用 <code>hmac.compare_digest</code> 消除时序侧信道；</li>
+<li>修复 <code>Transfer-Encoding: chunked</code> 绕过 1 MiB 请求体限制（改为流式读取字节计数器）；限制 <code>candidate_families</code> 数量与公式基函数维数上限（如 <code>te()</code> <code>k &lt;= 30</code>）；</li>
+<li>将 <code>/health</code> 与 <code>/metrics</code> 与磁盘全量 SHA-256 审计解耦；修复 gRPC <code>Sample</code> 硬编码种子 <code>42</code> 与协变量均值化问题；加强 ZIP 炸弹检测（覆盖嵌套 <code>arrays.npz</code> 并按实际解压字节截断）。</li>
+</ol>
+<h4 id="week-2224-mvpomnilss-pro">Week 22–24：商业化二期 MVP（<code>omnilss-pro</code> 重建）与种子客户试点</h4>
+<ul>
+<li><strong>重建有真实 IP 的 <code>omnilss-pro</code>（替换当前 481 行空壳）</strong>：</li>
+<li>聚焦高客单价垂直工作流模块（例如保险精算分群定价 / 新能源电站概率预测 / 量化尾部风控）：<ol>
+<li><strong>多卡 / 分片万级面板调度器</strong>（跨 GPU <code>pmap</code>/<code>shard_map</code> + 失败组自动重试与降级）；</li>
+<li><strong>合规与可解释审计包</strong>（Wide vs Deep 方差归因、监管因子敏感性报表、模型血缘锁定与校准漂移监控）；</li>
+<li><strong>企业私有化 VPC / Helm 部署套件</strong>（基于 Apache-2.0 内核 + 商业许可扩展，彻底消除金融机构法务顾虑）。</li>
+</ol>
+</li>
+<li><strong>设计伙伴试点</strong>：依托 JOSS 论文与开源社区带来的行业用户，筛选 2–3 家精算或能源预测团队开展免费/低价 POC 试点，验证付费转化率后再扩充商业化团队。</li>
+</ul>
+<hr />
+<h2 id="kpi">四、 阶段验收门禁（KPI）与风险控制矩阵</h2>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>技术验收指标</th>
+<th>学术验收指标</th>
+<th>商业与合规验收指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Stage 1 (W6)</strong></td>
+<td>0 个 P0 数学 Bug；<code>TF</code> <code>RS_JAX</code> 与 R <code>deviance</code> 差 <code>&lt; 1e-4</code>；XLA 缓存内存有界且无泄漏；<code>vcov</code> 提速 <span class="arithmatex">\(\ge 10\times\)</span></td>
+<td>全部 benchmark 强制 x64 + 进程内 R 计时 + 零 NaN 过滤；CI 执行全部有效核心测试且无虚高放宽容差</td>
+<td>停止在损坏的 <code>omnilss-pro</code> 上投入研发；ADR 决策文档 100% 与源码对齐</td>
+</tr>
+<tr>
+<td><strong>Stage 2 (W14)</strong></td>
+<td>25 个旗舰分布 100% 纯 JAX 通过拟合与预测；单模型 <code>NO pb(x)</code> CPU <code>&lt; 40 ms</code>（快于 R）；万级面板 <code>fit_panel_gamlss</code> 零报错</td>
+<td><strong>JOSS 论文完成投稿</strong>；Wide&amp;Deep 严格正交识别可复现；贝叶斯后验预测分位数覆盖率通过校准测试</td>
+<td>社区版本 <code>v0.5.0</code> 发布；API 导出收敛至 ~50 个核心符号；收获首批垂直行业种子用户</td>
+</tr>
+<tr>
+<td><strong>Stage 3 (W24)</strong></td>
+<td>服务支持多 Worker 并发、异步作业队列、fail-closed 鉴权与流式限流；Docker Compose 开箱即跑</td>
+<td>核心包独立性经第三方代码相似度扫描通过</td>
+<td><strong>Apache-2.0 核心与 GPL 兼容包完成物理拆分</strong>；完成 2–3 个企业级 POC 试点验证变现闭环</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_2">关键风险与对策</h3>
+<ol>
+<li><strong>洁净室拆分工作量失控风险</strong>：仅对 <strong>25 个核心高价值分布 + 面板/Wide&amp;Deep/Bayes 引擎</strong>做洁净室重写，其余 100+ 长尾分布直接留在 <code>omnilss-r-compat</code>（GPLv3），工作量可控在 4 周内。</li>
+<li><strong>消费级 GPU 性能误导用户风险</strong>：在文档与自动路由（<code>config.py</code>）中明确区分硬件能力——CPU 与消费级卡（FP64 1:64）默认仅对<strong>批量面板 <code>vmap</code> 与 <code>WideDeep</code></strong>启用加速，单模型中小样本默认走高效路径或单精度混合预热+FP64 精修，避免重蹈 RTX 3060 负加速覆辙。</li>
+<li><strong>学术与商业双线分散精力</strong>：严格遵守“W1–W14 学术优先、W15–W24 商业拆壳”，在前 14 周不写任何计费/销售周边代码，确保每一行核心引擎代码同时服务于 JOSS 论文与后续商业壁垒。</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

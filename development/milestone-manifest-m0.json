@@ -1,0 +1,137 @@
+{
+  "coverage": {
+    "ceiling_ok": true,
+    "command": "python tools/generate_coverage_artifacts.py --date <date>",
+    "current_counts": {
+      "compat_alias": 1,
+      "evidence_gap": 0,
+      "extra": 65,
+      "missing": 41,
+      "placeholder": 0
+    },
+    "diff_ok": true,
+    "provenance": {
+      "golden_manifest_sha256": "b4bdaebe5a7a62d687ff42469d6e56ee1297bc5685c4345aec88b956d2700365",
+      "python_surface_sha256": "c3708f29260e4bcfd80bc9161f35ad17b6b3e1c2b32453ed3684523220f81f32",
+      "r_namespace_sha256": "b51a29f54229ba5860387759ddf95f670613e80c1c86ccd16e2ed564bfbe1c2f",
+      "test_suite_sha256": "b1c42d536bb1cd397c706a65262acb4bb0de06cac43d5efa08e690d4ad16b2e0"
+    },
+    "ratchet_ok": true,
+    "stats": {
+      "in_scope_exports": 1036,
+      "surface_matched": 1039,
+      "surface_missing": 41
+    }
+  },
+  "environment": {
+    "jax": "0.6.2",
+    "jax_enable_x64": true,
+    "numpy": "2.2.6",
+    "python": "3.10.16",
+    "scipy": "1.15.3"
+  },
+  "environment_mismatches": [],
+  "environment_pinned_ok": true,
+  "gates": {
+    "coverage_regenerable": {
+      "command": "python tools/generate_symbol_coverage.py --check",
+      "mode": "--check executed",
+      "ok": true
+    },
+    "devcontainer": {
+      "evidence": [
+        "setup.sh present",
+        "setup.sh bundles R sources best-effort",
+        "Dockerfile does not COPY R/",
+        "gamlss installed via install.packages (online build)",
+        "devcontainer.json references setup.sh",
+        "devcontainer.gpu.json references setup.sh"
+      ],
+      "mode": "static + fresh-clone simulation (no docker in CI env)",
+      "ok": true
+    },
+    "golden_manifest_gate": {
+      "command": "python tools/golden_manifest_gate.py --require-r",
+      "label": "pinned",
+      "mode": "--require-r",
+      "ok": true,
+      "result": "OK"
+    },
+    "p0_clear": {
+      "checked": [
+        "P0-1",
+        "P0-2",
+        "P0-3",
+        "P0-4",
+        "P0-5",
+        "P0-6"
+      ],
+      "ok": true,
+      "open": []
+    },
+    "tiered_collection": {
+      "command": "python tools/tiered_collection.py --mode collect --strict-skips --json",
+      "ok": true,
+      "totals": {
+        "collected": 6159,
+        "errors": 0,
+        "failed": 0,
+        "skipped": 0,
+        "tiers": 5
+      }
+    }
+  },
+  "generated_at_utc": "2026-12-02T00:11:17Z",
+  "milestone": "M0",
+  "notes": "M0 gate bundle per DEVELOPMENT_PLAN 22.4. Reproducibility is anchored by coverage provenance content hashes (HEAD-independent); source.commit is informational. Regenerate after any symbol/test change.",
+  "pinned_expected": {
+    "R_version_prefix": "R version 4.6.0",
+    "gamlss_dist_version": "6.1.1",
+    "gamlss_version": "5.5.0",
+    "jax_enable_x64": true,
+    "jax_version_prefix": "0.6",
+    "python_version_prefix": "3.10"
+  },
+  "r_environment": {
+    "available": true,
+    "gamlss_dist_version": "6.1.1",
+    "gamlss_version": "5.5.0",
+    "r_version": "R version 4.6.0 (2026-04-24 ucrt)"
+  },
+  "schema_version": 1,
+  "seeds": {
+    "be_y_x_seed_20260811": 20260811,
+    "beinf_y_x_seed_20261122": 20261122,
+    "bi_y_x_seed_20260809": 20260809,
+    "exp_y_x_seed_20261117": 20261117,
+    "ga_y_x_seed_20260525": 20260525,
+    "geom_y_x_seed_20261118": 20261118,
+    "gu_y_x_seed_20260813": 20260813,
+    "ig_y_x_seed_20260522": 20260522,
+    "igamma_y_x_seed_20261119": 20261119,
+    "lo_y_x_seed_20261121": 20261121,
+    "logno2_y_x_seed_20261128": 20261128,
+    "logno_y_x_seed_20261116": 20261116,
+    "nbi_y_x_seed_20260810": 20260810,
+    "nbii_y_x_seed_20261121": 20261121,
+    "net_y_x_seed_20261127": 20261127,
+    "no2_y_x_seed_20261120": 20261120,
+    "no_y_x_seed_20260524": 20260524,
+    "pe_y_x_seed_20261123": 20261123,
+    "po_y_x_seed_20260523": 20260523,
+    "rg_y_x_seed_20261122": 20261122,
+    "wei_y_x_seed_20261115": 20261115,
+    "zaga_y_x_seed_20260812": 20260812
+  },
+  "source": {
+    "branch": "main",
+    "commit": "b9998bd0eebe58be2b67d4613cff131862d4feb3",
+    "dirty": true
+  },
+  "tolerances": {
+    "default": 1e-06,
+    "dpqr": 1e-10,
+    "fitting": 1e-06
+  },
+  "version": "0.4.0"
+}
